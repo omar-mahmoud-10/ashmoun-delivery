@@ -6,7 +6,7 @@ import { api } from "@/convex/_generated/api";
 import { shopNames } from "@/convex/lib/orders";
 import { AppText } from "@/components/app-text";
 import { expectedArrival } from "@/convex/lib/orderStatus";
-import { isActive, orderProgress, ProgressBar, statusLook } from "@/components/order-status";
+import { isActive, needsTransfer, orderProgress, ProgressBar, orderLook } from "@/components/order-status";
 import { arrivalLabel } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
 import { colors, fonts, radius, space } from "@/theme";
@@ -17,13 +17,13 @@ export function LiveOrderBanner() {
   const now = useNow();
   const order = orders?.find((o) => isActive(o.status));
   if (!order || !isActive(order.status)) return null;
-  const look = statusLook[order.status];
+  const look = orderLook(order);
   const arrival = expectedArrival(order);
 
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityHint="تتبع الطلب"
+      accessibilityHint={needsTransfer(order) ? "كمل التحويل" : "تتبع الطلب"}
       onPress={() => router.push({ pathname: "/order/[id]", params: { id: order._id } })}
       style={({ pressed }) => [styles.banner, pressed && styles.pressed]}>
       <View style={styles.row}>
@@ -38,7 +38,7 @@ export function LiveOrderBanner() {
         </View>
         <View style={styles.track}>
           <AppText variant="caption" tone="onPrimary" style={styles.trackLabel}>
-            تتبع
+            {needsTransfer(order) ? "كمل" : "تتبع"}
           </AppText>
         </View>
       </View>

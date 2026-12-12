@@ -2,6 +2,7 @@ import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { orderStatus } from "./lib/orderStatus";
+import { orderPayment, receivingAccount, shopTransfers } from "./lib/payment";
 
 export const weeklyHours = v.array(
   v.object({
@@ -82,6 +83,12 @@ export default defineSchema({
     minutes: v.optional(v.number()),
   }),
 
+  paymentSettings: defineTable({
+    limit: v.number(),
+    wallet: receivingAccount,
+    instapay: receivingAccount,
+  }),
+
   addresses: defineTable({
     userId: v.id("users"),
     street: v.string(),
@@ -109,6 +116,7 @@ export default defineSchema({
     paused: v.boolean(),
     minOrder: v.optional(v.number()),
     prepMinutes: v.number(),
+    transfers: v.optional(shopTransfers),
     rating: v.number(),
     ratingCount: v.optional(v.number()),
     searchText: v.optional(v.string()),
@@ -197,13 +205,15 @@ export default defineSchema({
     extraShopFee: v.optional(v.number()),
     etaMinutes: v.optional(v.number()),
     total: v.number(),
-    payment: v.literal("cod"),
+    payment: v.union(v.literal("cod"), orderPayment),
     status: orderStatus,
     history: v.array(
       v.object({ status: orderStatus, at: v.number(), by: v.id("users") }),
     ),
     driver: v.optional(v.object({ name: v.string(), phone: v.string() })),
+    moneyPending: v.optional(v.boolean()),
   })
     .index("by_user", ["userId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_money_pending", ["moneyPending"]),
 });

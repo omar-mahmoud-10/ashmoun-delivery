@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
+import { acceptedTransfers, transferMethod } from "./lib/payment";
 import { searchText } from "./lib/search";
 import { requireAdmin } from "./lib/session";
 
@@ -9,6 +10,16 @@ export const setShopPaused = mutation({
   handler: async (ctx, { shopId, paused }) => {
     await requireAdmin(ctx);
     await ctx.db.patch(shopId, { paused });
+  },
+});
+
+export const setShopTransfer = mutation({
+  args: { shopId: v.id("shops"), method: transferMethod, accepts: v.boolean() },
+  handler: async (ctx, { shopId, method, accepts }) => {
+    await requireAdmin(ctx);
+    const shop = await ctx.db.get(shopId);
+    if (shop === null) throw new ConvexError("المحل غير موجود");
+    await ctx.db.patch(shopId, { transfers: { ...acceptedTransfers(shop), [method]: accepts } });
   },
 });
 

@@ -4,9 +4,19 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
-import { normalizeOrder } from "./lib/orders";
+import { normalizeOrder, updateOrder } from "./lib/orders";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
+import {
+  methodNames,
+  normalizeAccount,
+  paymentChoice,
+  paymentOptions,
+  readPayments,
+  type OrderPayment,
+  type PaymentChoice,
+  type PaymentOptions,
+} from "./lib/payment";
 import { MAX_DISH_NOTE, MAX_QUANTITY, priceLine } from "./lib/pricing";
 import { requireUser } from "./lib/session";
 import { cartSelection } from "./schema";
@@ -60,6 +70,24 @@ async function priceCart(ctx: QueryCtx, lines: Infer<typeof cartItems>) {
   return { items, subtotal, shops: [...shops.values()], imageUrls };
 }
 
+function agreedPayment(options: PaymentOptions, choice: PaymentChoice | undefined): OrderPayment {
+  if (choice === undefined) {
+    if (options.prepaid) {
+      throw new ConvexError(`الطلبات من ${options.limit} ج.م بتتدفع مقدم. حدّث التطبيق عشان تقدر تدفع`);
+    }
+    return { timing: "door", method: "cash" };
+  }
+  if ((choice.timing === "prepaid") !== options.prepaid) throw new ConvexError("طريقة الدفع اتغيرت، راجعها وأكد تاني");
+  if (choice.method !== "cash") {
+    const option = options.transfers.find((t) => t.method === choice.method);
+    if (option === undefined) throw new ConvexError(`${methodNames[choice.method]} مش متاح دلوقتي، اختار طريقة تانية`);
+    if (option.refusedBy.length > 0) {
+      throw new ConvexError(`${option.refusedBy.join(" و")} مش بيقبل ${methodNames[choice.method]}`);
+    }
+  }
+  return choice.timing === "door" ? choice : { ...choice, transfer: { state: "awaiting" }, refunded: 0 };
+}
+
 /**
  * `shopId` and the top-level `hours` and `paused` serve app builds from before carts could mix
  * shops, which send the cart's one shop and read its state from the top of the answer.
@@ -71,6 +99,7 @@ export const quote = query({
       const { items, subtotal, shops, imageUrls } = await priceCart(ctx, args.items);
       const delivery = await readDelivery(ctx);
       const extraShopsFee = extraShopsCharge(delivery.extraShopFee, shops.length);
+      const total = subtotal + delivery.fee + extraShopsFee;
       return {
         kind: "ok" as const,
         unitPrices: items.map((i) => i.unitPrice),
@@ -78,7 +107,8 @@ export const quote = query({
         subtotal,
         deliveryFee: delivery.fee,
         extraShopsFee,
-        total: subtotal + delivery.fee + extraShopsFee,
+        total,
+        payment: paymentOptions(await readPayments(ctx), shops, total),
         // The client decides open/closed from these so the answer follows the clock.
         shops: shops.map((shop) => ({ id: shop._id, name: shop.name, hours: shop.hours, paused: shop.paused })),
         deliveryPaused: delivery.paused,
@@ -100,6 +130,8 @@ export const place = mutation({
     note: v.string(),
     items: cartItems,
     expectedTotal: v.number(),
+    /** Missing from app builds from before transfers existed, which only know cash at the door. */
+    payment: v.optional(paymentChoice),
     /** Sent by app builds from before carts could mix shops; each item's product names its shop. */
     shopId: v.optional(v.id("shops")),
   },
@@ -123,6 +155,7 @@ export const place = mutation({
     }
     const total = subtotal + delivery.fee + extraShopsCharge(delivery.extraShopFee, shops.length);
     if (total !== args.expectedTotal) throw new ConvexError("الإجمالي اتغير، راجعه وأكد تاني");
+    const payment = agreedPayment(paymentOptions(await readPayments(ctx), shops, total), args.payment);
 
     return await ctx.db.insert("orders", {
       userId: user._id,
@@ -138,7 +171,7 @@ export const place = mutation({
       extraShopFee: delivery.extraShopFee,
       etaMinutes: etaMinutes(shops, delivery.minutes),
       total,
-      payment: "cod",
+      payment,
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
     });
@@ -170,6 +203,23 @@ export const mine = query({
   },
 });
 
+export const reportTransfer = mutation({
+  args: { orderId: v.id("orders"), sender: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx);
+    const order = await ctx.db.get(args.orderId);
+    if (order === null || order.userId !== user._id) throw new ConvexError("الطلب غير موجود");
+    const { payment } = normalizeOrder(order);
+    if (payment.timing !== "prepaid") throw new ConvexError("الطلب ده بيتدفع لما المندوب يوصل");
+    if (payment.transfer.state === "received") throw new ConvexError("تحويلك وصل واتأكد خلاص");
+    const sender = normalizeAccount(payment.method, args.sender);
+    if (sender === null) {
+      throw new ConvexError(payment.method === "wallet" ? "رقم الموبايل غير صحيح" : "عنوان إنستاباي غير صحيح");
+    }
+    await updateOrder(ctx, order, { payment: { ...payment, transfer: { state: "sent", sender, at: Date.now() } } });
+  },
+});
+
 export const cancel = mutation({
   args: { orderId: v.id("orders") },
   handler: async (ctx, { orderId }) => {
@@ -180,7 +230,7 @@ export const cancel = mutation({
     if (!canCustomerCancel(order.status)) {
       throw new ConvexError("مينفعش تلغي الطلب بعد ما المحل أكده، كلم خدمة العملاء");
     }
-    await ctx.db.patch(order._id, {
+    await updateOrder(ctx, order, {
       status: "cancelled",
       history: [...order.history, { status: "cancelled", at: Date.now(), by: user._id }],
     });

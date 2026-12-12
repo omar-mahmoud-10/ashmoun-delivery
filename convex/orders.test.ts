@@ -81,7 +81,7 @@ describe("orders.place", () => {
     const orderId = await place(asUser, args);
     const order = await asUser.query(api.orders.get, { orderId });
     expect(order).toMatchObject({
-      subtotal: 94, deliveryFee: 10, total: 104, payment: "cod", status: "created", note: "بسرعة",
+      subtotal: 94, deliveryFee: 10, total: 104, payment: { timing: "door", method: "cash" }, status: "created", note: "بسرعة",
       address: { street: "شارع المدرسة" }, customerPhone: "01012345678",
     });
     expect(order?.history).toHaveLength(1);
