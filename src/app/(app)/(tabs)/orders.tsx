@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
-import { isActive, orderProgress, ProgressBar, ShopPhoto, statusLook, type ActiveStatus } from "@/components/order-status";
+import { isActive, orderProgress, ProgressBar, orderLook, ShopPhoto, type ActiveStatus } from "@/components/order-status";
 import { Pill } from "@/components/pill";
 import { SignedOut } from "@/components/signed-out";
 import { StarRating } from "@/components/star-rating";
@@ -101,6 +101,7 @@ export default function Orders() {
 function ActiveCard({ order, status }: { order: Order; status: ActiveStatus }) {
   const now = useNow();
   const arrival = expectedArrival(order);
+  const look = orderLook(order);
   return (
     <Pressable
       accessibilityRole="link"
@@ -112,8 +113,8 @@ function ActiveCard({ order, status }: { order: Order; status: ActiveStatus }) {
           <AppText variant="subtitle" numberOfLines={1}>
             {shopNames(order.shops)}
           </AppText>
-          <AppText variant="caption" style={{ color: statusLook[status].color }}>
-            {arrival === null ? statusLook[status].short : `${statusLook[status].short} · ${arrivalLabel(arrival, now)}`}
+          <AppText variant="caption" style={{ color: look.color }}>
+            {arrival === null ? look.short : `${look.short} · ${arrivalLabel(arrival, now)}`}
           </AppText>
         </View>
         <AppText variant="subtitle">{formatPrice(order.total)}</AppText>
@@ -159,7 +160,7 @@ function PastCard({
           </View>
         </View>
         {ended ? (
-          <Pill label={statusLook[order.status].short} tone="muted" />
+          <Pill label={orderLook(order).short} tone="muted" />
         ) : (
           <AppText variant="subtitle">{formatPrice(order.total)}</AppText>
         )}

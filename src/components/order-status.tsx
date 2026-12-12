@@ -3,6 +3,7 @@ import { useQuery } from "convex/react";
 import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Order } from "@/convex/lib/orders";
 import { statusLabels, type OrderStatus } from "@/convex/lib/orderStatus";
 import { colors, fonts, radius, space, type IconName } from "@/theme";
 import { AppText } from "./app-text";
@@ -29,7 +30,7 @@ export function isActive(status: OrderStatus): status is ActiveStatus {
   return status === "created" || status === "confirmed" || status === "with_driver";
 }
 
-export const statusLook = {
+const statusLook = {
   created: { icon: "receipt", title: "مستنيين تأكيد طلبك", short: "مستني التأكيد", color: colors.warningInk },
   confirmed: { icon: "restaurant", title: "طلبك بيتجهز", short: "بيتجهز", color: colors.primaryInk },
   with_driver: { icon: "bicycle", title: "المندوب في الطريق ليك", short: "في الطريق", color: colors.primaryInk },
@@ -37,6 +38,17 @@ export const statusLook = {
   returned: { icon: "arrow-undo", title: "الطلب رجع للمحل", short: "رجع", color: colors.mutedInk },
   cancelled: { icon: "close-circle", title: "الطلب اتلغى", short: "اتلغى", color: colors.mutedInk },
 } as const satisfies Record<OrderStatus, { icon: IconName; title: string; short: string; color: string }>;
+
+const transferLook = {
+  awaiting: { title: "حوّل عشان نأكد طلبك", short: "مستني تحويلك" },
+  sent: { title: "بنراجع التحويل", short: "مستني مراجعة التحويل" },
+  not_found: { title: "ملقيناش تحويلك", short: "محتاج تراجع تحويله" },
+} as const;
+
+export function orderLook({ status, payment }: Pick<Order, "status" | "payment">) {
+  if (status !== "created" || payment.timing === "door" || payment.transfer.state === "received") return statusLook[status];
+  return { ...statusLook.created, ...transferLook[payment.transfer.state] };
+}
 
 const stepOf = { created: 1, confirmed: 2, with_driver: 3 } as const satisfies Record<ActiveStatus, number>;
 

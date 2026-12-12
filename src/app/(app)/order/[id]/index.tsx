@@ -9,12 +9,15 @@ import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
 import { itemsByShop, shopNames, type Order } from "@/convex/lib/orders";
 import { canCustomerCancel, expectedArrival } from "@/convex/lib/orderStatus";
+import { methodNames, refundDue, type OrderPayment } from "@/convex/lib/payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
-import { isActive, OrderSteps, statusLook } from "@/components/order-status";
+import { isActive, orderLook, OrderSteps } from "@/components/order-status";
+import { ReceivingAccount } from "@/components/receiving-account";
 import { SignedOut } from "@/components/signed-out";
 import { StarRating } from "@/components/star-rating";
+import { TransferCard } from "@/components/transfer-card";
 import { Unavailable } from "@/components/unavailable";
 import { SUPPORT_WHATSAPP } from "@/constants";
 import { confirm } from "@/lib/confirm";
@@ -22,6 +25,7 @@ import { errorMessage } from "@/lib/errors";
 import { arrivalLabel } from "@/lib/eta";
 import { useOrderAgain } from "@/lib/order-again";
 import { orderCode } from "@/lib/order-code";
+import { methodIcons } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -32,24 +36,36 @@ const timeFormat = cairoFormat({
   minute: "2-digit",
 });
 
+function endedNote(order: Order) {
+  const { payment } = order;
+  if (payment.timing === "door") return null;
+  const { transfer, refunded } = payment;
+  if (transfer.state === "sent") return "بنراجع تحويلك";
+  if (transfer.state !== "received") return null;
+  const due = refundDue(order);
+  return due > 0 ? `هنرجعلك ${formatPrice(due)}` : `رجعنالك ${formatPrice(refunded)}`;
+}
+
 function heroNote(order: Order, now: number) {
   const names = shopNames(order.shops);
   switch (order.status) {
     case "created":
-      return "في العادة بياخد دقيقتين";
+      return order.payment.timing === "prepaid"
+        ? `${formatPrice(order.total)} · ${methodNames[order.payment.method]}`
+        : "في العادة بياخد دقيقتين";
     case "delivered": {
       const at = order.history.findLast((h) => h.status === "delivered")?.at;
       return at === undefined ? names : `${timeFormat(at)} · ${names}`;
     }
     case "cancelled":
-      return "مفيش أي مبلغ عليك";
+      return endedNote(order) ?? "مفيش أي مبلغ عليك";
     case "confirmed":
     case "with_driver": {
       const arrival = expectedArrival(order);
       return arrival === null ? names : `${arrivalLabel(arrival, now)} · ${names}`;
     }
     case "returned":
-      return names;
+      return endedNote(order) ?? names;
     default: {
       const _exhaustive: never = order.status;
       return _exhaustive;
@@ -61,15 +77,39 @@ function supportLink(order: Order) {
   return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`طلب ${orderCode(order._id)} من ${shopNames(order.shops)}`)}`;
 }
 
+function prepaidLine(order: Order, { method, transfer, refunded }: Extract<OrderPayment, { timing: "prepaid" }>) {
+  if (transfer.state !== "received") return null;
+  const icon = methodIcons[method];
+  const due = refundDue(order);
+  if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: `على ${transfer.sender}` };
+  const kept = transfer.amount - refunded;
+  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: `على ${transfer.sender}` };
+  return {
+    icon,
+    title: `دفعت ${formatPrice(kept)}`,
+    note: refunded > 0 ? `${methodNames[method]} · رجعنالك ${formatPrice(refunded)}` : methodNames[method],
+  };
+}
+
 function paymentLine(order: Order) {
+  const { payment } = order;
+  if (payment.timing === "prepaid") return prepaidLine(order, payment);
+  const transfer = payment.method === "cash" ? null : methodNames[payment.method];
+  const icon = methodIcons[payment.method];
   switch (order.status) {
     case "created":
     case "confirmed":
-      return { title: "كاش عند الاستلام", note: "بتدفع للمندوب لما الطلب يوصلك" };
+      return {
+        icon,
+        title: `${transfer ?? "كاش"} عند الاستلام`,
+        note: transfer ? "بتحوّل لما المندوب يوصل" : "بتدفع للمندوب لما الطلب يوصلك",
+      };
     case "with_driver":
-      return { title: `جهّز ${formatPrice(order.total)} كاش`, note: "بتدفع للمندوب لما الطلب يوصلك" };
-    case "delivered":
-      return { title: `دفعت ${formatPrice(order.total)} كاش`, note: null };
+      return transfer ? null : { icon, title: `جهّز ${formatPrice(order.total)} كاش`, note: "بتدفع للمندوب لما الطلب يوصلك" };
+    case "delivered": {
+      const paidBy = payment.paidBy ?? payment.method;
+      return { icon: methodIcons[paidBy], title: `دفعت ${formatPrice(order.total)}`, note: methodNames[paidBy] };
+    }
     case "cancelled":
     case "returned":
       return null;
@@ -78,6 +118,13 @@ function paymentLine(order: Order) {
       return _exhaustive;
     }
   }
+}
+
+function cancelWarning({ payment }: Order) {
+  if (payment.timing === "door") return null;
+  return payment.transfer.state === "sent"
+    ? "لو تحويلك وصل هنرجعهولك."
+    : "لو حوّلت الفلوس خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.";
 }
 
 export default function OrderTracking() {
@@ -97,17 +144,21 @@ export default function OrderTracking() {
   if (order === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
   if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
 
-  const look = statusLook[order.status];
+  const look = orderLook(order);
   const driver = order.status === "with_driver" ? order.driver : undefined;
   const reordering = pendingId === order._id;
   const payment = paymentLine(order);
+  const doorTransfer =
+    order.status === "with_driver" && order.payment.timing === "door" && order.payment.method !== "cash"
+      ? order.payment.method
+      : null;
   const rated = order.shops.every((s) => s.rating !== undefined);
 
   async function onCancel() {
     if (!order) return;
     const sure = await confirm({
       title: "تلغي الطلب؟",
-      message: `هنلغي طلبك من ${shopNames(order.shops)}.`,
+      message: [`هنلغي طلبك من ${shopNames(order.shops)}.`, cancelWarning(order)].filter(Boolean).join(" "),
       confirmLabel: "إلغاء الطلب",
     });
     if (!sure) return;
@@ -153,6 +204,8 @@ export default function OrderTracking() {
 
       <View style={styles.body}>
         {isActive(order.status) ? <OrderSteps status={order.status} /> : null}
+
+        {order.payment.timing === "prepaid" ? <TransferCard order={order} payment={order.payment} /> : null}
 
         {order.status === "delivered" ? (
           <>
@@ -200,6 +253,16 @@ export default function OrderTracking() {
               style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}>
               <Ionicons name="call" size={20} color={colors.onPrimary} />
             </Pressable>
+          </View>
+        ) : null}
+
+        {doorTransfer ? (
+          <View style={styles.card}>
+            <ReceivingAccount
+              title={`حوّل ${formatPrice(order.total)} لما المندوب يوصل`}
+              method={doorTransfer}
+              amount={order.total}
+            />
           </View>
         ) : null}
 
@@ -281,14 +344,12 @@ export default function OrderTracking() {
         <View style={styles.card}>
           {payment ? (
             <View style={styles.row}>
-              <Ionicons name="cash" size={20} color={colors.primary} />
+              <Ionicons name={payment.icon} size={20} color={colors.primary} />
               <View style={styles.grow}>
                 <AppText variant="subtitle">{payment.title}</AppText>
-                {payment.note ? (
-                  <AppText variant="caption" tone="muted">
-                    {payment.note}
-                  </AppText>
-                ) : null}
+                <AppText variant="caption" tone="muted">
+                  {payment.note}
+                </AppText>
               </View>
             </View>
           ) : null}
