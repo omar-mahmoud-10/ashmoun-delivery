@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
+import { shopTransfers } from "./lib/payment";
 import { searchText } from "./lib/search";
 import { requireAdmin } from "./lib/session";
 
@@ -9,6 +10,14 @@ export const setShopPaused = mutation({
   handler: async (ctx, { shopId, paused }) => {
     await requireAdmin(ctx);
     await ctx.db.patch(shopId, { paused });
+  },
+});
+
+export const setShopTransfers = mutation({
+  args: { shopId: v.id("shops"), transfers: shopTransfers },
+  handler: async (ctx, { shopId, transfers }) => {
+    await requireAdmin(ctx);
+    await ctx.db.patch(shopId, { transfers });
   },
 });
 
