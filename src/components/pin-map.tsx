@@ -99,8 +99,8 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
         await Location.enableNetworkProviderAsync().catch(() => undefined);
         point = await phonePosition();
       }
+      setLost(!point);
       if (point) moveTo(point);
-      else setLost(true);
     } finally {
       setLocating(false);
     }
