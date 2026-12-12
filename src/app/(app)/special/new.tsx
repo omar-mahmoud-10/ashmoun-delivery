@@ -4,6 +4,7 @@ import { router, Stack, useIsFocused, useNavigation } from "expo-router";
 import { useEffect, useRef, type ComponentRef } from "react";
 import { StyleSheet, View, type TextInput } from "react-native";
 import { api } from "@/convex/_generated/api";
+import { pinnedOutside } from "@/convex/lib/deliveryArea";
 import { MAX_PHOTOS } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Chip } from "@/components/chip";
@@ -13,7 +14,7 @@ import { Composer } from "@/components/special/composer";
 import { Bubble } from "@/components/special/thread";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
-import { isEmptyDraft, removeSent, useDraftUpload, useSpecialDraft, useSpecialSending } from "@/lib/special-draft";
+import { isEmptyDraft, useDraftUpload, useSpecialDraft, useSpecialSending, withoutSent } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors, space } from "@/theme";
@@ -30,7 +31,7 @@ const openNewAddress = () => router.push({ pathname: "/address-new", params: { f
 export default function NewSpecialOrder() {
   const draft = useSpecialDraft();
   const closed = useSpecialClosed();
-  const { isAuthenticated } = useConvexAuth();
+  const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
   const place = useMutation(api.specialOrders.place);
@@ -41,6 +42,7 @@ export default function NewSpecialOrder() {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const focused = useIsFocused();
   const address = addresses?.[0];
+  const loading = isLoading || (isAuthenticated && (me === undefined || addresses === undefined));
   const needsAddress = Boolean(me?.name) && addresses?.length === 0;
 
   useEffect(() => {
@@ -56,12 +58,16 @@ export default function NewSpecialOrder() {
     }
     if (needsAddress) return openNewAddress();
     if (address === undefined) return;
+    if (pinnedOutside(address)) {
+      showToast({ message: "عنوانك بره منطقة التوصيل، اختار عنوان تاني", tone: "error" });
+      return router.push("/addresses");
+    }
     if (useSpecialSending.getState().sending) return;
     useSpecialSending.setState({ sending: true });
     try {
       const orderId = await place({ addressId: address._id, messages: await upload(draft) });
       haptics.success();
-      removeSent(draft);
+      useSpecialDraft.setState((latest) => withoutSent(latest, draft));
       const thread = { pathname: "/special/[id]", params: { id: orderId } } as const;
       if (navigation.isFocused()) return router.replace(thread);
       showToast({ message: "طلبك اتبعت", icon: "checkmark-circle", action: { label: "افتحه", onPress: () => router.push(thread) } });
@@ -97,13 +103,14 @@ export default function NewSpecialOrder() {
             onChange={useSpecialDraft.setState}
             onSend={() => void send()}
             sending={sending}
+            loading={loading}
             photoLimit={MAX_PHOTOS}
             withVoice
           />
         )
       }>
       <Stack.Screen options={{ title: "اطلب أي حاجة" }} />
-      {address ? <AddressLine street={address.street} onChange={() => router.push("/addresses")} /> : null}
+      {address ? <AddressLine address={address} onChange={() => router.push("/addresses")} /> : null}
       <Bubble own={false}>
         <AppText>أهلًا! قول لنا محتاج إيه، ومنين لو عايزه من محل معين. اكتب أو صوّر أو سجل بصوتك، وإحنا نشتريه ونجيبه لك.</AppText>
       </Bubble>

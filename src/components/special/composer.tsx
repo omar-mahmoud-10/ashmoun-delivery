@@ -17,17 +17,20 @@ type Props = {
   onChange: (update: (draft: Draft) => Draft) => void;
   onSend: () => void;
   sending: boolean;
+  /** Whether it is still too early to send, for a draft that is ready. */
+  loading?: boolean;
   /** How many more photos the draft can hold, counting those already in it. */
   photoLimit: number;
   withVoice?: boolean;
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoice = false, ref }: Props) {
+export function Composer({ draft, onChange, onSend, sending, loading = false, photoLimit, withVoice = false, ref }: Props) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
   const empty = isEmptyDraft(draft);
+  const busy = sending || loading;
   const room = photoLimit - draft.photos.length;
 
   async function addFrom(source: () => Promise<LocalFile[]>) {
@@ -91,15 +94,27 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           {draft.photos.map((photo) => (
             <View key={photo.uri}>
               <Image source={photo.uri} contentFit="cover" style={styles.photo} />
-              <Remove label="شيل الصورة" disabled={sending} onPress={() => onChange((latest) => ({ ...latest, photos: latest.photos.filter((p) => p !== photo) }))} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="شيل الصورة"
+                disabled={sending}
+                onPress={() => onChange((latest) => ({ ...latest, photos: latest.photos.filter((p) => p !== photo) }))}
+                style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+                <View style={styles.removeBadge}>
+                  <Ionicons name="close" size={16} color={colors.onPrimary} />
+                </View>
+              </Pressable>
             </View>
           ))}
         </View>
       ) : null}
       {draft.voice ? (
         <View style={styles.voice}>
-          <VoiceNote url={draft.voice.uri} seconds={draft.voice.seconds} active={playing} onActivate={() => setPlaying(true)} />
-          <Remove
+          <View style={styles.note}>
+            <VoiceNote url={draft.voice.uri} seconds={draft.voice.seconds} active={playing} onActivate={() => setPlaying(true)} />
+          </View>
+          <Tool
+            icon="trash"
             label="امسح التسجيل"
             disabled={sending}
             onPress={() => {
@@ -120,7 +135,6 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           cursorColor={colors.primary}
           value={draft.text}
           onChangeText={(text) => onChange((latest) => ({ ...latest, text }))}
-          editable={!sending}
           maxLength={MAX_TEXT}
           multiline
           {...webRows}
@@ -141,14 +155,14 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="ابعت"
-            accessibilityState={{ disabled: empty || sending }}
-            disabled={empty || sending}
+            accessibilityState={{ disabled: empty || busy, busy }}
+            disabled={empty || busy}
             onPress={() => {
               setPlaying(false);
               onSend();
             }}
             style={({ pressed }) => [styles.send, empty && styles.off, pressed && styles.pressed]}>
-            {sending ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
+            {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
           </Pressable>
         )}
       </View>
@@ -177,14 +191,6 @@ function Tool({ icon, label, disabled, onPress }: ToolProps) {
   );
 }
 
-function Remove({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} hitSlop={12} onPress={onPress} style={styles.remove}>
-      <Ionicons name="close" size={16} color={colors.onPrimary} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   box: {
     gap: space.sm,
@@ -193,18 +199,10 @@ const styles = StyleSheet.create({
   },
   photos: { flexDirection: "row", gap: space.md, paddingHorizontal: space.sm, paddingTop: space.sm },
   photo: { width: 64, height: 64, borderRadius: radius.sm, backgroundColor: colors.border },
-  voice: {
-    alignSelf: "flex-start",
-    marginHorizontal: space.sm,
-    marginTop: space.sm,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-  },
-  remove: {
-    position: "absolute",
-    top: -8,
-    end: -8,
+  voice: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: space.xs, marginHorizontal: space.sm },
+  note: { paddingHorizontal: space.sm, borderRadius: radius.md, backgroundColor: colors.primarySoft },
+  remove: { position: "absolute", top: -18, end: -18, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  removeBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,

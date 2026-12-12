@@ -46,6 +46,7 @@ export default function SpecialOrder() {
 
   return (
     <ChatScreen
+      ownMessages={order.messages.filter((message) => message.from === "customer").length}
       bar={<StatusBar order={order} />}
       footer={
         isActive(order.status) ? (
@@ -56,7 +57,7 @@ export default function SpecialOrder() {
       }>
       <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
       <AddressLine
-        street={order.address.street}
+        address={order.address}
         onChange={
           order.status === "created" ? () => router.push({ pathname: "/addresses", params: { special: order._id } }) : undefined
         }
@@ -67,7 +68,8 @@ export default function SpecialOrder() {
 }
 
 function dueLabel({ status, price }: SpecialOrderThread) {
-  if (status === "cancelled" || status === "returned") return null;
+  if (status === "cancelled") return "مفيش أي مبلغ عليك";
+  if (status === "returned") return null;
   if (price === undefined) return "الحساب: بعد الشراء";
   return status === "delivered" ? `دفعت ${formatPrice(priceTotal(price))} كاش` : `${formatPrice(priceTotal(price))} كاش`;
 }
@@ -84,7 +86,7 @@ function StatusBar({ order }: { order: SpecialOrderThread }) {
       {isActive(status) || status === "delivered" ? <OrderSteps status={status} steps={specialSteps} /> : null}
       <View style={styles.row}>
         <View style={styles.grow}>
-          <AppText variant="caption" style={{ color: look.color }}>
+          <AppText variant={due === null ? "subtitle" : "caption"} style={{ color: look.color }}>
             {arrival === null ? look.title : arrivalLabel(arrival, now)}
           </AppText>
           {due === null ? null : (

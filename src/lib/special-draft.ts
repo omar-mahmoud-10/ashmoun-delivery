@@ -40,13 +40,13 @@ export function addDraftText(text: string) {
   });
 }
 
-/** Takes `sent` out of the draft, keeping what was added to it since. */
-export function removeSent(sent: Draft) {
-  useSpecialDraft.setState(({ text, photos, voice }) => ({
-    text: text.startsWith(sent.text.trim()) ? text.slice(sent.text.trim().length).trim() : text,
+/** Takes `sent` out of a draft, keeping what was added to it since. */
+export function withoutSent({ text, photos, voice }: Draft, sent: Draft): Draft {
+  return {
+    text: text.startsWith(sent.text.trim()) ? text.slice(sent.text.trim().length).trimStart() : text,
     photos: photos.filter((photo) => !sent.photos.includes(photo)),
     voice: voice === sent.voice ? null : voice,
-  }));
+  };
 }
 
 export function addPhotos(draft: Draft, photos: LocalFile[], limit = MAX_PHOTOS): Draft {

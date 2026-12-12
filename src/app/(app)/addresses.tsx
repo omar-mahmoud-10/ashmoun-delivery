@@ -14,18 +14,25 @@ import { useSpecialAddress } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors, radius, space } from "@/theme";
 
+type Place = Pick<Doc<"addresses">, "street" | "location">;
+
+function sameAddress(a: Place, b: Place) {
+  return a.street === b.street && a.location?.lat === b.location?.lat && a.location?.lng === b.location?.lng;
+}
+
 export default function Addresses() {
   const { special } = useLocalSearchParams<{ special?: Id<"specialOrders"> }>();
   const setSpecialAddress = useSpecialAddress();
   const addresses = useQuery(api.addresses.mine);
   const select = useMutation(api.addresses.select);
-  const selectedId = special ? undefined : addresses?.[0]?._id;
+  const order = useQuery(api.specialOrders.get, special ? { orderId: special } : "skip");
+  const selectedId = (special ? addresses?.find((address) => order && sameAddress(address, order.address)) : addresses?.[0])?._id;
 
   async function pick(address: Doc<"addresses">) {
     haptics.tap();
     router.back();
-    if (special) return setSpecialAddress(special, address._id);
     if (address._id === selectedId) return;
+    if (special) return setSpecialAddress(special, address._id);
     try {
       await select({ addressId: address._id });
       showToast(

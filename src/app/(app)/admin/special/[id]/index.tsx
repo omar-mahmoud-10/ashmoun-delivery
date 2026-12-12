@@ -35,6 +35,7 @@ export default function AdminSpecialOrder() {
 
   return (
     <ChatScreen
+      ownMessages={order.messages.filter((message) => message.from === "staff").length}
       bar={<StaffBar order={order} />}
       footer={
         isActive(order.status) ? (
@@ -108,6 +109,15 @@ function Actions({ order }: { order: SpecialOrderThread }) {
     />
   );
 
+  const sendAgain = order.driver ? (
+    <Button
+      kind="secondary"
+      size="compact"
+      label="ابعت للمندوب"
+      onPress={() => void sendRequestToDriver(order, order.driver?.phone)}
+    />
+  ) : null;
+
   switch (order.status) {
     case "created":
       return (
@@ -124,14 +134,7 @@ function Actions({ order }: { order: SpecialOrderThread }) {
       return (
         <View style={styles.actions}>
           <Button size="compact" label="حط السعر" onPress={() => router.push({ pathname: "/admin/special/[id]/price", params })} />
-          {order.driver ? (
-            <Button
-              kind="secondary"
-              size="compact"
-              label="ابعت للمندوب"
-              onPress={() => void sendRequestToDriver(order, order.driver?.phone)}
-            />
-          ) : null}
+          {sendAgain}
           {ending("cancelled", "إلغاء")}
         </View>
       );
@@ -140,6 +143,7 @@ function Actions({ order }: { order: SpecialOrderThread }) {
         <View style={styles.actions}>
           {ending("delivered", "تم التسليم")}
           {ending("returned", "مرتجع")}
+          {sendAgain}
         </View>
       );
     case "delivered":

@@ -18,6 +18,7 @@ import { ShopStatusPill } from "@/components/shop-status";
 import { Skeleton } from "@/components/skeleton";
 import { useEtaMinutes } from "@/lib/eta";
 import { addDraftText } from "@/lib/special-draft";
+import { useSpecialClosed } from "@/lib/special-orders";
 import { useNow } from "@/lib/use-now";
 import { card, colors, fonts, itemCount, radius, space } from "@/theme";
 
@@ -114,13 +115,18 @@ function requestTerm(term: string) {
 
 function Results({ term, groups, onClear }: { term: string; groups: Group[]; onClear: () => void }) {
   const now = useNow();
+  const closed = useSpecialClosed();
 
   if (groups.length === 0) {
     return (
       <View style={styles.empty}>
         <Ionicons name="search" size={40} color={colors.muted} />
         <AppText tone="muted" style={styles.emptyText}>{`مفيش نتايج لـ "${term}"`}</AppText>
-        <Button label={`اطلب "${term}" وإحنا نجيبه لك`} onPress={() => requestTerm(term)} />
+        {closed ? (
+          <AppText tone="mutedInk" style={styles.emptyText}>{`"اطلب أي حاجة" ${closed}`}</AppText>
+        ) : (
+          <Button label="اطلبه وإحنا نجيبه لك" onPress={() => requestTerm(term)} />
+        )}
         <Button kind="secondary" label="امسح البحث" onPress={onClear} />
       </View>
     );

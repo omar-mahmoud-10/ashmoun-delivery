@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { MessageContent } from "@/convex/lib/specialOrders";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
-import { emptyDraft, useDraftUpload } from "@/lib/special-draft";
+import { emptyDraft, useDraftUpload, withoutSent } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
 import { Composer } from "./composer";
 
@@ -18,7 +18,7 @@ export function ReplyComposer({ send, photoLimit, withVoice }: Props) {
     try {
       await send(await upload(draft));
       haptics.tap();
-      setDraft(emptyDraft);
+      setDraft((latest) => withoutSent(latest, draft));
     } catch (e) {
       showToast({ message: errorMessage(e, "الرسالة ماوصلتش، ابعتها تاني"), tone: "error" });
     } finally {

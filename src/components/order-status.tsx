@@ -82,7 +82,7 @@ export function OrderSteps({ status, steps }: { status: ActiveStatus | "delivere
   const reached = status === "delivered" ? steps.length : stepOf[status];
   const cell = 100 / steps.length;
   return (
-    <View style={styles.steps} accessibilityLabel={`الخطوة ${reached} من ${steps.length}: ${statusLabels[status]}`}>
+    <View style={styles.steps} accessibilityLabel={`الخطوة ${reached} من ${steps.length}: ${steps[reached - 1].label}`}>
       <View style={[styles.track, { left: `${cell / 2}%`, right: `${cell / 2}%` }]}>
         <View style={[styles.trackDone, { width: `${((reached - 1) / (steps.length - 1)) * 100}%` }]} />
       </View>

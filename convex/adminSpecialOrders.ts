@@ -86,7 +86,7 @@ export const setPrice = mutation({
 
 const endings = {
   delivered: "طلبك وصل، قولنا رأيك فيه",
-  returned: "الطلب رجع، لو فيه مشكلة كلمنا",
+  returned: "طلبك رجع مع المندوب من غير ما يتسلم",
   cancelled: "اتلغى طلبك، ومفيش أي مبلغ عليك",
 } as const;
 

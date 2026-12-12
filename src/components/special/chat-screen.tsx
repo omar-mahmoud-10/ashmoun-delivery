@@ -1,16 +1,33 @@
-import { useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { KeyboardFrame } from "@/components/keyboard-frame";
 import { useToastClearance } from "@/lib/toast";
 import { colors, space } from "@/theme";
 
-/** A chat held at its newest message, between a `bar` that never scrolls away and a `footer`. */
-export function ChatScreen({ bar, footer, children }: PropsWithChildren<{ bar: ReactNode; footer: ReactNode }>) {
+const NEAR_END = 80;
+
+type Props = PropsWithChildren<{
+  bar: ReactNode;
+  footer: ReactNode;
+  /** How many messages the reader has sent. A new one brings them to the end from wherever they had scrolled. */
+  ownMessages?: number;
+}>;
+
+/** A chat that follows its newest message while the reader is at the end, between a `bar` that never scrolls away and a `footer`. */
+export function ChatScreen({ bar, footer, ownMessages = 0, children }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [footerHeight, setFooterHeight] = useState(0);
   useToastClearance(footerHeight + space.sm);
   // Android reports the new size before it resizes the list, so scrolling right away stops at the old end.
   const toEnd = () => requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+  const atEnd = useRef(true);
+  const follow = () => {
+    if (atEnd.current) toEnd();
+  };
+  const showOwn = useEffectEvent(toEnd);
+  useEffect(() => {
+    showOwn();
+  }, [ownMessages]);
 
   return (
     <KeyboardFrame>
@@ -22,8 +39,12 @@ export function ChatScreen({ bar, footer, children }: PropsWithChildren<{ bar: R
         style={styles.grow}
         contentContainerStyle={[styles.column, styles.content]}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={toEnd}
-        onLayout={toEnd}>
+        scrollEventThrottle={100}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          atEnd.current = contentSize.height - layoutMeasurement.height - contentOffset.y < NEAR_END;
+        }}
+        onContentSizeChange={follow}
+        onLayout={follow}>
         {children}
       </ScrollView>
       <View style={styles.footer} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>

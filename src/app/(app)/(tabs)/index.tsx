@@ -35,10 +35,10 @@ export default function Home() {
             <View style={styles.top}>
               <HomeHeader />
             </View>
-            <SpecialOrderCard />
             <DeliveryPausedBanner />
             <LiveOrderBanner />
             <LiveSpecialOrderBanner />
+            <SpecialOrderCard />
             <BannerCarousel banners={home.banners} />
             <ScrollView
               horizontal

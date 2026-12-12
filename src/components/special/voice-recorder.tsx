@@ -36,7 +36,6 @@ export function VoiceRecorder({ recorder, onRecorded, onCancel }: Props) {
       showToast({ message: "التسجيل قصير، سجل تاني", tone: "error" });
       return onCancel();
     }
-    haptics.tap();
     onRecorded({ uri: recorder.uri, seconds: Math.round(length), type: web ? undefined : "audio/mp4" });
   }
 
@@ -66,13 +65,16 @@ export function VoiceRecorder({ recorder, onRecorded, onCancel }: Props) {
         <View style={styles.dot} />
         <AppText variant="subtitle">{clock(seconds)}</AppText>
         <AppText variant="caption" tone="muted">
-          بنسجل صوتك
+          بنسجل صوتك، لحد دقيقتين
         </AppText>
       </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="خلصت التسجيل"
-        onPress={() => void stop(true)}
+        onPress={() => {
+          haptics.tap();
+          void stop(true);
+        }}
         style={({ pressed }) => [styles.done, pressed && styles.pressed]}>
         <Ionicons name="checkmark" size={22} color={colors.onPrimary} />
         <AppText variant="caption" tone="onPrimary" style={styles.doneLabel}>

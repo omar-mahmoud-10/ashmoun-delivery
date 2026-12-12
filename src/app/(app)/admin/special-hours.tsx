@@ -76,7 +76,7 @@ export default function SpecialOrderHours() {
             onChange={(range) =>
               setEdited([...hours.filter((r) => r.day !== day), ...(range ? [{ day, ...range }] : [])].sort((a, b) => a.day - b.day))
             }
-            onCopy={(range) => setEdited(weekdays.map((_, d) => ({ day: d, open: range.open, close: range.close })))}
+            onCopy={({ open, close }) => setEdited(hours.map(({ day }) => ({ day, open, close })))}
           />
         ))}
       </View>
@@ -90,13 +90,20 @@ type DayProps = { label: string; range: Range | undefined; onChange: (range: Ran
 
 function Day({ label, range, onChange, onCopy }: DayProps) {
   const [editing, setEditing] = useState<keyof Range | null>(null);
+  const [beforeOff, setBeforeOff] = useState<Range>(usualHours);
+
+  function setOpen(open: boolean) {
+    if (range) setBeforeOff(range);
+    onChange(open ? beforeOff : null);
+  }
+
   return (
     <View style={styles.day}>
       <View style={styles.row}>
         <AppText variant="subtitle" style={styles.grow}>
           {label}
         </AppText>
-        <ToggleRow label={range ? "شغال" : "إجازة"} value={range !== undefined} onValueChange={(on) => onChange(on ? usualHours : null)} />
+        <ToggleRow label={range ? "شغال" : "إجازة"} value={range !== undefined} onValueChange={setOpen} />
       </View>
       {range ? (
         <>
@@ -112,7 +119,7 @@ function Day({ label, range, onChange, onCopy }: DayProps) {
           {editing ? (
             <View style={styles.picker}>
               <TimePicker minute={range[editing]} onChange={(minute) => onChange({ ...range, [editing]: minute })} />
-              <Button kind="secondary" size="compact" label="نفس المواعيد كل يوم" onPress={() => onCopy(range)} />
+              <Button kind="secondary" size="compact" label="نفس المواعيد لكل أيام الشغل" onPress={() => onCopy(range)} />
             </View>
           ) : null}
         </>
@@ -159,7 +166,7 @@ function TimePicker({ minute, onChange }: { minute: number; onChange: (minute: n
             accessibilityLabel={`الساعة ${shown}`}
             accessibilityState={{ selected: index === hour }}
             onPress={() => onChange(half + index * 60 + past)}
-            style={[styles.hour, index === hour && styles.hourOn]}>
+            style={({ pressed }) => [styles.hour, index === hour && styles.hourOn, pressed && styles.pressed]}>
             <AppText style={styles.timeValue} tone={index === hour ? "onPrimary" : "ink"}>
               {shown}
             </AppText>
