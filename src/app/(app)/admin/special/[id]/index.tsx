@@ -63,7 +63,7 @@ function StaffBar({ order }: { order: SpecialOrderThread }) {
       </View>
       {order.price ? (
         <AppText variant="caption">
-          المطلوب كاش {formatPrice(priceTotal(order.price))}
+          {isActive(order.status) ? "المطلوب كاش" : "الإجمالي"} {formatPrice(priceTotal(order.price))}
           {arrival === null ? "" : ` · ${arrivalLabel(arrival, now)}`}
         </AppText>
       ) : null}

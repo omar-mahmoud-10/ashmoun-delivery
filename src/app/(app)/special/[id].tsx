@@ -85,7 +85,7 @@ function StatusBar({ order }: { order: SpecialOrderThread }) {
       <View style={styles.row}>
         <View style={styles.grow}>
           <AppText variant="caption" style={{ color: look.color }}>
-            {arrival === null ? look.title : `${look.title} · ${arrivalLabel(arrival, now)}`}
+            {arrival === null ? look.title : arrivalLabel(arrival, now)}
           </AppText>
           {due === null ? null : (
             <AppText variant="subtitle" style={price && styles.due}>
