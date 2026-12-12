@@ -39,7 +39,7 @@ export const orderPayment = v.union(
     timing: v.literal("prepaid"),
     method: transferMethod,
     transfer,
-    /** Transfers that arrived before the one `transfer` is about. */
+    /** Transfers that arrived before the one `transfer` is about. The amount in `received` counts them too. */
     earlier: v.optional(v.array(arrivedMoney)),
     refunded: v.number(),
     /** Who each part of `refunded` went back to. */
@@ -112,11 +112,16 @@ export function roundMoney(amount: number) {
 }
 
 export function arrivals({ transfer, earlier = [] }: Prepaid): ArrivedMoney[] {
-  return transfer.state === "received" ? [...earlier, { sender: transfer.sender, amount: transfer.amount }] : [...earlier];
+  if (transfer.state !== "received") return [...earlier];
+  return [...earlier, { sender: transfer.sender, amount: roundMoney(transfer.amount - sumMoney(earlier)) }];
 }
 
-export function arrivedTotal(payment: Prepaid) {
-  return roundMoney(arrivals(payment).reduce((sum, { amount }) => sum + amount, 0));
+export function arrivedTotal({ transfer, earlier = [] }: Prepaid) {
+  return transfer.state === "received" ? transfer.amount : sumMoney(earlier);
+}
+
+function sumMoney(money: ArrivedMoney[]) {
+  return roundMoney(money.reduce((sum, { amount }) => sum + amount, 0));
 }
 
 export function leftToTransfer(payment: Prepaid, total: number) {

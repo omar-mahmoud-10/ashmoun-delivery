@@ -149,11 +149,11 @@ function paymentLine(order: Order) {
 
 function cancelWarning({ payment }: Order) {
   if (payment.timing === "door") return null;
+  const arrived = arrivedTotal(payment);
   const rest =
     payment.transfer.state === "sent"
       ? "لو تحويلك وصل هنرجعهولك."
-      : "لو حوّلت الفلوس خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.";
-  const arrived = arrivedTotal(payment);
+      : `لو حوّلت ${arrived > 0 ? "الباقي" : "الفلوس"} خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.`;
   return arrived > 0 ? `هنرجعلك ${formatPrice(arrived)} اللي وصلت. ${rest}` : rest;
 }
 

@@ -98,9 +98,7 @@ test("a prepaid order starts only after its money arrives, and what is owed back
   await asAdmin.mutation(api.admin.removeShop, { orderId: shrunkId, shopId: burger });
   const lateReport = await report(shrunkId);
   await asAdmin.mutation(api.admin.reviewTransfer, { orderId: shrunkId, arrived: null, reportedAt: lateReport });
-  await asAdmin.mutation(api.admin.recordTransfer, {
-    orderId: shrunkId, method: "wallet", sender: "01212345678", arrived: 82, arrivedBefore: 0,
-  });
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: shrunkId, arrived: 82, reportedAt: lateReport });
   expect(refundDue(await read(shrunkId))).toBe(30);
 
   const cancelledId = await place([milk, rings], 82, prepaid);
@@ -132,7 +130,7 @@ test("money that arrives short or unreported is kept, counted once, and goes bac
   await expect(report(orderId)).rejects.toThrow("60.5");
   await expect(record(orderId, 21.5, 0)).rejects.toThrow("اتغيرت");
   await record(orderId, 21.5, 60.5);
-  expect((await read(orderId)).status).toBe("confirmed");
+  expect(await read(orderId)).toMatchObject({ status: "confirmed", payment: { transfer: { amount: 82 } } });
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "cancelled" });
   expect(await targets(orderId)).toEqual([
     { sender: "01212345678", amount: 21.5 },

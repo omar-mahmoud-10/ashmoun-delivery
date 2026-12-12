@@ -79,15 +79,16 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
   const recordRefund = useMutation(api.admin.recordRefund);
   const [busy, setBusy] = useState<"received" | "missing" | "refund" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [recordingAfter, setRecordingAfter] = useState<number | null>(null);
+  const [recordingFrom, setRecordingFrom] = useState<string | null>(null);
   const { transfer, method, refunded } = payment;
   const due = refundDue(order);
   const arrived = arrivedTotal(payment);
   const received = arrivals(payment);
   const targets = refundTargets({ ...order, payment });
-  const canRecord =
-    transfer.state === "awaiting" || transfer.state === "not_found" || (transfer.state === "received" && order.removedShops.length > 0);
-  const recording = canRecord && recordingAfter === arrived;
+  const ended = order.status === "cancelled" || order.status === "returned";
+  const canRecord = transfer.state === "received" ? ended || order.removedShops.length > 0 : transfer.state !== "sent";
+  const version = `${transfer.state === "awaiting" ? "" : transfer.at}-${arrived}`;
+  const recording = canRecord && recordingFrom === version;
   const sender = transfer.state === "awaiting" ? null : transfer.sender;
 
   async function run(action: NonNullable<typeof busy>, work: () => Promise<unknown>) {
@@ -166,7 +167,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
         />
       ) : null}
       {canRecord && !recording ? (
-        <Button kind="secondary" label="سجّل تحويل وصلك" disabled={busy !== null} onPress={() => setRecordingAfter(arrived)} />
+        <Button kind="secondary" label="سجّل تحويل وصلك" disabled={busy !== null} onPress={() => setRecordingFrom(version)} />
       ) : null}
       {recording ? (
         <>
@@ -183,7 +184,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
               )
             }
           />
-          <Button kind="secondary" label="رجوع" disabled={busy !== null} onPress={() => setRecordingAfter(null)} />
+          <Button kind="secondary" label="رجوع" disabled={busy !== null} onPress={() => setRecordingFrom(null)} />
         </>
       ) : null}
       {transfer.state === "sent" ? (

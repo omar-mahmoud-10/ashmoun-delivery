@@ -138,10 +138,11 @@ function receiveMoney(
     return { status, history, payment: { ...payment, transfer: { state: "awaiting" }, earlier: [...before, arrival] } };
   }
   const at = Date.now();
+  const amount = roundMoney(arrivedTotal(payment) + arrival.amount);
   return {
     status: waiting ? "confirmed" : status,
     history: waiting ? [...history, { status: "confirmed", at, by }] : history,
-    payment: { ...payment, transfer: { state: "received", at, ...arrival }, earlier: before },
+    payment: { ...payment, transfer: { state: "received", at, sender: arrival.sender, amount }, earlier: before },
   };
 }
 
@@ -178,7 +179,7 @@ async function recordArrival(
   });
 }
 
-const TRANSFER_CHANGED = "بيانات التحويل اتغيرت، راجعها تاني";
+const TRANSFER_CHANGED = "بيانات التحويل اتغيرت، راجعها تاني. لو اتكررت حدّث التطبيق";
 
 export const reviewTransfer = mutation({
   args: {
@@ -195,7 +196,10 @@ export const reviewTransfer = mutation({
     const doc = await ctx.db.get(orderId);
     if (doc === null) throw new ConvexError("الطلب غير موجود");
     const { payment } = normalizeOrder(doc);
-    if (payment.timing !== "prepaid" || payment.transfer.state !== "sent") {
+    if (
+      payment.timing !== "prepaid" ||
+      (payment.transfer.state !== "sent" && !(payment.transfer.state === "not_found" && arrived !== null))
+    ) {
       throw new ConvexError("مفيش تحويل مستني مراجعة في الطلب ده");
     }
     const { sender, at } = payment.transfer;
