@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { ScrollView, StyleSheet } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet } from "react-native";
 import { AppText } from "@/components/app-text";
 import { Brand } from "@/components/brand";
 import { DELIVERY_AREA } from "@/constants";
@@ -12,10 +12,16 @@ export default function About() {
       <Brand />
       <AppText>{DELIVERY_AREA}، من محلات المدينة لحد باب البيت.</AppText>
       <AppText tone="muted">الدفع كاش للمندوب لما الطلب يوصلك.</AppText>
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright")} style={styles.credit}>
+        <AppText variant="caption" tone="muted">
+          حدود منطقة التوصيل: © OpenStreetMap contributors
+        </AppText>
+      </Pressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: space.xl, paddingTop: 0, gap: space.md },
+  credit: { minHeight: 44, justifyContent: "center" },
 });

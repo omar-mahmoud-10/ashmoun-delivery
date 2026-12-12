@@ -155,6 +155,22 @@ describe("orders.place", () => {
     ).rejects.toThrow("كمية");
   });
 
+  test("an address pinned outside the delivery area can't be saved or ordered to, one inside can", async () => {
+    const { t, asUser, addressId, milk } = await setup();
+    const inTown = { lat: 30.6339, lng: 31.0848 };
+    const nextVillage = { lat: 30.6339, lng: 31.1048 };
+    const order = { addressId, note: "", items: [line(milk)] };
+
+    await expect(asUser.mutation(api.addresses.create, { street: "شارع البحر", location: nextVillage })).rejects.toThrow("بره منطقة التوصيل");
+    await expect(asUser.mutation(api.addresses.update, { addressId, street: "شارع البحر", location: nextVillage })).rejects.toThrow("بره منطقة التوصيل");
+
+    await t.run((ctx) => ctx.db.patch(addressId, { location: nextVillage }));
+    await expect(place(asUser, order)).rejects.toThrow("بره منطقة التوصيل");
+
+    await asUser.mutation(api.addresses.update, { addressId, street: "شارع البحر", location: inTown });
+    await expect(place(asUser, order)).resolves.toBeTruthy();
+  });
+
   test("other users can't read the order", async () => {
     const { t, asUser, addressId, milk } = await setup();
     const orderId = await place(asUser, { addressId, note: "", items: [line(milk)] });

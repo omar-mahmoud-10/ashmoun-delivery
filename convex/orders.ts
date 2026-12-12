@@ -3,6 +3,7 @@ import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
+import { inDeliveryArea, OUTSIDE_DELIVERY_AREA } from "./lib/deliveryArea";
 import { normalizeOrder } from "./lib/orders";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
@@ -107,6 +108,7 @@ export const place = mutation({
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await ctx.db.get(args.addressId);
     if (address === null || address.userId !== user._id) throw new ConvexError("العنوان غير موجود");
+    if (address.location && !inDeliveryArea(address.location)) throw new ConvexError(OUTSIDE_DELIVERY_AREA);
     const delivery = await readDelivery(ctx);
     if (delivery.paused) throw new ConvexError("التوصيل واقف دلوقتي");
 

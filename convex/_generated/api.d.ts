@@ -18,6 +18,7 @@ import type * as delivery from "../delivery.js";
 import type * as home from "../home.js";
 import type * as http from "../http.js";
 import type * as lib_delivery from "../lib/delivery.js";
+import type * as lib_deliveryArea from "../lib/deliveryArea.js";
 import type * as lib_home from "../lib/home.js";
 import type * as lib_hours from "../lib/hours.js";
 import type * as lib_orderStatus from "../lib/orderStatus.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   home: typeof home;
   http: typeof http;
   "lib/delivery": typeof lib_delivery;
+  "lib/deliveryArea": typeof lib_deliveryArea;
   "lib/home": typeof lib_home;
   "lib/hours": typeof lib_hours;
   "lib/orderStatus": typeof lib_orderStatus;
