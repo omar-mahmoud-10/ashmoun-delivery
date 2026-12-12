@@ -45,9 +45,13 @@ const transferLook = {
   not_found: { title: "ملقيناش تحويلك", short: "محتاج تراجع تحويله" },
 } as const;
 
+const restLook = { title: "حوّل الباقي عشان نأكد طلبك", short: "مستني باقي التحويل" } as const;
+
 export function orderLook({ status, payment }: Pick<Order, "status" | "payment">) {
   if (status !== "created" || payment.timing === "door" || payment.transfer.state === "received") return statusLook[status];
-  return { ...statusLook.created, ...transferLook[payment.transfer.state] };
+  const { transfer, partial } = payment;
+  const look = partial !== undefined && transfer.state === "awaiting" ? restLook : transferLook[transfer.state];
+  return { ...statusLook.created, ...look };
 }
 
 export function needsTransfer({ status, payment }: Order) {

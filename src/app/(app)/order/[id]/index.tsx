@@ -9,7 +9,7 @@ import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
 import { itemsByShop, shopNames, type Order } from "@/convex/lib/orders";
 import { canCustomerCancel, expectedArrival } from "@/convex/lib/orderStatus";
-import { methodNames, refundDue, roundMoney, type OrderPayment } from "@/convex/lib/payment";
+import { arrivedSoFar, leftToTransfer, methodNames, refundDue, roundMoney, type Prepaid } from "@/convex/lib/payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
@@ -42,7 +42,7 @@ function endedNote(order: Order) {
   if (payment.timing === "door") return null;
   const { transfer, refunded } = payment;
   if (transfer.state === "sent") return "بنراجع تحويلك";
-  if (transfer.state !== "received") return null;
+  if (arrivedSoFar(payment) === undefined) return null;
   const due = refundDue(order);
   return due > 0 ? `هنرجعلك ${formatPrice(due)}` : `رجعنالك ${formatPrice(refunded)}`;
 }
@@ -52,7 +52,7 @@ function heroNote(order: Order, now: number) {
   switch (order.status) {
     case "created":
       return order.payment.timing === "prepaid"
-        ? `${formatPrice(order.total)} · ${methodNames[order.payment.method]}`
+        ? `${formatPrice(leftToTransfer(order.payment, order.total))} · ${methodNames[order.payment.method]}`
         : "في العادة بياخد دقيقتين";
     case "delivered": {
       const at = order.history.findLast((h) => h.status === "delivered")?.at;
@@ -77,8 +77,8 @@ function heroNote(order: Order, now: number) {
 function helpTitle(order: Order) {
   const { status, payment } = order;
   if (payment.timing === "prepaid") {
-    const { state } = payment.transfer;
-    if (state === "sent" || state === "not_found" || refundDue(order) > 0) return "مشكلة في التحويل؟";
+    const { transfer, partial } = payment;
+    if (transfer.state === "sent" || transfer.state === "not_found" || partial !== undefined || refundDue(order) > 0) return "مشكلة في التحويل؟";
   }
   return status === "confirmed" || status === "with_driver" ? "محتاج تغير حاجة في الطلب؟" : null;
 }
@@ -87,13 +87,15 @@ function supportLink(order: Order) {
   return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`طلب ${orderCode(order._id)} من ${shopNames(order.shops)}`)}`;
 }
 
-function prepaidLine(order: Order, { method, transfer, refunded }: Extract<OrderPayment, { timing: "prepaid" }>) {
-  if (transfer.state !== "received") return null;
+function prepaidLine(order: Order, payment: Prepaid) {
+  const { method, refunded } = payment;
+  const arrived = arrivedSoFar(payment);
+  if (arrived === undefined) return null;
   const icon = methodIcons[method];
   const due = refundDue(order);
-  if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: `على ${transfer.sender}` };
-  const kept = roundMoney(transfer.amount - refunded);
-  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: `على ${transfer.sender}` };
+  if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: `على ${arrived.sender}` };
+  const kept = roundMoney(arrived.amount - refunded);
+  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: `على ${arrived.sender}` };
   return {
     icon,
     title: `دفعت ${formatPrice(kept)}`,
@@ -132,9 +134,11 @@ function paymentLine(order: Order) {
 
 function cancelWarning({ payment }: Order) {
   if (payment.timing === "door") return null;
-  return payment.transfer.state === "sent"
-    ? "لو تحويلك وصل هنرجعهولك."
-    : "لو حوّلت الفلوس خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.";
+  const rest =
+    payment.transfer.state === "sent"
+      ? "لو تحويلك وصل هنرجعهولك."
+      : "لو حوّلت الفلوس خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.";
+  return payment.partial ? `هنرجعلك ${formatPrice(payment.partial.amount)} اللي وصلت. ${rest}` : rest;
 }
 
 export default function OrderTracking() {

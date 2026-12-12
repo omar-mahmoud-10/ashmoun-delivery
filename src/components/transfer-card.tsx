@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Order } from "@/convex/lib/orders";
-import type { OrderPayment } from "@/convex/lib/payment";
+import { leftToTransfer, methodNames, type Prepaid, type TransferMethod } from "@/convex/lib/payment";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -14,12 +14,11 @@ import { OptionRow } from "./option-row";
 import { ReceivingAccount } from "./receiving-account";
 import { TextField } from "./text-field";
 
-type Prepaid = Extract<OrderPayment, { timing: "prepaid" }>;
-
 export function TransferCard({ order, payment }: { order: Order; payment: Prepaid }) {
   const [editing, setEditing] = useState(false);
-  const { transfer, method } = payment;
+  const { transfer, method, partial } = payment;
   const cancelled = order.status === "cancelled";
+  const left = formatPrice(leftToTransfer(payment, order.total));
 
   if (transfer.state === "received") return null;
 
@@ -29,7 +28,7 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
         <View style={styles.row}>
           <Ionicons name="hourglass" size={22} color={colors.warningInk} />
           <View style={styles.flex}>
-            <AppText variant="subtitle">بنتأكد إن {formatPrice(order.total)} وصلت</AppText>
+            <AppText variant="subtitle">بنتأكد إن {left} وصلت</AppText>
             <AppText variant="caption" tone="mutedInk">
               {cancelled ? "لو وصلت هنرجعهالك على نفس الحساب" : "هنبعتلك إشعار أول ما الطلب يتأكد"}
             </AppText>
@@ -52,7 +51,7 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
   if (cancelled && !editing) {
     return (
       <View style={styles.card}>
-        <AppText variant="subtitle">حوّلت فلوس للطلب ده؟</AppText>
+        <AppText variant="subtitle">{partial ? "حوّلت الباقي كمان؟" : "حوّلت فلوس للطلب ده؟"}</AppText>
         <AppText variant="caption" tone="mutedInk">
           {transfer.state === "not_found"
             ? `ملقيناش تحويل من ${transfer.sender}. لو الرقم غلط، صلحه وهنراجع تاني.`
@@ -70,22 +69,75 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
       {transfer.state === "not_found" && !cancelled ? (
         <View style={styles.notFound} accessibilityRole="alert">
           <AppText tone="dangerInk">
-            ملقيناش تحويل بـ{formatPrice(order.total)} من {transfer.sender}. راجع الرقم أو المبلغ وابعت تاني.
+            ملقيناش تحويل بـ{left} من {transfer.sender}. راجع الرقم أو المبلغ وابعت تاني.
           </AppText>
+        </View>
+      ) : null}
+      {partial && transfer.state === "awaiting" && !cancelled ? (
+        <View style={[styles.partial, styles.row]}>
+          <Ionicons name="alert-circle" size={22} color={colors.warningInk} />
+          <View style={styles.flex}>
+            <AppText variant="subtitle" tone="warningInk">
+              وصل {formatPrice(partial.amount)}، ناقص {left}
+            </AppText>
+            <AppText variant="caption" tone="warningInk">
+              حوّل الباقي بس، وهنأكد طلبك أول ما يوصل
+            </AppText>
+          </View>
         </View>
       ) : null}
       {reopened ? null : (
         <View style={styles.card}>
-          <ReceivingAccount title="حوّل المبلغ ده" method={method} amount={order.total} />
+          <ReceivingAccount
+            title={partial ? "حوّل الباقي" : "حوّل المبلغ ده"}
+            method={method}
+            amount={leftToTransfer(payment, order.total)}
+          />
+          {transfer.state === "awaiting" && !partial ? <ChangeMethod order={order} method={method} /> : null}
         </View>
       )}
       <SenderForm
+        key={method}
         order={order}
         payment={payment}
-        reported={transfer.state === "awaiting" ? undefined : transfer.sender}
+        reported={transfer.state === "awaiting" ? partial?.sender : transfer.sender}
         onDone={() => setEditing(false)}
         canGoBack={reopened}
       />
+    </>
+  );
+}
+
+function ChangeMethod({ order, method }: { order: Order; method: TransferMethod }) {
+  const others = useQuery(api.orders.otherTransferMethods, { orderId: order._id });
+  const changeTransferMethod = useMutation(api.orders.changeTransferMethod);
+  const [changing, setChanging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function change(next: TransferMethod) {
+    if (changing) return;
+    setError(null);
+    setChanging(true);
+    try {
+      await changeTransferMethod({ orderId: order._id, method: next });
+      haptics.tap();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  return (
+    <>
+      {others?.map((other) => (
+        <TextButton
+          key={other}
+          label={`حوّل على ${methodNames[other]} بدل ${methodNames[method]}`}
+          onPress={() => void change(other)}
+        />
+      ))}
+      {error ? <AppText tone="danger">{error}</AppText> : null}
     </>
   );
 }
@@ -167,6 +219,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   options: { gap: space.sm },
   divider: { height: 1, backgroundColor: colors.border },
+  partial: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
   notFound: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   textButton: { minHeight: 44, justifyContent: "center" },
   bold: { fontFamily: fonts.bold },
