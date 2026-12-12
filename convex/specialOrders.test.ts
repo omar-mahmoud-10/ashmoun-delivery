@@ -68,6 +68,16 @@ test("only the customer and staff reach a request, and nobody writes to it once 
   await expect(asAdmin.mutation(api.adminSpecialOrders.reply, { orderId, messages: text("حاضر") })).rejects.toThrow("خلص");
 });
 
+test("an address pinned outside the delivery area is refused when sending and when changing it", async () => {
+  const { t, asCustomer, customerId, addressId, place } = await setup();
+  const orderId = await place();
+  const outside = { userId: customerId, street: "القرية اللي جنبنا", location: { lat: 30.6339, lng: 31.1048 }, lastUsedAt: 2 };
+  const outsideId = await t.run((ctx) => ctx.db.insert("addresses", outside));
+  await expect(asCustomer.mutation(api.specialOrders.setAddress, { orderId, addressId: outsideId })).rejects.toThrow("بره منطقة التوصيل");
+  await t.run((ctx) => ctx.db.patch(addressId, { location: outside.location }));
+  await expect(place()).rejects.toThrow("بره منطقة التوصيل");
+});
+
 test("requests are refused outside the opening hours and while paused", async () => {
   const { asAdmin, place } = await setup();
   await asAdmin.mutation(api.adminSpecialOrders.updateSettings, { hours: everyDay(h(14), h(22)) });

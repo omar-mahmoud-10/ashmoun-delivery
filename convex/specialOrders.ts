@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { readDelivery } from "./lib/delivery";
+import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
 import { requireUser } from "./lib/session";
@@ -24,9 +25,10 @@ async function requireOwnOrder(ctx: MutationCtx, orderId: Id<"specialOrders">) {
   return { user, order };
 }
 
-async function ownAddress(ctx: MutationCtx, userId: Id<"users">, addressId: Id<"addresses">) {
+async function deliveryAddress(ctx: MutationCtx, userId: Id<"users">, addressId: Id<"addresses">) {
   const address = await ctx.db.get(addressId);
   if (address === null || address.userId !== userId) throw new ConvexError("العنوان غير موجود");
+  if (pinnedOutside(address)) throw new ConvexError(OUTSIDE_DELIVERY_AREA);
   return { street: address.street, location: address.location };
 }
 
@@ -53,7 +55,7 @@ export const place = mutation({
   handler: async (ctx, { addressId, messages }) => {
     const user = await requireUser(ctx);
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
-    const address = await ownAddress(ctx, user._id, addressId);
+    const address = await deliveryAddress(ctx, user._id, addressId);
     if ((await readDelivery(ctx)).paused) throw new ConvexError("التوصيل واقف دلوقتي");
     const settings = await readSpecialOrderSettings(ctx);
     if (settings?.paused) throw new ConvexError("الطلبات الخاصة واقفة مؤقتاً");
@@ -88,7 +90,7 @@ export const setAddress = mutation({
   handler: async (ctx, { orderId, addressId }) => {
     const { user, order } = await requireOwnOrder(ctx, orderId);
     if (order.status !== "created") throw new ConvexError("مينفعش تغير العنوان بعد ما الطلب اتأكد، ابعتلنا رسالة");
-    await ctx.db.patch(order._id, { address: await ownAddress(ctx, user._id, addressId) });
+    await ctx.db.patch(order._id, { address: await deliveryAddress(ctx, user._id, addressId) });
   },
 });
 

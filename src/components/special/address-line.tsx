@@ -1,15 +1,19 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, View } from "react-native";
+import { pinnedOutside, type Point } from "@/convex/lib/deliveryArea";
 import { AppText } from "@/components/app-text";
 import { colors, fonts, radius, space } from "@/theme";
 
+type Props = { address: { street: string; location?: Point }; onChange?: () => void };
+
 /** Where the request goes, with a way to change it while `onChange` is given. */
-export function AddressLine({ street, onChange }: { street: string; onChange?: () => void }) {
+export function AddressLine({ address, onChange }: Props) {
+  const outside = pinnedOutside(address);
   return (
     <View style={styles.line}>
       <Ionicons name="location" size={18} color={colors.primary} />
-      <AppText variant="caption" numberOfLines={2} style={styles.street}>
-        التوصيل إلى {street}
+      <AppText variant="caption" tone={outside ? "dangerInk" : "ink"} numberOfLines={2} style={styles.street}>
+        {outside ? "بره منطقة التوصيل" : "التوصيل إلى"}: {address.street}
       </AppText>
       {onChange ? (
         <Pressable accessibilityRole="button" accessibilityLabel="غيّر العنوان" onPress={onChange} style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
