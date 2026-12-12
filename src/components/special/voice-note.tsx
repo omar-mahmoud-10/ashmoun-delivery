@@ -6,6 +6,9 @@ import { AppText } from "@/components/app-text";
 import { colors, radius, space } from "@/theme";
 import { clock } from "./voice-recorder";
 
+// `seconds` is the length rounded to the nearest second, so a note can end up to half a second before it.
+const ROUNDING = 0.5;
+
 type Props = {
   url: string;
   seconds: number;
@@ -22,6 +25,7 @@ export function VoiceNote({ url, seconds, active, onActivate }: Props) {
 function ActiveNote({ url, seconds }: { url: string; seconds: number }) {
   const player = useAudioPlayer(url, { updateInterval: 200 });
   const { playing, currentTime, didJustFinish } = useAudioPlayerStatus(player);
+  const ended = !playing && (didJustFinish || currentTime >= seconds - ROUNDING);
 
   useEffect(() => {
     player.play();
@@ -29,15 +33,15 @@ function ActiveNote({ url, seconds }: { url: string; seconds: number }) {
 
   async function toggle() {
     if (playing) return player.pause();
-    if (didJustFinish || currentTime >= seconds) await player.seekTo(0);
+    if (ended) await player.seekTo(0);
     player.play();
   }
 
   return (
     <NoteRow
       playing={playing}
-      progress={Math.min(1, currentTime / seconds)}
-      label={clock(playing || (currentTime > 0 && currentTime < seconds) ? seconds - currentTime : seconds)}
+      progress={ended ? 0 : Math.min(1, currentTime / seconds)}
+      label={clock(ended ? seconds : seconds - currentTime)}
       onPress={() => void toggle()}
     />
   );

@@ -123,7 +123,7 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           editable={!sending}
           maxLength={MAX_TEXT}
           multiline
-          rows={1}
+          {...webRows}
           style={[styles.input, webNoOutline, webGrowWithText]}
         />
         {withVoice && !empty && draft.text === "" && draft.voice === null ? (
@@ -143,7 +143,10 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
             accessibilityLabel="ابعت"
             accessibilityState={{ disabled: empty || sending }}
             disabled={empty || sending}
-            onPress={onSend}
+            onPress={() => {
+              setPlaying(false);
+              onSend();
+            }}
             style={({ pressed }) => [styles.send, empty && styles.off, pressed && styles.pressed]}>
             {sending ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
           </Pressable>
@@ -153,8 +156,11 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
   );
 }
 
+const web = Platform.OS === "web";
+// A web text area starts two rows tall, while on Android `rows` also caps the height.
+const webRows = web ? { rows: 1 } : {};
 // react-native-web keeps a multiline input at its `rows`, where native grows it, and RN's types have no field-sizing.
-const webGrowWithText: object = Platform.OS === "web" ? { fieldSizing: "content" } : {};
+const webGrowWithText: object = web ? { fieldSizing: "content" } : {};
 
 type ToolProps = { icon: IconName; label: string; disabled: boolean; onPress: () => void };
 

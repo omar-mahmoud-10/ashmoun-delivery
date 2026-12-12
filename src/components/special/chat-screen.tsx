@@ -9,7 +9,8 @@ export function ChatScreen({ bar, footer, children }: PropsWithChildren<{ bar: R
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [footerHeight, setFooterHeight] = useState(0);
   useToastClearance(footerHeight + space.sm);
-  const toEnd = () => scroll.current?.scrollToEnd({ animated: false });
+  // Android reports the new size before it resizes the list, so scrolling right away stops at the old end.
+  const toEnd = () => requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
 
   return (
     <KeyboardFrame>
