@@ -7,6 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { isOpenAt } from "@/convex/lib/hours";
 import { MAX_QUANTITY } from "@/convex/lib/pricing";
 import { haptics } from "@/lib/haptics";
+import { prepayProblem } from "@/lib/payment";
 
 export type CartSelection = { groupKey: string; optionKeys: string[] };
 
@@ -154,7 +155,7 @@ export function cartProblem(quote: ReturnType<typeof useCartQuote>, now: number)
     const reason = shopUnavailable(shop, now);
     if (reason) return `${shop.name} ${reason}، شيل أصنافه أو ${shop.paused ? "جرب كمان شوية" : "اطلب لما يفتح"}`;
   }
-  return null;
+  return prepayProblem(quote.payment, quote.shops);
 }
 
 export function addToCart(line: Omit<CartLine, "key">) {

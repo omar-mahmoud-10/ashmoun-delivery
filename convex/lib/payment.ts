@@ -11,6 +11,8 @@ export type PaymentMethod = Infer<typeof paymentMethod>;
 
 export const TRANSFER_METHODS = ["wallet", "instapay"] as const satisfies readonly TransferMethod[];
 
+export const PAYMENT_METHODS = [...TRANSFER_METHODS, "cash"] as const satisfies readonly PaymentMethod[];
+
 export const methodNames: Record<PaymentMethod, string> = {
   cash: "كاش",
   wallet: "محفظة كاش",

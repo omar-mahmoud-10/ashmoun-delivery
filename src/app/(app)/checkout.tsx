@@ -7,14 +7,17 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { pinnedOutside } from "@/convex/lib/deliveryArea";
 import { shopNames } from "@/convex/lib/orders";
+import type { PaymentMethod } from "@/convex/lib/payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
 import { FormScreen } from "@/components/form-screen";
+import { PaymentPicker } from "@/components/payment-picker";
 import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
+import { paymentFor } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { card, colors, formatPrice, space } from "@/theme";
@@ -105,9 +108,9 @@ function SignInStep() {
       <View style={[styles.card, styles.payment]}>
         <Ionicons name="cash" size={22} color={colors.primary} />
         <View>
-          <AppText variant="subtitle">الدفع عند الاستلام</AppText>
+          <AppText variant="subtitle">{priced?.payment.prepaid ? "الدفع مقدم" : "الدفع عند الاستلام"}</AppText>
           <AppText variant="caption" tone="muted">
-            كاش للمندوب
+            {!priced?.payment.transfers.length ? "كاش للمندوب" : priced.payment.prepaid ? "تحويل بعد الطلب" : "كاش أو تحويل"}
           </AppText>
         </View>
       </View>
@@ -125,10 +128,12 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
   const [error, setError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const total = priced?.total;
+  const [picked, setPicked] = useState<PaymentMethod | null>(null);
+  const payment = priced ? paymentFor(priced.payment, picked) : null;
   const notedLines = lines.filter((l) => l.note);
 
   async function submit() {
-    if (address === undefined || total === undefined || placing) return;
+    if (address === undefined || total === undefined || payment === null || placing) return;
     setError(null);
     setPlacing(true);
     try {
@@ -137,13 +142,16 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
         note,
         items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, selections: l.selections, note: l.note })),
         expectedTotal: total,
+        payment,
       });
       onPlaced();
       haptics.success();
       clear();
       router.dismissAll();
       router.push({ pathname: "/order/[id]", params: { id: orderId } });
-      showToast({ message: (priced?.shops.length ?? 0) > 1 ? "طلبك وصل للمحلات" : "طلبك وصل للمحل", icon: "checkmark-circle" });
+      if (payment.timing === "door") {
+        showToast({ message: (priced?.shops.length ?? 0) > 1 ? "طلبك وصل للمحلات" : "طلبك وصل للمحل", icon: "checkmark-circle" });
+      }
     } catch (e) {
       setError(errorMessage(e));
       setPlacing(false);
@@ -157,9 +165,15 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
           {problem ?? error ? <AppText tone="danger">{problem ?? error}</AppText> : null}
           {address ? (
             <Button
-              label={total === undefined ? "تأكيد الطلب" : `تأكيد الطلب · ${formatPrice(total)}`}
+              label={
+                total === undefined
+                  ? "تأكيد الطلب"
+                  : payment?.timing === "prepaid"
+                    ? `اطلب وحوّل ${formatPrice(total)}`
+                    : `تأكيد الطلب · ${formatPrice(total)}`
+              }
               loading={placing}
-              disabled={total === undefined || problem !== null}
+              disabled={total === undefined || payment === null || problem !== null}
               onPress={submit}
             />
           ) : (
@@ -206,15 +220,19 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
         </View>
       </View>
 
-      <View style={[styles.card, styles.payment]}>
-        <Ionicons name="cash" size={22} color={colors.primary} />
-        <View>
-          <AppText variant="caption" tone="muted">
-            الدفع
-          </AppText>
-          <AppText variant="subtitle">كاش عند الاستلام</AppText>
+      {priced && priced.payment.transfers.length > 0 ? (
+        <PaymentPicker options={priced.payment} choice={payment} onPick={setPicked} />
+      ) : (
+        <View style={[styles.card, styles.payment]}>
+          <Ionicons name="cash" size={22} color={colors.primary} />
+          <View>
+            <AppText variant="caption" tone="muted">
+              الدفع
+            </AppText>
+            <AppText variant="subtitle">{priced ? "كاش عند الاستلام" : "..."}</AppText>
+          </View>
         </View>
-      </View>
+      )}
 
       <NoteCard />
 
