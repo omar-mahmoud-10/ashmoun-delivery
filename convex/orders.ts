@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
-import { normalizeOrder } from "./lib/orders";
+import { normalizeOrder, updateOrder } from "./lib/orders";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
 import {
@@ -216,7 +216,7 @@ export const reportTransfer = mutation({
     if (sender === null) {
       throw new ConvexError(payment.method === "wallet" ? "رقم الموبايل غير صحيح" : "عنوان إنستاباي غير صحيح");
     }
-    await ctx.db.patch(order._id, { payment: { ...payment, transfer: { state: "sent", sender, at: Date.now() } } });
+    await updateOrder(ctx, order, { payment: { ...payment, transfer: { state: "sent", sender, at: Date.now() } } });
   },
 });
 
@@ -230,7 +230,7 @@ export const cancel = mutation({
     if (!canCustomerCancel(order.status)) {
       throw new ConvexError("مينفعش تلغي الطلب بعد ما المحل أكده، كلم خدمة العملاء");
     }
-    await ctx.db.patch(order._id, {
+    await updateOrder(ctx, order, {
       status: "cancelled",
       history: [...order.history, { status: "cancelled", at: Date.now(), by: user._id }],
     });

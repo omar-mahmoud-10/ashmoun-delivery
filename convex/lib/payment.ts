@@ -86,8 +86,7 @@ export function refundDue({ payment, status, total }: { payment: OrderPayment; s
   return Math.max(0, payment.transfer.amount - payment.refunded - owed);
 }
 
-/** Money the admin still has to look for or send back, which outlives the order itself. */
-export function needsMoneyWork(order: { payment: OrderPayment; status: OrderStatus; total: number }) {
+export function isMoneyPending(order: { payment: OrderPayment; status: OrderStatus; total: number }) {
   const { payment } = order;
   return refundDue(order) > 0 || (payment.timing === "prepaid" && payment.transfer.state === "sent");
 }

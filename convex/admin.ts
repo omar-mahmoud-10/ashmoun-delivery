@@ -1,28 +1,15 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
-import { normalizeOrder } from "./lib/orders";
-import { MAX_TRANSFER, needsMoneyWork, paymentMethod, refundDue, type OrderPayment, type PaymentMethod } from "./lib/payment";
+import { normalizeOrder, updateOrder } from "./lib/orders";
+import { MAX_TRANSFER, paymentMethod, refundDue, type OrderPayment, type PaymentMethod } from "./lib/payment";
 import { normalizePhone } from "./lib/phone";
 import { canTransition, orderStatus, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
 
 const ACTIVE = ["created", "confirmed", "with_driver"] as const;
 const DONE = ["delivered", "returned", "cancelled"] as const;
-
-async function recentlyDone(ctx: QueryCtx) {
-  const groups = await Promise.all(
-    DONE.map((status) =>
-      ctx.db
-        .query("orders")
-        .withIndex("by_status", (q) => q.eq("status", status))
-        .order("desc")
-        .take(100),
-    ),
-  );
-  return groups.flat();
-}
 
 export const orders = query({
   args: { view: v.union(v.literal("active"), v.literal("done")) },
@@ -37,10 +24,24 @@ export const orders = query({
             .collect(),
         ),
       );
-      const owedMoney = (await recentlyDone(ctx)).filter((o) => needsMoneyWork(normalizeOrder(o)));
-      return [...groups.flat(), ...owedMoney].sort((a, b) => a._creationTime - b._creationTime).map(normalizeOrder);
+      const moneyPending = await ctx.db
+        .query("orders")
+        .withIndex("by_money_pending", (q) => q.eq("moneyPending", true))
+        .collect();
+      const ended = moneyPending.filter((o) => DONE.some((status) => status === o.status));
+      return [...groups.flat(), ...ended].sort((a, b) => a._creationTime - b._creationTime).map(normalizeOrder);
     }
-    return (await recentlyDone(ctx))
+    const groups = await Promise.all(
+      DONE.map((status) =>
+        ctx.db
+          .query("orders")
+          .withIndex("by_status", (q) => q.eq("status", status))
+          .order("desc")
+          .take(100),
+      ),
+    );
+    return groups
+      .flat()
       .sort((a, b) => b._creationTime - a._creationTime)
       .slice(0, 100)
       .map(normalizeOrder);
@@ -93,7 +94,7 @@ export const setStatus = mutation({
       if (chosen === null || !chosen.active) throw new ConvexError("اختار مندوب");
       driver = { name: chosen.name, phone: chosen.phone };
     }
-    await ctx.db.patch(order._id, {
+    await updateOrder(ctx, order, {
       status,
       driver,
       payment,
@@ -128,7 +129,7 @@ export const reviewTransfer = mutation({
     const { sender, at } = payment.transfer;
     if (at !== reportedAt) throw new ConvexError("العميل عدّل بيانات التحويل، راجعها تاني");
     if (arrived === null) {
-      await ctx.db.patch(orderId, { payment: { ...payment, transfer: { state: "not_found", sender, at } } });
+      await updateOrder(ctx, doc, { payment: { ...payment, transfer: { state: "not_found", sender, at } } });
       await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, {
         orderId,
         body: "ملقيناش تحويلك. راجع البيانات وابعت تاني",
@@ -139,7 +140,7 @@ export const reviewTransfer = mutation({
       throw new ConvexError(`المبلغ اللي وصل لازم يكون ${total} ج.م أو أكتر`);
     }
     const paid: OrderPayment = { ...payment, transfer: { state: "received", sender, at, amount: arrived } };
-    await ctx.db.patch(orderId, {
+    await updateOrder(ctx, doc, {
       payment: paid,
       ...(status === "created" && {
         status: "confirmed",
@@ -163,7 +164,7 @@ export const recordRefund = mutation({
     const due = refundDue(order);
     if (order.payment.timing !== "prepaid" || due === 0) throw new ConvexError("مفيش فلوس ترجع في الطلب ده");
     if (amount !== due) throw new ConvexError("المبلغ اللي يرجع اتغير، راجعه تاني");
-    await ctx.db.patch(orderId, { payment: { ...order.payment, refunded: order.payment.refunded + due } });
+    await updateOrder(ctx, doc, { payment: { ...order.payment, refunded: order.payment.refunded + due } });
     await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, { orderId, body: `رجعنالك ${due} ج.م` });
   },
 });
@@ -191,7 +192,7 @@ export const removeShop = mutation({
     const kept = await Promise.all(shops.map((s) => ctx.db.get(s.shopId)));
     const delivery = await readDelivery(ctx);
     const total = subtotal + order.deliveryFee + extraShopsCharge(order.extraShopFee, shops.length);
-    await ctx.db.patch(order._id, {
+    await updateOrder(ctx, doc, {
       shops,
       items,
       subtotal,

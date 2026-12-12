@@ -214,7 +214,9 @@ export default defineSchema({
       v.object({ status: orderStatus, at: v.number(), by: v.id("users") }),
     ),
     driver: v.optional(v.object({ name: v.string(), phone: v.string() })),
+    moneyPending: v.optional(v.boolean()),
   })
     .index("by_user", ["userId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_money_pending", ["moneyPending"]),
 });
