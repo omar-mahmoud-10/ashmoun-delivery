@@ -8,11 +8,13 @@ import { methodNames, refundDue, type OrderPayment } from "@/convex/lib/payment"
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
 import { cairoFormat } from "@/lib/cairo-time";
+import { cleanNumber } from "@/lib/number-input";
 import { methodIcons } from "@/lib/payment";
 import { card, colors, formatPrice, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
 import { Pill, type PillTone } from "./pill";
+import { TextField } from "./text-field";
 
 const timeFormat = cairoFormat({ hour: "numeric", minute: "2-digit" });
 
@@ -62,7 +64,11 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
   const [busy, setBusy] = useState<"received" | "missing" | "refund" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { transfer, method, refunded } = payment;
+  const [typedAmount, setTypedAmount] = useState<string | null>(null);
   const due = refundDue(order);
+  const totalChanged = order.removedShops.length > 0;
+  const amount = typedAmount ?? (totalChanged ? "" : String(order.total));
+  const extra = Number(amount) - order.total;
   const sender = transfer.state === "awaiting" ? null : transfer.sender;
 
   async function run(action: NonNullable<typeof busy>, work: () => Promise<unknown>) {
@@ -109,31 +115,53 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
         </View>
       </View>
 
-      {transfer.state === "sent" ? (
-        <>
-          <Button
-            label={order.status === "created" ? "الفلوس وصلت، أكد الطلب" : "الفلوس وصلت"}
-            loading={busy === "received"}
-            disabled={busy !== null}
-            onPress={() =>
-              void run("received", () => reviewTransfer({ orderId: order._id, received: true, reportedAt: transfer.at }))
-            }
-          />
-          <Button
-            kind="danger"
-            label="موصلتش"
-            loading={busy === "missing"}
-            disabled={busy !== null}
-            onPress={() =>
-              void run("missing", () => reviewTransfer({ orderId: order._id, received: false, reportedAt: transfer.at }))
-            }
-          />
-        </>
-      ) : null}
       {order.status === "created" && (transfer.state === "awaiting" || transfer.state === "not_found") ? (
         <AppText variant="caption" tone="mutedInk">
           الطلب هيتأكد لما العميل يحوّل وتراجع إن الفلوس وصلت
         </AppText>
+      ) : null}
+      {transfer.state === "sent" || transfer.state === "not_found" ? (
+        <>
+          <View style={styles.amount}>
+            <TextField
+              label="المبلغ اللي وصلك (ج.م)"
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={(text) => setTypedAmount(cleanNumber(text))}
+            />
+            {extra > 0 ? (
+              <AppText variant="caption" tone="warningInk">
+                زيادة {formatPrice(extra)} عن الطلب، هترجعهم بعد ما تأكد
+              </AppText>
+            ) : totalChanged ? (
+              <AppText variant="caption" tone="warningInk">
+                الإجمالي قل بعد ما اتشال محل. اكتب المبلغ زي ما هو في رسالة التحويل.
+              </AppText>
+            ) : null}
+          </View>
+          <Button
+            kind={transfer.state === "sent" ? "primary" : "secondary"}
+            label={order.status === "created" ? "الفلوس وصلت، أكد الطلب" : "الفلوس وصلت"}
+            loading={busy === "received"}
+            disabled={busy !== null || amount === ""}
+            onPress={() =>
+              void run("received", () =>
+                reviewTransfer({ orderId: order._id, arrived: Number(amount), reportedAt: transfer.at }),
+              )
+            }
+          />
+        </>
+      ) : null}
+      {transfer.state === "sent" ? (
+        <Button
+          kind="danger"
+          label="موصلتش"
+          loading={busy === "missing"}
+          disabled={busy !== null}
+          onPress={() =>
+            void run("missing", () => reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at }))
+          }
+        />
       ) : null}
       {transfer.state === "received" && (order.status === "confirmed" || order.status === "with_driver") ? (
         <AppText variant="subtitle" tone="successInk">
@@ -165,6 +193,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
 const styles = StyleSheet.create({
   card: { ...card, gap: space.md, padding: space.lg },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
+  amount: { gap: space.xs },
   between: { justifyContent: "space-between" },
   flex: { flex: 1 },
   divider: { height: 1, backgroundColor: colors.border },

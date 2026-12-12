@@ -78,10 +78,10 @@ test("a prepaid order starts only after its money arrives, and what is owed back
   await new Promise((done) => setTimeout(done, 2));
   const secondReport = await report(orderId, "01212345678");
   await expect(
-    asAdmin.mutation(api.admin.reviewTransfer, { orderId, received: false, reportedAt: firstReport }),
+    asAdmin.mutation(api.admin.reviewTransfer, { orderId, arrived: null, reportedAt: firstReport }),
   ).rejects.toThrow("عدّل");
   await expect(asAdmin.mutation(api.admin.removeShop, { orderId, shopId: burger })).rejects.toThrow("تحويل");
-  await asAdmin.mutation(api.admin.reviewTransfer, { orderId, received: true, reportedAt: secondReport });
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId, arrived: 82, reportedAt: secondReport });
   expect((await read(orderId)).status).toBe("confirmed");
   await expect(report(orderId)).rejects.toThrow("اتأكد");
 
@@ -95,10 +95,20 @@ test("a prepaid order starts only after its money arrives, and what is owed back
   await asAdmin.mutation(api.admin.recordRefund, { orderId, amount: 52 });
   expect(await asAdmin.query(api.admin.orders, { view: "active" })).toEqual([]);
 
+  const shrunkId = await place([milk, rings], 82, prepaid);
+  await asAdmin.mutation(api.admin.removeShop, { orderId: shrunkId, shopId: burger });
+  const lateReport = await report(shrunkId);
+  const review = (arrived: number | null) =>
+    asAdmin.mutation(api.admin.reviewTransfer, { orderId: shrunkId, arrived, reportedAt: lateReport });
+  await expect(review(30)).rejects.toThrow("52");
+  await review(null);
+  await review(82);
+  expect(refundDue(await read(shrunkId))).toBe(30);
+
   const cancelledId = await place([milk, rings], 82, prepaid);
   await asCustomer.mutation(api.orders.cancel, { orderId: cancelledId });
   const reportedAt = await report(cancelledId);
-  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: cancelledId, received: true, reportedAt });
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: cancelledId, arrived: 82, reportedAt });
   const cancelled = await read(cancelledId);
   expect([cancelled.status, refundDue(cancelled)]).toEqual(["cancelled", 82]);
 });

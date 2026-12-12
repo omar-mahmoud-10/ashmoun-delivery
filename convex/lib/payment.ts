@@ -43,6 +43,7 @@ export const receivingAccount = v.object({ on: v.boolean(), account: v.string() 
 export const shopTransfers = v.object({ wallet: v.boolean(), instapay: v.boolean() });
 
 export const MAX_PREPAY_LIMIT = 100_000;
+export const MAX_TRANSFER = 1_000_000;
 const OFF = { on: false, account: "" };
 const NOT_SET_UP = { limit: 500, wallet: OFF, instapay: OFF };
 

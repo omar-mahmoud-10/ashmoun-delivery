@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { normalizeOrder } from "./lib/orders";
-import { needsMoneyWork, paymentMethod, refundDue, type OrderPayment, type PaymentMethod } from "./lib/payment";
+import { MAX_TRANSFER, needsMoneyWork, paymentMethod, refundDue, type OrderPayment, type PaymentMethod } from "./lib/payment";
 import { normalizePhone } from "./lib/phone";
 import { canTransition, orderStatus, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
@@ -109,21 +109,25 @@ export const setStatus = mutation({
 export const reviewTransfer = mutation({
   args: {
     orderId: v.id("orders"),
-    received: v.boolean(),
+    /** The money that reached the account, or null when none did. */
+    arrived: v.union(v.number(), v.null()),
     /** When the report the admin looked at was sent, so a report the customer has edited since is never judged unseen. */
     reportedAt: v.number(),
   },
-  handler: async (ctx, { orderId, received, reportedAt }) => {
+  handler: async (ctx, { orderId, arrived, reportedAt }) => {
     const admin = await requireAdmin(ctx);
     const doc = await ctx.db.get(orderId);
     if (doc === null) throw new ConvexError("الطلب غير موجود");
     const { payment, status, total } = normalizeOrder(doc);
-    if (payment.timing !== "prepaid" || payment.transfer.state !== "sent") {
+    if (
+      payment.timing !== "prepaid" ||
+      (payment.transfer.state !== "sent" && !(payment.transfer.state === "not_found" && arrived !== null))
+    ) {
       throw new ConvexError("مفيش تحويل مستني مراجعة في الطلب ده");
     }
     const { sender, at } = payment.transfer;
     if (at !== reportedAt) throw new ConvexError("العميل عدّل بيانات التحويل، راجعها تاني");
-    if (!received) {
+    if (arrived === null) {
       await ctx.db.patch(orderId, { payment: { ...payment, transfer: { state: "not_found", sender, at } } });
       await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, {
         orderId,
@@ -131,7 +135,10 @@ export const reviewTransfer = mutation({
       });
       return;
     }
-    const paid: OrderPayment = { ...payment, transfer: { state: "received", sender, at, amount: total } };
+    if (!(arrived >= total && arrived <= MAX_TRANSFER)) {
+      throw new ConvexError(`المبلغ اللي وصل لازم يكون ${total} ج.م أو أكتر`);
+    }
+    const paid: OrderPayment = { ...payment, transfer: { state: "received", sender, at, amount: arrived } };
     await ctx.db.patch(orderId, {
       payment: paid,
       ...(status === "created" && {
@@ -141,7 +148,7 @@ export const reviewTransfer = mutation({
     });
     await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, {
       orderId,
-      body: status === "created" ? "تحويلك وصل، وطلبك اتأكد" : `تحويلك وصل${refundNews({ status, total, payment: paid })}`,
+      body: `${status === "created" ? "تحويلك وصل، وطلبك اتأكد" : "تحويلك وصل"}${refundNews({ status, total, payment: paid })}`,
     });
   },
 });
