@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { setStringAsync } from "expo-clipboard";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
-import type { TransferMethod } from "@/convex/lib/payment";
+import { roundMoney, type TransferMethod } from "@/convex/lib/payment";
 import { haptics } from "@/lib/haptics";
 import { accountLabels, methodIcons } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
@@ -27,7 +27,7 @@ export function ReceivingAccount({ title, method, amount }: { title: string; met
           {title}
         </AppText>
       </View>
-      <CopyRow label="المبلغ" value={formatPrice(amount)} copied={String(amount)} />
+      <CopyRow label="المبلغ" value={formatPrice(amount)} copied={String(roundMoney(amount))} />
       <CopyRow label={accountLabels[method]} value={account ?? "..."} copied={account} />
     </>
   );

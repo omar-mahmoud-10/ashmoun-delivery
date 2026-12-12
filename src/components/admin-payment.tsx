@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Order } from "@/convex/lib/orders";
-import { methodNames, refundDue, type OrderPayment } from "@/convex/lib/payment";
+import { methodNames, refundDue, roundMoney, type OrderPayment } from "@/convex/lib/payment";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
 import { cairoFormat } from "@/lib/cairo-time";
@@ -67,8 +67,8 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   const due = refundDue(order);
   const totalChanged = order.removedShops.length > 0;
-  const amount = typedAmount ?? (totalChanged ? "" : String(order.total));
-  const extra = Number(amount) - order.total;
+  const amount = typedAmount ?? (totalChanged ? "" : String(roundMoney(order.total)));
+  const extra = roundMoney(Number(amount) - order.total);
   const sender = transfer.state === "awaiting" ? null : transfer.sender;
 
   async function run(action: NonNullable<typeof busy>, work: () => Promise<unknown>) {

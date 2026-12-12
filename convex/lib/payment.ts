@@ -80,10 +80,14 @@ export function paymentOptions(
 
 export type PaymentOptions = ReturnType<typeof paymentOptions>;
 
+export function roundMoney(amount: number) {
+  return Math.round(amount * 100) / 100;
+}
+
 export function refundDue({ payment, status, total }: { payment: OrderPayment; status: OrderStatus; total: number }) {
   if (payment.timing !== "prepaid" || payment.transfer.state !== "received") return 0;
   const owed = status === "cancelled" || status === "returned" ? 0 : total;
-  return Math.max(0, payment.transfer.amount - payment.refunded - owed);
+  return Math.max(0, roundMoney(payment.transfer.amount - payment.refunded - owed));
 }
 
 export function isMoneyPending(order: { payment: OrderPayment; status: OrderStatus; total: number }) {

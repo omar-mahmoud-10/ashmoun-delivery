@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { normalizeOrder, updateOrder } from "./lib/orders";
-import { MAX_TRANSFER, paymentMethod, refundDue, type OrderPayment, type PaymentMethod } from "./lib/payment";
+import { MAX_TRANSFER, paymentMethod, refundDue, roundMoney, type OrderPayment, type PaymentMethod } from "./lib/payment";
 import { normalizePhone } from "./lib/phone";
 import { canTransition, orderStatus, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
@@ -136,8 +136,8 @@ export const reviewTransfer = mutation({
       });
       return;
     }
-    if (!(arrived >= total && arrived <= MAX_TRANSFER)) {
-      throw new ConvexError(`المبلغ اللي وصل لازم يكون ${total} ج.م أو أكتر`);
+    if (!(arrived >= roundMoney(total) && arrived <= MAX_TRANSFER)) {
+      throw new ConvexError(`المبلغ اللي وصل لازم يكون ${roundMoney(total)} ج.م أو أكتر`);
     }
     const paid: OrderPayment = { ...payment, transfer: { state: "received", sender, at, amount: arrived } };
     await updateOrder(ctx, doc, {
