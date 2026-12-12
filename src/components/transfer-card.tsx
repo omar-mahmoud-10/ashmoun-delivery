@@ -18,6 +18,7 @@ type Props = { order: Order; payment: Prepaid; switchTo: TransferMethod[] };
 
 export function TransferCard({ order, payment, switchTo }: Props) {
   const [editing, setEditing] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const { transfer, method } = payment;
   const arrived = arrivedTotal(payment);
   const cancelled = order.status === "cancelled";
@@ -33,6 +34,7 @@ export function TransferCard({ order, payment, switchTo }: Props) {
           <View style={styles.flex}>
             <AppText variant="subtitle">بنتأكد إن {left} وصلت</AppText>
             <AppText variant="caption" tone="mutedInk">
+              {arrived > 0 ? `وصل ${formatPrice(arrived)} قبل كده. ` : ""}
               {cancelled ? "لو وصلت هنرجعهالك على نفس الحساب" : "هنبعتلك إشعار أول ما الطلب يتأكد"}
             </AppText>
           </View>
@@ -73,6 +75,7 @@ export function TransferCard({ order, payment, switchTo }: Props) {
         <View style={styles.notFound} accessibilityRole="alert">
           <AppText tone="dangerInk">
             ملقيناش تحويل بـ{left} من {transfer.sender}. راجع الرقم أو المبلغ وابعت تاني.
+            {arrived > 0 ? ` الـ${formatPrice(arrived)} اللي وصلت قبل كده متسجلة.` : ""}
           </AppText>
         </View>
       ) : null}
@@ -96,7 +99,9 @@ export function TransferCard({ order, payment, switchTo }: Props) {
             method={method}
             amount={leftToTransfer(payment, order.total)}
           />
-          {switchTo.length > 0 ? <ChangeMethod order={order} method={method} switchTo={switchTo} /> : null}
+          {switchTo.length > 0 ? (
+            <ChangeMethod order={order} method={method} switchTo={switchTo} switching={switching} onSwitching={setSwitching} />
+          ) : null}
         </View>
       )}
       <SenderForm
@@ -106,29 +111,34 @@ export function TransferCard({ order, payment, switchTo }: Props) {
         reported={transfer.state === "awaiting" ? arrivals(payment).at(-1)?.sender : transfer.sender}
         onDone={() => setEditing(false)}
         canGoBack={reopened}
+        disabled={switching}
       />
     </>
   );
 }
 
-type ChangeMethodProps = { order: Order; method: TransferMethod; switchTo: TransferMethod[] };
+type ChangeMethodProps = {
+  order: Order;
+  method: TransferMethod;
+  switchTo: TransferMethod[];
+  switching: boolean;
+  onSwitching: (switching: boolean) => void;
+};
 
-function ChangeMethod({ order, method, switchTo }: ChangeMethodProps) {
+function ChangeMethod({ order, method, switchTo, switching, onSwitching }: ChangeMethodProps) {
   const changeTransferMethod = useMutation(api.orders.changeTransferMethod);
-  const [changing, setChanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function change(next: TransferMethod) {
-    if (changing) return;
     setError(null);
-    setChanging(true);
+    onSwitching(true);
     try {
       await changeTransferMethod({ orderId: order._id, method: next });
       haptics.tap();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setChanging(false);
+      onSwitching(false);
     }
   }
 
@@ -138,6 +148,7 @@ function ChangeMethod({ order, method, switchTo }: ChangeMethodProps) {
         <TextButton
           key={other}
           label={`حوّل على ${methodNames[other]} بدل ${methodNames[method]}`}
+          disabled={switching}
           onPress={() => void change(other)}
         />
       ))}
@@ -146,9 +157,16 @@ function ChangeMethod({ order, method, switchTo }: ChangeMethodProps) {
   );
 }
 
-type SenderFormProps = { order: Order; payment: Prepaid; reported: string | undefined; onDone: () => void; canGoBack: boolean };
+type SenderFormProps = {
+  order: Order;
+  payment: Prepaid;
+  reported: string | undefined;
+  onDone: () => void;
+  canGoBack: boolean;
+  disabled: boolean;
+};
 
-function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormProps) {
+function SenderForm({ order, payment, reported, onDone, canGoBack, disabled }: SenderFormProps) {
   const reportTransfer = useMutation(api.orders.reportTransfer);
   const ownNumber = payment.method === "wallet" ? order.customerPhone : "";
   const [own, setOwn] = useState(ownNumber !== "" && (reported === undefined || reported === ownNumber));
@@ -158,7 +176,7 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
   const sender = own ? ownNumber : other;
 
   async function submit() {
-    if (sending || sender.trim() === "") return;
+    if (disabled || sending || sender.trim() === "") return;
     setError(null);
     setSending(true);
     try {
@@ -197,9 +215,9 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
       )}
       {error ? <AppText tone="danger">{error}</AppText> : null}
       <Button
-        label={payment.transfer.state === "sent" ? "احفظ التعديل" : "حوّلت الفلوس"}
+        label={payment.transfer.state === "sent" ? "احفظ التعديل" : arrivedTotal(payment) > 0 ? "حوّلت الباقي" : "حوّلت الفلوس"}
         loading={sending}
-        disabled={sender.trim() === ""}
+        disabled={disabled || sender.trim() === ""}
         onPress={() => void submit()}
       />
       {canGoBack ? <Button kind="secondary" label="رجوع" disabled={sending} onPress={onDone} /> : null}
@@ -207,9 +225,14 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
   );
 }
 
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+function TextButton({ label, disabled, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.textButton, (pressed || disabled) && styles.dimmed]}>
       <AppText variant="subtitle" tone="primaryInk" style={styles.bold}>
         {label}
       </AppText>
@@ -227,5 +250,5 @@ const styles = StyleSheet.create({
   notFound: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   textButton: { minHeight: 44, justifyContent: "center" },
   bold: { fontFamily: fonts.bold },
-  pressed: { opacity: 0.6 },
+  dimmed: { opacity: 0.6 },
 });

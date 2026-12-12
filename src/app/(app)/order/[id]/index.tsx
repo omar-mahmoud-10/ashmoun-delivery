@@ -99,7 +99,8 @@ function supportLink(order: Order) {
 }
 
 function backTo(accounts: ArrivedMoney[]) {
-  return `على ${[...new Set(accounts.map((a) => a.sender))].join(" و")}`;
+  if (accounts.length === 1) return `على ${accounts[0].sender}`;
+  return accounts.map(({ sender, amount }) => `${formatPrice(amount)} على ${sender}`).join("\n");
 }
 
 function prepaidLine(order: Order, payment: Prepaid) {
@@ -110,7 +111,7 @@ function prepaidLine(order: Order, payment: Prepaid) {
   const due = refundDue(order);
   if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: backTo(refundTargets({ ...order, payment })) };
   const kept = roundMoney(arrivedTotal(payment) - refunded);
-  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: backTo(arrived) };
+  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: backTo(payment.refunds ?? arrived) };
   return {
     icon,
     title: `دفعت ${formatPrice(kept)}`,
@@ -150,10 +151,11 @@ function paymentLine(order: Order) {
 function cancelWarning({ payment }: Order) {
   if (payment.timing === "door") return null;
   const arrived = arrivedTotal(payment);
+  const money = arrived > 0 ? "الباقي" : "الفلوس";
   const rest =
     payment.transfer.state === "sent"
       ? "لو تحويلك وصل هنرجعهولك."
-      : `لو حوّلت ${arrived > 0 ? "الباقي" : "الفلوس"} خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.`;
+      : `لو حوّلت ${money} خلاص، دوس «حوّلت ${money}» الأول عشان نعرف نرجعهالك.`;
   return arrived > 0 ? `هنرجعلك ${formatPrice(arrived)} اللي وصلت. ${rest}` : rest;
 }
 

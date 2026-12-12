@@ -89,7 +89,9 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
   const canRecord = transfer.state === "received" ? ended || order.removedShops.length > 0 : transfer.state !== "sent";
   const version = `${transfer.state === "awaiting" ? "" : transfer.at}-${arrived}`;
   const recording = canRecord && recordingFrom === version;
-  const sender = transfer.state === "awaiting" ? null : transfer.sender;
+  const short = order.status === "created" && arrived > 0;
+  const onlySender =
+    transfer.state === "awaiting" || received.length > (transfer.state === "received" ? 1 : 0) ? null : transfer.sender;
 
   async function run(action: NonNullable<typeof busy>, work: () => Promise<unknown>) {
     setError(null);
@@ -106,7 +108,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
   async function refund() {
     const sure = await confirm({
       title: `رجّعت ${formatPrice(due)}؟`,
-      message: `حوّلهم الأول لـ${targets.map((t) => t.sender).join(" و")} على ${methodNames[method]}، والعميل هيوصله إشعار.`,
+      message: `حوّل ${targets.map((t) => `${formatPrice(t.amount)} لـ${t.sender}`).join(" و")} على ${methodNames[method]} الأول، والعميل هيوصله إشعار.`,
       confirmLabel: "رجّعت الفلوس",
     });
     if (sure) await run("refund", () => recordRefund({ orderId: order._id, amount: due }));
@@ -121,53 +123,103 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
       <View style={styles.row}>
         <Ionicons name={methodIcons[method]} size={22} color={colors.primary} />
         <View style={styles.flex}>
-          <AppText variant="title">{formatPrice(order.status === "created" || arrived === 0 ? order.total : arrived)}</AppText>
+          <AppText variant="title">
+            {short ? `ناقص ${formatPrice(leftToTransfer(payment, order.total))}` : formatPrice(arrived || order.total)}
+          </AppText>
           <AppText variant="caption" tone="mutedInk">
             {methodNames[method]}
-            {sender ? ` · من ${sender}` : ""}
-            {sender && sender === order.customerPhone ? " · رقم العميل" : ""}
+            {short ? ` · من إجمالي ${formatPrice(order.total)}` : ""}
+            {onlySender ? ` · من ${onlySender}` : ""}
+            {onlySender && onlySender === order.customerPhone ? " · رقم العميل" : ""}
           </AppText>
-          {transfer.state !== "received" || received.length > 1
+          {onlySender === null
             ? received.map(({ sender: from, amount }, index) => (
                 <AppText key={index} variant="caption" tone="mutedInk">
                   وصل {formatPrice(amount)} من {from}
                 </AppText>
               ))
             : null}
-          {order.status === "created" && arrived > 0 ? (
-            <AppText variant="caption" tone="warningInk">
-              ناقص {formatPrice(leftToTransfer(payment, order.total))}
-            </AppText>
-          ) : null}
           {transfer.state === "sent" ? (
             <AppText variant="caption" tone="mutedInk">
-              قال إنه حوّل {timeFormat(transfer.at)}
+              قال إنه حوّل {onlySender === null ? `من ${transfer.sender} · ` : ""}
+              {timeFormat(transfer.at)}
+            </AppText>
+          ) : null}
+          {transfer.state === "not_found" && onlySender === null ? (
+            <AppText variant="caption" tone="mutedInk">
+              موصلش تحويل من {transfer.sender}
             </AppText>
           ) : null}
         </View>
       </View>
 
-      {order.status === "created" && (transfer.state === "awaiting" || transfer.state === "not_found") ? (
+      {order.status === "created" && canRecord && !recording ? (
         <AppText variant="caption" tone="mutedInk">
-          الطلب هيتأكد لما العميل يحوّل وتراجع إن الفلوس وصلت
+          الطلب هيتأكد لما العميل يحوّل {short ? "الباقي " : ""}وتراجع إن الفلوس وصلت
         </AppText>
       ) : null}
       {transfer.state === "sent" ? (
-        <ArrivalForm
-          key={transfer.at}
-          order={order}
-          payment={payment}
-          saving={busy === "received"}
-          disabled={busy !== null}
-          onArrived={(amount) =>
-            void run("received", () =>
-              reviewTransfer({ orderId: order._id, arrived: amount, reportedAt: transfer.at, arrivedBefore: arrived }),
-            )
-          }
-        />
+        <>
+          <ArrivalForm
+            key={transfer.at}
+            order={order}
+            payment={payment}
+            saving={busy === "received"}
+            disabled={busy !== null}
+            onArrived={(amount) =>
+              void run("received", () =>
+                reviewTransfer({ orderId: order._id, arrived: amount, reportedAt: transfer.at, arrivedBefore: arrived }),
+              )
+            }
+          />
+          <Button
+            kind="danger"
+            label="موصلتش"
+            loading={busy === "missing"}
+            disabled={busy !== null}
+            onPress={() =>
+              void run("missing", () =>
+                reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at, arrivedBefore: arrived }),
+              )
+            }
+          />
+        </>
+      ) : null}
+      {transfer.state === "received" && !recording && (order.status === "confirmed" || order.status === "with_driver") ? (
+        <AppText variant="subtitle" tone="successInk">
+          متاخدش فلوس من العميل
+        </AppText>
+      ) : null}
+      {refunded > 0 ? (
+        <AppText variant="caption" tone="mutedInk">
+          رجّعنا {formatPrice(refunded)}
+        </AppText>
+      ) : null}
+      {due > 0 && !recording ? (
+        <>
+          <View style={styles.divider} />
+          <AppText variant="subtitle">رجّع الفلوس دي للعميل</AppText>
+          {targets.map(({ sender: to, amount }, index) => (
+            <View key={to} style={styles.target}>
+              {targets.length > 1 ? (
+                <AppText variant="caption" tone="mutedInk">
+                  تحويل {index + 1} من {targets.length}
+                </AppText>
+              ) : null}
+              <CopyRow label="المبلغ" value={formatPrice(amount)} copied={String(amount)} />
+              <CopyRow label={accountLabels[method]} value={to} copied={to} />
+            </View>
+          ))}
+          <Button label="رجّعت الفلوس" loading={busy === "refund"} disabled={busy !== null} onPress={() => void refund()} />
+        </>
       ) : null}
       {canRecord && !recording ? (
-        <Button kind="secondary" label="سجّل تحويل وصلك" disabled={busy !== null} onPress={() => setRecordingFrom(version)} />
+        <Button
+          kind="secondary"
+          label={arrived > 0 ? "سجّل تحويل تاني وصلك" : "سجّل تحويل وصلك"}
+          disabled={busy !== null}
+          onPress={() => setRecordingFrom(version)}
+        />
       ) : null}
       {recording ? (
         <>
@@ -185,42 +237,6 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
             }
           />
           <Button kind="secondary" label="رجوع" disabled={busy !== null} onPress={() => setRecordingFrom(null)} />
-        </>
-      ) : null}
-      {transfer.state === "sent" ? (
-        <Button
-          kind="danger"
-          label="موصلتش"
-          loading={busy === "missing"}
-          disabled={busy !== null}
-          onPress={() =>
-            void run("missing", () =>
-              reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at, arrivedBefore: arrived }),
-            )
-          }
-        />
-      ) : null}
-      {transfer.state === "received" && (order.status === "confirmed" || order.status === "with_driver") ? (
-        <AppText variant="subtitle" tone="successInk">
-          متاخدش فلوس من العميل
-        </AppText>
-      ) : null}
-      {refunded > 0 ? (
-        <AppText variant="caption" tone="mutedInk">
-          رجّعنا {formatPrice(refunded)}
-        </AppText>
-      ) : null}
-      {due > 0 ? (
-        <>
-          <View style={styles.divider} />
-          <AppText variant="subtitle">رجّع الفلوس دي للعميل</AppText>
-          {targets.map(({ sender: to, amount }) => (
-            <View key={to} style={styles.target}>
-              <CopyRow label="المبلغ" value={formatPrice(amount)} copied={String(amount)} />
-              <CopyRow label={accountLabels[method]} value={to} copied={to} />
-            </View>
-          ))}
-          <Button label="رجّعت الفلوس" loading={busy === "refund"} disabled={busy !== null} onPress={() => void refund()} />
         </>
       ) : null}
       {error ? <AppText tone="danger">{error}</AppText> : null}
@@ -247,8 +263,9 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
       ? (arrivals(payment).at(-1)?.sender ?? (method === "wallet" ? order.customerPhone : ""))
       : transfer.sender,
   );
-  const amount = typedAmount ?? (totalChanged ? "" : String(left));
+  const amount = typedAmount ?? (totalChanged || left <= 0 ? "" : String(left));
   const arrived = roundMoney(Number(amount));
+  const before = arrivedTotal(payment);
   const waiting = order.status === "created";
   const missing = waiting && arrived > 0 ? roundMoney(left - arrived) : 0;
 
@@ -260,13 +277,20 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
         confirmLabel: "اطلب الباقي",
       });
       if (!sure) return;
+    } else if (!waiting && before > 0) {
+      const sure = await confirm({
+        title: `وصل ${formatPrice(arrived)} كمان؟`,
+        message: `هيتضافوا على ${formatPrice(before)} اللي اتسجلوا قبل كده، وهيظهروا في الفلوس اللي هترجعها.`,
+        confirmLabel: "سجّل التحويل",
+      });
+      if (!sure) return;
     }
     onArrived(arrived, sender);
   }
 
   return (
     <>
-      <View style={styles.amount}>
+      <View style={styles.field}>
         <TextField
           label="المبلغ اللي وصلك (ج.م)"
           keyboardType="decimal-pad"
@@ -284,16 +308,21 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
         ) : null}
       </View>
       {asksSender ? (
-        <TextField
-          label={method === "wallet" ? "الرقم اللي حوّل منه" : "عنوان إنستاباي اللي حوّل منه"}
-          placeholder={method === "wallet" ? "01xxxxxxxxx" : "name@instapay"}
-          keyboardType={method === "wallet" ? "phone-pad" : "email-address"}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={60}
-          value={sender}
-          onChangeText={setSender}
-        />
+        <View style={styles.field}>
+          <TextField
+            label={method === "wallet" ? "الرقم اللي حوّل منه" : "عنوان إنستاباي اللي حوّل منه"}
+            placeholder={method === "wallet" ? "01xxxxxxxxx" : "name@instapay"}
+            keyboardType={method === "wallet" ? "phone-pad" : "email-address"}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={60}
+            value={sender}
+            onChangeText={setSender}
+          />
+          <AppText variant="caption" tone="mutedInk">
+            اتأكد إنه زي اللي مكتوب في رسالة التحويل
+          </AppText>
+        </View>
       ) : null}
       <Button
         label={missing > 0 ? `وصل ${formatPrice(arrived)} بس، اطلب الباقي` : waiting ? "الفلوس وصلت، أكد الطلب" : "الفلوس وصلت"}
@@ -308,7 +337,7 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
 const styles = StyleSheet.create({
   card: { ...card, gap: space.md, padding: space.lg },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
-  amount: { gap: space.xs },
+  field: { gap: space.xs },
   target: { gap: space.sm },
   between: { justifyContent: "space-between" },
   flex: { flex: 1 },
