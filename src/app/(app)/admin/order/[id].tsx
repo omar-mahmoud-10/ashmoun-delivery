@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -9,11 +9,11 @@ import { extraShopsCharge } from "@/convex/lib/delivery";
 import { itemsByShop, shopNames, type Order } from "@/convex/lib/orders";
 import { methodNames, PAYMENT_METHODS, refundDue, type PaymentMethod } from "@/convex/lib/payment";
 import { expectedArrival, nextStatuses, statusLabels, type OrderStatus } from "@/convex/lib/orderStatus";
-import { normalizePhone } from "@/convex/lib/phone";
 import { ADMIN_MAX_WIDTH, adminPage } from "@/components/admin-grid";
 import { AdminPayment } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { DriverPicker, useDriverChoice } from "@/components/driver-picker";
 import { DishNote } from "@/components/dish-note";
 import { KeyboardFrame } from "@/components/keyboard-frame";
 import { OptionRow } from "@/components/option-row";
@@ -24,6 +24,7 @@ import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
 import { cairoFormat } from "@/lib/cairo-time";
 import { arrivalLabel } from "@/lib/eta";
+import { mapLink, sendToDriver } from "@/lib/links";
 import { useNow } from "@/lib/use-now";
 import { orderCode } from "@/lib/order-code";
 import { methodIcons } from "@/lib/payment";
@@ -39,10 +40,6 @@ const actionLabels: Record<OrderStatus, string> = {
   returned: "مرتجع",
   cancelled: "إلغاء الطلب",
 };
-
-function mapLink(point: { lat: number; lng: number } | undefined) {
-  return point ? `https://maps.google.com/?q=${point.lat},${point.lng}` : "";
-}
 
 function moneyForDriver({ payment, total }: Order) {
   if (payment.timing === "prepaid") return "مدفوع، متاخدش فلوس من العميل";
@@ -67,13 +64,12 @@ function addressMessage(order: Order) {
 export default function AdminOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useQuery(api.admin.order, { orderId: id });
-  const drivers = useQuery(api.admin.drivers);
+  const driverChoice = useDriverChoice();
   const paysAtDoorNow = order?.status === "with_driver" && order.payment.timing === "door";
   const payments = useQuery(api.payments.get, paysAtDoorNow ? {} : "skip");
   const setStatus = useMutation(api.admin.setStatus);
   const removeShop = useMutation(api.admin.removeShop);
   const [removingId, setRemovingId] = useState<Id<"shops"> | null>(null);
-  const [driverId, setDriverId] = useState<Id<"drivers"> | null>(null);
   const [paidBy, setPaidBy] = useState<PaymentMethod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<OrderStatus | null>(null);
@@ -85,12 +81,7 @@ export default function AdminOrder() {
 
   const next = nextStatuses[order.status];
   const arrival = expectedArrival(order);
-  const activeDrivers = drivers?.filter((d) => d.active) ?? [];
-  const selectedDriverId = activeDrivers.some((d) => d._id === driverId)
-    ? driverId
-    : activeDrivers.length === 1
-      ? activeDrivers[0]._id
-      : null;
+  const { location } = order.address;
   const prepaid = order.payment.timing === "prepaid";
   const awaitingMoney = order.payment.timing === "prepaid" && order.payment.transfer.state !== "received";
   const forward = next.filter((s) => s !== "cancelled" && s !== "returned" && !(prepaid && s === "confirmed"));
@@ -127,7 +118,7 @@ export default function AdminOrder() {
       await setStatus({
         orderId: order._id,
         status,
-        driverId: status === "with_driver" ? (selectedDriverId ?? undefined) : undefined,
+        driverId: status === "with_driver" ? driverChoice.selected?._id : undefined,
         paidBy: status === "delivered" ? (selectedPaidBy ?? undefined) : undefined,
       });
     } catch (e) {
@@ -161,16 +152,7 @@ export default function AdminOrder() {
   const driverPicker = next.includes("with_driver") ? (
     <View style={styles.card}>
       <AppText variant="subtitle">اختار المندوب</AppText>
-      {activeDrivers.length === 0 ? <AppText tone="muted">مفيش مندوبين متاحين</AppText> : null}
-      {activeDrivers.map((driver) => (
-        <OptionRow
-          key={driver._id}
-          title={driver.name}
-          note={driver.phone}
-          selected={driver._id === selectedDriverId}
-          onPress={() => setDriverId(driver._id)}
-        />
-      ))}
+      <DriverPicker choice={driverChoice} />
     </View>
   ) : null;
 
@@ -191,20 +173,6 @@ export default function AdminOrder() {
   ) : null;
 
   const openUrl = (url: string, failure: string) => Linking.openURL(url).catch(() => setError(failure));
-
-  async function sendAddress(current: Order) {
-    const message = addressMessage(current);
-    const driverPhone = current.driver ? normalizePhone(current.driver.phone) : null;
-    if (driverPhone) {
-      return openUrl(`https://wa.me/2${driverPhone}?text=${encodeURIComponent(message)}`, "مقدرناش نفتح واتساب");
-    }
-    try {
-      await Share.share({ message });
-    } catch (e) {
-      if (e instanceof Error && e.name === "AbortError") return;
-      await openUrl(`https://wa.me/?text=${encodeURIComponent(message)}`, "مقدرناش نفتح واتساب");
-    }
-  }
 
   return (
     <SafeAreaView style={styles.screen} edges={["bottom"]}>
@@ -245,14 +213,16 @@ export default function AdminOrder() {
                   <Button
                     kind="secondary"
                     label={order.driver ? `ابعت العنوان لـ${order.driver.name}` : "ابعت العنوان للمندوب"}
-                    onPress={() => void sendAddress(order)}
+                    onPress={() =>
+                      void sendToDriver(order.driver?.phone, addressMessage(order)).catch(() => setError("مقدرناش نفتح واتساب"))
+                    }
                   />
                 )}
-                {order.address.location ? (
+                {location ? (
                   <Button
                     kind="secondary"
                     label="افتح الموقع على الخريطة"
-                    onPress={() => void openUrl(mapLink(order.address.location), "مقدرناش نفتح الخريطة")}
+                    onPress={() => void openUrl(mapLink(location), "مقدرناش نفتح الخريطة")}
                   />
                 ) : null}
                 {order.driver ? (
@@ -351,7 +321,7 @@ export default function AdminOrder() {
           <View style={styles.footer}>
             <View style={[styles.footerInner, adminPage, { maxWidth: ADMIN_MAX_WIDTH - space.lg * 2 }]}>
               {error ? <AppText tone="danger">{error}</AppText> : null}
-              {forward.includes("with_driver") && selectedDriverId === null ? (
+              {forward.includes("with_driver") && driverChoice.selected === undefined ? (
                 <AppText variant="caption" tone="mutedInk" style={wide ? styles.footerHint : undefined}>
                   اختار مندوب الأول
                 </AppText>
@@ -362,7 +332,7 @@ export default function AdminOrder() {
                   style={wide ? styles.footerButton : undefined}
                   label={status === "delivered" && asksHowPaid ? "استلمت الفلوس وسلّمت الطلب" : actionLabels[status]}
                   loading={busy === status}
-                  disabled={busy !== null || (status === "with_driver" && selectedDriverId === null)}
+                  disabled={busy !== null || (status === "with_driver" && driverChoice.selected === undefined)}
                   onPress={() => void move(status)}
                 />
               ))}

@@ -17,6 +17,7 @@ Expo SDK 58 (Expo Router, TypeScript), Convex (database, functions, auth), and E
 - **Several shops per order:** the cart can hold items from any number of shops, and one driver collects them all. The delivery fee is the base fee plus the extra-shop fee for every shop after the first. Until the order leaves with the driver, an admin can remove a shop that can't prepare its part: its items come off, the totals are recalculated and the customer gets a push.
 - **Order statuses:** تم الإنشاء → مؤكد → مع المندوب → تم التسليم / مرتجع. An order can also be cancelled (ملغي) before it reaches the driver. Customers can cancel only while the order is still تم الإنشاء.
 - **Shop hours:** shops open and close automatically from their weekly hours in Cairo time. Admins can also pause a shop.
+- **Special orders ("اطلب أي حاجة"):** customers ask for anything outside the catalog in a chat, with text, up to 4 photos or a voice note. Staff accept and pick a driver in one step, and the request opens in the driver's WhatsApp chat. The driver buys it and phones in the price; typing that price adds the normal delivery fee, sends the order on its way and tells the customer how much cash to prepare. Customers never approve a price and can cancel only until staff accept. The service has its own weekly hours and pause, under مواعيد الطلبات الخاصة, and stays closed until an admin saves them. The seed opens it every day. Pausing delivery closes it too.
 
 ## Run locally
 ```sh
@@ -86,4 +87,4 @@ pnpm exec convex env list --prod                               # JWT_PRIVATE_KEY
 Run `convex deploy` before publishing an EAS build or update that depends on new backend functions.
 
 ## Push notifications
-Every admin status change sends an Expo push to the customer's devices. Push needs a dev or preview build on a real device. Android also needs FCM credentials uploaded to EAS (`eas credentials`).
+Every admin status change sends an Expo push to the customer's devices, and so does a staff reply in a special order. New special orders and customer messages push to admins. Push needs a dev or preview build on a real device. Android also needs FCM credentials uploaded to EAS (`eas credentials`).
