@@ -37,7 +37,7 @@ export function ReceivingAccount({ title, method, amount }: { title: string; met
   );
 }
 
-function CopyRow({ label, value, copied }: { label: string; value: string; copied: string | undefined }) {
+export function CopyRow({ label, value, copied }: { label: string; value: string; copied: string | undefined }) {
   return (
     <View style={styles.copyRow}>
       <View style={styles.flex}>

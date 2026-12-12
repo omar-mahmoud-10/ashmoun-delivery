@@ -97,11 +97,16 @@ function ShopPayments({ shop }: { shop: Doc<"shops"> }) {
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, styles.payments]}>
       <AppText variant="subtitle">طرق الدفع في المحل ده</AppText>
       {TRANSFER_METHODS.map((method) => (
         <View key={method}>
-          <ToggleRow label={methodNames[method]} value={transfers[method]} onValueChange={(on) => void change(method, on)} />
+          <ToggleRow
+            heading
+            label={methodNames[method]}
+            value={transfers[method]}
+            onValueChange={(on) => void change(method, on)}
+          />
           {settings && !settings[method].on ? (
             <AppText variant="caption" tone="mutedInk">
               مقفول لكل المحلات من شاشة طرق الدفع
@@ -216,6 +221,7 @@ const styles = StyleSheet.create({
     padding: space.md,
     ...card,
   },
+  payments: { maxWidth: 520 },
   off: { borderStyle: "dashed", backgroundColor: colors.background },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { flex: 1 },

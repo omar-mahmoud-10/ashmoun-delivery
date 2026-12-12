@@ -3,10 +3,16 @@ import { colors, space } from "@/theme";
 import { AppText } from "./app-text";
 
 // `warn` is for switches whose "on" state is the exceptional one (e.g. pausing a shop).
-type Props = { label: string; value: boolean; onValueChange: (value: boolean) => void; warn?: boolean };
+type Props = {
+  label: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  warn?: boolean;
+  heading?: boolean;
+};
 
 // A drawn switch: react-native-web's Switch misplaces its "on" thumb under dir="rtl".
-export function ToggleRow({ label, value, onValueChange, warn = false }: Props) {
+export function ToggleRow({ label, value, onValueChange, warn = false, heading = false }: Props) {
   return (
     <Pressable
       accessibilityRole="switch"
@@ -15,10 +21,14 @@ export function ToggleRow({ label, value, onValueChange, warn = false }: Props) 
       aria-checked={value}
       onPress={() => onValueChange(!value)}
       hitSlop={8}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <AppText variant="caption" tone={warn ? (value ? "dangerInk" : "mutedInk") : value ? "successInk" : "dangerInk"}>
-        {label}
-      </AppText>
+      style={({ pressed }) => [styles.row, heading && styles.heading, pressed && styles.pressed]}>
+      {heading ? (
+        <AppText variant="subtitle">{label}</AppText>
+      ) : (
+        <AppText variant="caption" tone={warn ? (value ? "dangerInk" : "mutedInk") : value ? "successInk" : "dangerInk"}>
+          {label}
+        </AppText>
+      )}
       <View style={[styles.track, value && (warn ? styles.trackWarn : styles.trackOn)]}>
         <View style={styles.thumb} />
       </View>
@@ -28,6 +38,7 @@ export function ToggleRow({ label, value, onValueChange, warn = false }: Props) 
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },
+  heading: { justifyContent: "space-between" },
   track: {
     width: 48,
     height: 28,

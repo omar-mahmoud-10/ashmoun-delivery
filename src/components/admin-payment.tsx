@@ -9,14 +9,15 @@ import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
 import { cairoFormat } from "@/lib/cairo-time";
 import { cleanNumber } from "@/lib/number-input";
-import { methodIcons } from "@/lib/payment";
+import { accountLabels, methodIcons } from "@/lib/payment";
 import { card, colors, formatPrice, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
 import { Pill, type PillTone } from "./pill";
+import { CopyRow } from "./receiving-account";
 import { TextField } from "./text-field";
 
-const timeFormat = cairoFormat({ hour: "numeric", minute: "2-digit" });
+const timeFormat = cairoFormat({ day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 
 const transferPills = {
   awaiting: { label: "مستني التحويل", tone: "muted" },
@@ -28,7 +29,8 @@ const transferPills = {
 export function PrepaidPill({ order }: { order: Order }) {
   const { payment } = order;
   if (payment.timing === "door") return null;
-  if (refundDue(order) > 0) return <Pill label="رجّع فلوس" tone="danger" />;
+  const due = refundDue(order);
+  if (due > 0) return <Pill label={`رجّع ${formatPrice(due)}`} tone="danger" />;
   const ended = order.status === "cancelled" || order.status === "returned";
   if (ended && payment.transfer.state !== "sent") return null;
   return <Pill {...transferPills[payment.transfer.state]} />;
@@ -176,15 +178,12 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
           رجّعنا {formatPrice(refunded)}
         </AppText>
       ) : null}
-      {due > 0 ? (
+      {due > 0 && sender ? (
         <>
           <View style={styles.divider} />
-          <View>
-            <AppText variant="subtitle">رجّع {formatPrice(due)}</AppText>
-            <AppText variant="caption" tone="mutedInk">
-              لـ{sender} على {methodNames[method]}
-            </AppText>
-          </View>
+          <AppText variant="subtitle">رجّع الفلوس دي للعميل</AppText>
+          <CopyRow label="المبلغ" value={formatPrice(due)} copied={String(due)} />
+          <CopyRow label={accountLabels[method]} value={sender} copied={sender} />
           <Button label="رجّعت الفلوس" loading={busy === "refund"} disabled={busy !== null} onPress={() => void refund()} />
         </>
       ) : null}

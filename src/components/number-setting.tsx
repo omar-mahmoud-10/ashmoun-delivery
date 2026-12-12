@@ -5,9 +5,15 @@ import { colors, fonts, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
 
-type Props = { label: string; unit: string; value: number; onSave: (next: number) => Promise<void> };
+type Props = {
+  label: string;
+  saveLabel?: string;
+  unit: string;
+  value: number;
+  onSave: (next: number) => Promise<void>;
+};
 
-export function NumberSetting({ label, unit, value, onSave }: Props) {
+export function NumberSetting({ label, saveLabel = `حفظ ${label}`, unit, value, onSave }: Props) {
   const [draft, setDraft] = useState(String(value));
   const [saving, setSaving] = useState(false);
   const parsed = Number(draft);
@@ -39,7 +45,7 @@ export function NumberSetting({ label, unit, value, onSave }: Props) {
           {unit}
         </AppText>
       </View>
-      {changed ? <Button kind="secondary" label={`حفظ ${label}`} loading={saving} onPress={() => void save()} /> : null}
+      {changed ? <Button kind="secondary" label={saveLabel} loading={saving} onPress={() => void save()} /> : null}
     </>
   );
 }

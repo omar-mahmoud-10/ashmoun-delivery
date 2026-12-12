@@ -52,7 +52,7 @@ function Limit({ limit }: { limit: number }) {
   return (
     <View style={styles.card}>
       <AppText variant="subtitle">الدفع مقدم للطلبات الكبيرة</AppText>
-      <NumberSetting label="من أول" unit="ج.م" value={limit} onSave={(next) => save({ limit: next })} />
+      <NumberSetting label="من أول" saveLabel="حفظ الحد" unit="ج.م" value={limit} onSave={(next) => save({ limit: next })} />
       <AppText variant="caption" tone="mutedInk">
         بيتحسب على الإجمالي بالتوصيل. أقل من كده بيدفع لما المندوب يوصل.
       </AppText>
@@ -83,6 +83,7 @@ function Receiving({ method, on, account }: { method: TransferMethod; on: boolea
   return (
     <View style={styles.card}>
       <ToggleRow
+        heading
         label={methodNames[method]}
         value={on}
         onValueChange={(next) => void save({ [method]: { on: next, account: next ? draft : account } })}
