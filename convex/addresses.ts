@@ -70,8 +70,9 @@ export const update = mutation({
     const address = await ownAddress(ctx, addressId);
     const { location, ...rest } = clean(args);
     checkArea(location);
-    // In a Convex patch an undefined value deletes the field, so keep a saved location unless a new one came.
-    await ctx.db.patch(address._id, location === undefined ? rest : { ...rest, location });
+    // In a Convex patch an undefined value deletes the field, so keep a saved location inside the area unless a new one came.
+    const keepPin = location === undefined && address.location !== undefined && inDeliveryArea(address.location);
+    await ctx.db.patch(address._id, keepPin ? rest : { ...rest, location });
   },
 });
 

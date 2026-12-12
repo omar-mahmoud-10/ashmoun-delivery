@@ -18,7 +18,7 @@ import { TextField } from "./text-field";
 type LocationState =
   | { kind: "none" }
   | { kind: "locating" }
-  | { kind: "saved"; point: Point; refreshFailed: boolean }
+  | { kind: "saved"; point: Point; refreshError: "failed" | "outside" | null }
   | { kind: "set"; point: Point; accuracy: number | null }
   | { kind: "denied" }
   | { kind: "outside" };
@@ -35,8 +35,9 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
   const create = useMutation(api.addresses.create);
   const update = useMutation(api.addresses.update);
   const [street, setStreet] = useState(address?.street ?? "");
+  const savedPoint = address?.location && inDeliveryArea(address.location) ? address.location : undefined;
   const [location, setLocation] = useState<LocationState>(
-    address?.location ? { kind: "saved", point: address.location, refreshFailed: false } : { kind: "none" },
+    savedPoint ? { kind: "saved", point: savedPoint, refreshError: null } : { kind: "none" },
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -48,16 +49,16 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
   const point = location.kind === "saved" || location.kind === "set" ? location.point : undefined;
 
   async function locate() {
-    const failed: LocationState = address?.location
-      ? { kind: "saved", point: address.location, refreshFailed: true }
-      : { kind: "denied" };
+    const failed: LocationState = savedPoint ? { kind: "saved", point: savedPoint, refreshError: "failed" } : { kind: "denied" };
     setLocation({ kind: "locating" });
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") return setLocation(failed);
       const { coords } = await Location.getCurrentPositionAsync({});
       const here = { lat: coords.latitude, lng: coords.longitude };
-      if (!inDeliveryArea(here)) return setLocation(address?.location ? failed : { kind: "outside" });
+      if (!inDeliveryArea(here)) {
+        return setLocation(savedPoint ? { kind: "saved", point: savedPoint, refreshError: "outside" } : { kind: "outside" });
+      }
       setLocation({
         kind: "set",
         point: here,
@@ -168,9 +169,9 @@ function LocationButton({ state, onPress }: { state: LocationState; onPress: () 
               دقة {state.accuracy} متر
             </AppText>
           ) : null}
-          {state.kind === "saved" && state.refreshFailed ? (
+          {state.kind === "saved" && state.refreshError ? (
             <AppText variant="caption" tone="successInk">
-              مقدرناش نحدّث المكان، القديم لسه محفوظ
+              {state.refreshError === "outside" ? "مكانك دلوقتي بره منطقة التوصيل" : "مقدرناش نحدّث المكان"}، القديم لسه محفوظ
             </AppText>
           ) : null}
         </View>

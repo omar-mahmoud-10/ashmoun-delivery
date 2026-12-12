@@ -167,7 +167,12 @@ describe("orders.place", () => {
     await t.run((ctx) => ctx.db.patch(addressId, { location: nextVillage }));
     await expect(place(asUser, order)).rejects.toThrow("بره منطقة التوصيل");
 
+    await asUser.mutation(api.addresses.update, { addressId, street: "شارع البحر" });
+    await expect(place(asUser, order)).resolves.toBeTruthy();
+
     await asUser.mutation(api.addresses.update, { addressId, street: "شارع البحر", location: inTown });
+    await asUser.mutation(api.addresses.update, { addressId, street: "شارع البنك" });
+    expect((await t.run((ctx) => ctx.db.get(addressId)))?.location).toEqual(inTown);
     await expect(place(asUser, order)).resolves.toBeTruthy();
   });
 
