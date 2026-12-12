@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
+import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { requireUser } from "./lib/session";
 import { geoPoint } from "./schema";
 
@@ -21,6 +22,10 @@ function clean({ street, location }: ObjectType<typeof fields>) {
   if (text.length < 3) throw new ConvexError("اكتب العنوان");
   if (text.length > MAX_STREET) throw new ConvexError("العنوان طويل، اختصره شوية");
   return { street: text, location };
+}
+
+function checkArea(address: ObjectType<typeof fields>) {
+  if (pinnedOutside(address)) throw new ConvexError(OUTSIDE_DELIVERY_AREA);
 }
 
 async function ownAddress(ctx: QueryCtx, addressId: Id<"addresses">) {
@@ -53,6 +58,7 @@ export const create = mutation({
   args: fields,
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    checkArea(args);
     await makeRoom(ctx, user._id);
     return await ctx.db.insert("addresses", { userId: user._id, ...clean(args), lastUsedAt: Date.now() });
   },
@@ -63,8 +69,10 @@ export const update = mutation({
   handler: async (ctx, { addressId, ...args }) => {
     const address = await ownAddress(ctx, addressId);
     const { location, ...rest } = clean(args);
-    // In a Convex patch an undefined value deletes the field, so keep a saved location unless a new one came.
-    await ctx.db.patch(address._id, location === undefined ? rest : { ...rest, location });
+    checkArea(args);
+    // In a Convex patch an undefined value deletes the field, so keep a saved location inside the area unless a new one came.
+    const keepPin = location === undefined && !pinnedOutside(address);
+    await ctx.db.patch(address._id, keepPin ? rest : { ...rest, location });
   },
 });
 

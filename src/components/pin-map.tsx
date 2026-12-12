@@ -2,13 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps, type CameraMoveEvent } from "expo-maps";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DELIVERY_AREA } from "@/constants";
+import { DELIVERY_BOUNDARY, inDeliveryArea, type Point } from "@/convex/lib/deliveryArea";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
 
-export type Point = { lat: number; lng: number };
+export type { Point };
 
 // Apple Maps in expo-maps needs iOS 17, while the app supports older versions.
 export const canPickOnMap =
@@ -25,6 +27,16 @@ const SAME_SPOT_DEG = 1e-4;
 
 const near = (a: Point, b: Point, within: number) => Math.abs(a.lat - b.lat) < within && Math.abs(a.lng - b.lng) < within;
 const toCoordinates = (point: Point) => ({ latitude: point.lat, longitude: point.lng });
+const areaOutline = [
+  {
+    id: "delivery-area",
+    coordinates: DELIVERY_BOUNDARY.map(toCoordinates),
+    color: "#2B8A3E14",
+    lineColor: colors.success,
+    // Google Maps takes pixels, Apple Maps points.
+    lineWidth: Platform.OS === "android" ? PixelRatio.getPixelSizeForLayoutSize(2) : 2,
+  },
+];
 
 async function phonePosition(): Promise<Point | null> {
   try {
@@ -51,11 +63,13 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
   const [locating, setLocating] = useState(false);
   const [lost, setLost] = useState(false);
   const granted = permission?.granted === true;
+  const placed = !moving && source !== "town";
+  const deliverable = placed && inDeliveryArea(pin);
 
-  function moveTo(point: Point) {
+  function moveTo(point: Point, from: Source = "gps") {
     setCamera(point);
     setPin(point);
-    setSource("gps");
+    setSource(from);
   }
 
   useEffect(() => {
@@ -85,8 +99,8 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
         await Location.enableNetworkProviderAsync().catch(() => undefined);
         point = await phonePosition();
       }
+      setLost(!point);
       if (point) moveTo(point);
-      else setLost(true);
     } finally {
       setLocating(false);
     }
@@ -111,7 +125,11 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
           <View pointerEvents="none" style={styles.center}>
             <View style={styles.hint}>
               <AppText variant="caption" tone="onPrimary">
-                {lost && source === "town" ? "مقدرناش نحدد مكانك، حرّك الخريطة بإيدك" : "حرّك الخريطة لحد باب البيت"}
+                {lost && source === "town"
+                  ? "مقدرناش نحدد مكانك، حرّك الخريطة بإيدك"
+                  : placed && !deliverable
+                    ? "حرّك الخريطة جوه بركة السبع"
+                    : "حرّك الخريطة لحد باب البيت"}
               </AppText>
             </View>
             <Ionicons name="location" size={48} color={colors.primary} />
@@ -126,7 +144,27 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
           />
         </View>
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <Button label="تأكيد المكان" disabled={moving || source === "town"} onPress={() => onConfirm(pin)} />
+          <View accessibilityLiveRegion="polite" style={styles.verdict}>
+            {!placed ? (
+              <AppText tone="muted">{DELIVERY_AREA}</AppText>
+            ) : deliverable ? (
+              <>
+                <Ionicons name="checkmark-circle" size={22} color={colors.successInk} />
+                <AppText variant="subtitle" tone="successInk">
+                  بنوصل هنا
+                </AppText>
+              </>
+            ) : (
+              <>
+                <Ionicons name="close-circle" size={22} color={colors.dangerInk} />
+                <AppText variant="subtitle" tone="dangerInk" style={styles.flex}>
+                  لسه مش بنوصل هنا
+                </AppText>
+                <Button kind="secondary" size="compact" label="روح لبركة السبع" onPress={() => moveTo({ ...TOWN_CENTER }, "town")} />
+              </>
+            )}
+          </View>
+          <Button label="تأكيد المكان" disabled={!deliverable} onPress={() => onConfirm(pin)} />
         </View>
       </View>
     </Modal>
@@ -188,6 +226,7 @@ function PinMap({ camera, showUserLocation, onMove, onIdle }: MapProps) {
       ref={apple}
       style={StyleSheet.absoluteFill}
       cameraPosition={cameraPosition}
+      polygons={areaOutline}
       properties={{ isMyLocationEnabled: showUserLocation }}
       uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
       onCameraMove={onCameraMove}
@@ -197,6 +236,7 @@ function PinMap({ camera, showUserLocation, onMove, onIdle }: MapProps) {
       ref={google}
       style={StyleSheet.absoluteFill}
       cameraPosition={cameraPosition}
+      polygons={areaOutline}
       properties={{ isMyLocationEnabled: showUserLocation }}
       uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false, zoomControlsEnabled: false, tiltGesturesEnabled: false }}
       onCameraMove={onCameraMove}
@@ -274,7 +314,8 @@ const styles = StyleSheet.create({
   // Clear of the map's logo and legal link, which must stay visible.
   recenter: { end: space.lg, bottom: space.xxl + space.lg },
   pressed: { opacity: 0.6 },
-  footer: { paddingHorizontal: space.xl, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  verdict: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },
+  footer: { gap: space.sm, paddingHorizontal: space.xl, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
   preview: { height: 120, borderRadius: radius.md, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
   edit: {
     position: "absolute",

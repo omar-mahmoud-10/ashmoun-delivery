@@ -6,6 +6,7 @@ import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { DELIVERY_AREA } from "@/constants";
+import { inDeliveryArea, pinnedOutside } from "@/convex/lib/deliveryArea";
 import { errorMessage } from "@/lib/errors";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
@@ -17,9 +18,10 @@ import { TextField } from "./text-field";
 type LocationState =
   | { kind: "none" }
   | { kind: "locating" }
-  | { kind: "saved"; point: Point; refreshFailed: boolean }
+  | { kind: "saved"; point: Point; refreshError: "failed" | "outside" | null }
   | { kind: "set"; point: Point; accuracy: number | null }
-  | { kind: "denied" };
+  | { kind: "denied" }
+  | { kind: "outside" };
 
 type Props = {
   title: string;
@@ -33,8 +35,10 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
   const create = useMutation(api.addresses.create);
   const update = useMutation(api.addresses.update);
   const [street, setStreet] = useState(address?.street ?? "");
+  const savedOutside = address !== undefined && pinnedOutside(address);
+  const savedPoint = savedOutside ? undefined : address?.location;
   const [location, setLocation] = useState<LocationState>(
-    address?.location ? { kind: "saved", point: address.location, refreshFailed: false } : { kind: "none" },
+    savedPoint ? { kind: "saved", point: savedPoint, refreshError: null } : { kind: "none" },
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -46,17 +50,19 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
   const point = location.kind === "saved" || location.kind === "set" ? location.point : undefined;
 
   async function locate() {
-    const failed: LocationState = address?.location
-      ? { kind: "saved", point: address.location, refreshFailed: true }
-      : { kind: "denied" };
+    const failed: LocationState = savedPoint ? { kind: "saved", point: savedPoint, refreshError: "failed" } : { kind: "denied" };
     setLocation({ kind: "locating" });
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") return setLocation(failed);
       const { coords } = await Location.getCurrentPositionAsync({});
+      const here = { lat: coords.latitude, lng: coords.longitude };
+      if (!inDeliveryArea(here)) {
+        return setLocation(savedPoint ? { kind: "saved", point: savedPoint, refreshError: "outside" } : { kind: "outside" });
+      }
       setLocation({
         kind: "set",
-        point: { lat: coords.latitude, lng: coords.longitude },
+        point: here,
         accuracy: coords.accuracy === null ? null : Math.round(coords.accuracy),
       });
     } catch {
@@ -109,6 +115,11 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
         maxLength={300}
         multiline
       />
+      {savedOutside && location.kind === "none" ? (
+        <AppText variant="caption" tone="dangerInk">
+          المكان القديم بره منطقة التوصيل، حدده تاني أو اكتفي بالوصف
+        </AppText>
+      ) : null}
       {!canPickOnMap ? (
         <LocationButton state={location} onPress={() => void locate()} />
       ) : point ? (
@@ -164,9 +175,9 @@ function LocationButton({ state, onPress }: { state: LocationState; onPress: () 
               دقة {state.accuracy} متر
             </AppText>
           ) : null}
-          {state.kind === "saved" && state.refreshFailed ? (
+          {state.kind === "saved" && state.refreshError ? (
             <AppText variant="caption" tone="successInk">
-              مقدرناش نحدّث المكان، القديم لسه محفوظ
+              {state.refreshError === "outside" ? "مكانك دلوقتي بره منطقة التوصيل" : "مقدرناش نحدّث المكان"}، القديم لسه محفوظ
             </AppText>
           ) : null}
         </View>
@@ -178,24 +189,25 @@ function LocationButton({ state, onPress }: { state: LocationState; onPress: () 
       </View>
     );
   }
-  const denied = state.kind === "denied";
+  const failure =
+    state.kind === "denied"
+      ? { title: "مقدرناش نوصل لمكانك", detail: "مش مشكلة، وصف العنوان كفاية." }
+      : state.kind === "outside"
+        ? { title: "مكانك دلوقتي بره منطقة التوصيل", detail: "لو العنوان جوه بركة السبع، وصفه كفاية." }
+        : null;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={state.kind === "locating"}
-      style={[styles.locate, denied ? styles.locateDenied : styles.locateIdle]}>
-      <Ionicons name="location" size={24} color={denied ? colors.muted : colors.primary} />
+      style={[styles.locate, failure ? styles.locateDenied : styles.locateIdle]}>
+      <Ionicons name="location" size={24} color={failure ? colors.muted : colors.primary} />
       <View style={styles.locateText}>
-        <AppText variant="subtitle" tone={denied ? "ink" : "primaryInk"}>
-          {denied ? "مقدرناش نوصل لمكانك" : "ابعت مكاني للمندوب"}
+        <AppText variant="subtitle" tone={failure ? "ink" : "primaryInk"}>
+          {failure?.title ?? "ابعت مكاني للمندوب"}
         </AppText>
         <AppText variant="caption" tone="muted">
-          {state.kind === "locating"
-            ? "بنحدد مكانك..."
-            : denied
-              ? "مش مشكلة، وصف العنوان كفاية."
-              : "لو أنت واقف عند العنوان دلوقتي"}
+          {state.kind === "locating" ? "بنحدد مكانك..." : (failure?.detail ?? "لو أنت واقف عند العنوان دلوقتي")}
         </AppText>
       </View>
     </Pressable>

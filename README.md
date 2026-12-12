@@ -8,7 +8,7 @@ Expo SDK 58 (Expo Router, TypeScript), Convex (database, functions, auth), and E
 
 ## MVP rules
 - **Payment:** cash on delivery only.
-- **Delivery area:** one area, one fee (10 EGP in the seed), with no per-address check: staff cancel the rare order from outside it. The area line is `DELIVERY_AREA` in `src/constants.ts`.
+- **Delivery area:** one area, one fee (10 EGP in the seed). The area is the city boundary from OpenStreetMap, in `convex/lib/deliveryArea.ts`. An address pinned outside it can't be saved or ordered to; an address without a pin isn't checked, so staff cancel the rare order from outside. The area line is `DELIVERY_AREA` in `src/constants.ts`.
 - **Delivery settings:** the fee, a fee for each extra shop in an order, the minutes a driver needs (15 in the seed) and a switch that pauses all ordering. Admins edit them under Delivery settings. Tracking shows the expected arrival: the slowest shop's preparation minutes plus the delivery minutes, counted from when the order is confirmed.
 - **WhatsApp support:** set `SUPPORT_WHATSAPP` in `src/constants.ts`; while it is empty, the WhatsApp rows stay hidden.
 - **Several shops per order:** the cart can hold items from any number of shops, and one driver collects them all. The delivery fee is the base fee plus the extra-shop fee for every shop after the first. Until the order leaves with the driver, an admin can remove a shop that can't prepare its part: its items come off, the totals are recalculated and the customer gets a push.
