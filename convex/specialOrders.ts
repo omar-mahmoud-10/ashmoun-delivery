@@ -8,7 +8,7 @@ import { canCustomerCancel } from "./lib/orderStatus";
 import { requireUser } from "./lib/session";
 import {
   addMessages,
-  contentSnippet,
+  messagesSnippet,
   moveTo,
   notify,
   readSpecialOrderSettings,
@@ -69,7 +69,7 @@ export const place = mutation({
       history: [{ status: "created", at: now, by: user._id }],
     });
     await addMessages(ctx, { _id: orderId, status: "created" }, { from: "customer", by: user._id }, messages);
-    await notify(ctx, orderId, "staff", `طلب خاص جديد: ${contentSnippet(messages[0])}`);
+    await notify(ctx, orderId, "staff", `طلب خاص جديد: ${messagesSnippet(messages)}`);
     return orderId;
   },
 });
@@ -79,7 +79,7 @@ export const send = mutation({
   handler: async (ctx, { orderId, messages }) => {
     const { user, order } = await requireOwnOrder(ctx, orderId);
     await addMessages(ctx, order, { from: "customer", by: user._id }, messages);
-    await notify(ctx, order._id, "staff", contentSnippet(messages[0]));
+    await notify(ctx, order._id, "staff", messagesSnippet(messages));
   },
 });
 

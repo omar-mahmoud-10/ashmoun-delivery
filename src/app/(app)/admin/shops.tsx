@@ -13,7 +13,7 @@ import { ToggleRow } from "@/components/toggle-row";
 import { ShopStatusBadge, shopState, todayHoursLabel } from "@/components/shop-status";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
-import { usePhotoUpload } from "@/lib/upload-photo";
+import { usePhotoUpload } from "@/lib/upload";
 import { useNow } from "@/lib/use-now";
 import { card, colors, space } from "@/theme";
 

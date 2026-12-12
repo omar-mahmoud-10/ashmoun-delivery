@@ -1,15 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
+import type { SpecialOrderSummary } from "@/convex/lib/specialOrderThread";
+import { priceTotal, specialOrderArrival } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { isActive, needsTransfer, orderProgress, ProgressBar, orderLook, ShopPhoto, type ActiveStatus } from "@/components/order-status";
 import { Pill } from "@/components/pill";
 import { SignedOut } from "@/components/signed-out";
+import { specialLook } from "@/components/special/special-status";
 import { StarRating } from "@/components/star-rating";
 import { expectedArrival } from "@/convex/lib/orderStatus";
 import { arrivalLabel } from "@/lib/eta";
@@ -25,8 +28,14 @@ const dateFormat = cairoFormat({
 
 type Segment = "current" | "past";
 
+type Entry = { kind: "order"; order: Order } | { kind: "special"; order: SpecialOrderSummary };
+
 function openOrder(order: Order) {
   router.push({ pathname: "/order/[id]", params: { id: order._id } });
+}
+
+function openSpecial(order: SpecialOrderSummary) {
+  router.push({ pathname: "/special/[id]", params: { id: order._id } });
 }
 
 function itemsSummary(order: Order) {
@@ -36,6 +45,7 @@ function itemsSummary(order: Order) {
 export default function Orders() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const orders = useQuery(api.orders.mine, isAuthenticated ? {} : "skip");
+  const specialOrders = useQuery(api.specialOrders.mine, isAuthenticated ? {} : "skip");
   const [segment, setSegment] = useState<Segment | null>(null);
   const { orderAgain, pendingId } = useOrderAgain();
 
@@ -44,16 +54,20 @@ export default function Orders() {
       <SignedOut icon="receipt" title="طلباتك هتظهر هنا" message="سجل الدخول عشان تتابع طلباتك وتطلب تاني بضغطة." />
     );
   }
-  if (orders === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  if (orders === undefined || specialOrders === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
 
-  const current = orders.filter((o) => isActive(o.status));
-  const past = orders.filter((o) => !isActive(o.status));
+  const entries: Entry[] = [
+    ...orders.map((order) => ({ kind: "order" as const, order })),
+    ...specialOrders.map((order) => ({ kind: "special" as const, order })),
+  ].sort((a, b) => b.order._creationTime - a.order._creationTime);
+  const current = entries.filter(({ order }) => isActive(order.status));
+  const past = entries.filter(({ order }) => !isActive(order.status));
   const shown = segment ?? (current.length > 0 ? "current" : "past");
 
   return (
     <FlatList
       data={shown === "current" ? current : past}
-      keyExtractor={(o) => o._id}
+      keyExtractor={({ order }) => order._id}
       contentContainerStyle={styles.list}
       ListHeaderComponent={
         <View style={styles.segments} accessibilityRole="tablist">
@@ -87,13 +101,15 @@ export default function Orders() {
           <Button kind="secondary" label="اطلب دلوقتي" onPress={() => router.navigate("/")} />
         </View>
       }
-      renderItem={({ item }) =>
-        isActive(item.status) ? (
-          <ActiveCard order={item} status={item.status} />
+      renderItem={({ item }) => {
+        if (item.kind === "special") return <SpecialCard order={item.order} />;
+        const { order } = item;
+        return isActive(order.status) ? (
+          <ActiveCard order={order} status={order.status} />
         ) : (
-          <PastCard order={item} pendingId={pendingId} onOrderAgain={orderAgain} />
-        )
-      }
+          <PastCard order={order} pendingId={pendingId} onOrderAgain={orderAgain} />
+        );
+      }}
     />
   );
 }
@@ -125,6 +141,61 @@ function ActiveCard({ order, status }: { order: Order; status: ActiveStatus }) {
   );
 }
 
+function SpecialCard({ order }: { order: SpecialOrderSummary }) {
+  const now = useNow();
+  const rate = useMutation(api.specialOrders.rate);
+  const { status, price, rating } = order;
+  const look = specialLook[status];
+  const active = isActive(status);
+  const ended = status === "cancelled" || status === "returned";
+  const arrival = specialOrderArrival(order);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => openSpecial(order)}
+      style={({ pressed }) => [styles.card, active && styles.activeCard, pressed && styles.pressed]}>
+      <View style={styles.row}>
+        <View style={[styles.specialIcon, ended && styles.faded]}>
+          <Ionicons name="chatbubble-ellipses" size={22} color={colors.primary} />
+        </View>
+        <View style={styles.grow}>
+          <AppText variant="subtitle" tone={ended ? "muted" : "ink"} numberOfLines={1}>
+            {order.snippet}
+          </AppText>
+          <AppText variant="caption" tone="muted" style={active && { color: look.color }}>
+            {active ? (arrival === null ? look.short : `${look.short} · ${arrivalLabel(arrival, now)}`) : `طلب خاص · ${dateFormat(order._creationTime)}`}
+          </AppText>
+        </View>
+        {ended ? (
+          <Pill label={look.short} tone="muted" />
+        ) : price ? (
+          <AppText variant="subtitle">{formatPrice(priceTotal(price))}</AppText>
+        ) : (
+          <AppText variant="caption" tone="muted">
+            السعر بعد الشراء
+          </AppText>
+        )}
+      </View>
+      {active ? (
+        <>
+          <ProgressBar value={orderProgress(status)} />
+          <Button label="افتح المحادثة" size="compact" onPress={() => openSpecial(order)} />
+        </>
+      ) : null}
+      {status === "delivered" ? (
+        <View style={styles.rateRow}>
+          {rating === undefined ? (
+            <AppText variant="caption" tone="muted">
+              قيّم الطلب
+            </AppText>
+          ) : null}
+          <StarRating rating={rating} onRate={(stars) => rate({ orderId: order._id, stars })} size={rating === undefined ? 28 : 18} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 type OrderAgain = ReturnType<typeof useOrderAgain>;
 
 function PastCard({
@@ -136,6 +207,7 @@ function PastCard({
   pendingId: OrderAgain["pendingId"];
   onOrderAgain: OrderAgain["orderAgain"];
 }) {
+  const rate = useMutation(api.ratings.rate);
   const ended = order.status === "cancelled" || order.status === "returned";
   const only = order.status === "delivered" && order.shops.length === 1 ? order.shops[0] : undefined;
   const unrated = order.shops.some((s) => s.rating === undefined);
@@ -177,7 +249,7 @@ function PastCard({
         />
         <View style={[styles.grow, styles.rating]}>
           {only?.rating !== undefined ? (
-            <StarRating orderId={order._id} shopId={only.shopId} rating={only.rating} size={18} />
+            <StarRating rating={only.rating} size={18} />
           ) : null}
         </View>
       </View>
@@ -186,7 +258,7 @@ function PastCard({
           <AppText variant="caption" tone={only ? "muted" : "primaryInk"}>
             {only ? "قيّم الطلب" : "قيّم كل محل من صفحة الطلب"}
           </AppText>
-          {only ? <StarRating orderId={order._id} shopId={only.shopId} size={28} /> : null}
+          {only ? <StarRating onRate={(stars) => rate({ orderId: order._id, shopId: only.shopId, stars })} size={28} /> : null}
         </View>
       ) : null}
     </Pressable>
@@ -210,6 +282,15 @@ const styles = StyleSheet.create({
   activeCard: { borderColor: colors.primary, borderWidth: 1.5 },
   pressed: { opacity: 0.85 },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
+  specialIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primarySoft,
+  },
+  faded: { opacity: 0.5 },
   grow: { flex: 1 },
   rating: { alignItems: "center" },
   rateRow: { alignItems: "center", paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },

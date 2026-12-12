@@ -6,7 +6,7 @@ import { requireAdmin } from "./lib/session";
 import {
   addMessages,
   checkPhotoFile,
-  contentSnippet,
+  messagesSnippet,
   moveTo,
   notify,
   readSpecialOrderSettings,
@@ -57,7 +57,7 @@ export const reply = mutation({
   handler: async (ctx, { orderId, messages }) => {
     const { admin, order } = await requireOrder(ctx, orderId);
     await addMessages(ctx, order, { from: "staff", by: admin._id }, messages);
-    await notify(ctx, order._id, "customer", contentSnippet(messages[0]));
+    await notify(ctx, order._id, "customer", messagesSnippet(messages));
   },
 });
 

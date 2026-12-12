@@ -1,5 +1,5 @@
 import type { Doc } from "@/convex/_generated/dataModel";
-import { cairoTime, formatMinute, isOpenAt, nextOpening, openRangeAt, todayRanges } from "@/convex/lib/hours";
+import { cairoTime, formatMinute, isOpenAt, nextOpening, openRangeAt, todayRanges, type WeeklyHours } from "@/convex/lib/hours";
 import { Pill } from "./pill";
 
 export function shopState(shop: Pick<Doc<"shops">, "hours" | "paused">, now: number) {
@@ -24,16 +24,21 @@ export function todayHoursLabel(shop: Pick<Doc<"shops">, "hours">, now: number) 
   return ranges.map((r) => `${formatMinute(r.open)} - ${formatMinute(r.close)}`).join("، ");
 }
 
-const weekdays = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
+export const weekdays = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 
-function opensLabel(hours: Doc<"shops">["hours"], now: number) {
+/** The next opening after `now`, such as "بكرة 12:00 م"; null when no day has hours. */
+export function nextOpeningTime(hours: WeeklyHours, now: number) {
   const next = nextOpening(hours, now);
-  if (next === null) return "مقفول";
+  if (next === null) return null;
   const time = formatMinute(next.minute);
-  if (next.daysAhead === 0) return `مقفول · يفتح ${time}`;
-  if (next.daysAhead === 1) return `مقفول · يفتح بكرة ${time}`;
-  const day = (cairoTime(now).day + next.daysAhead) % 7;
-  return `مقفول · يفتح ${weekdays[day]} ${time}`;
+  if (next.daysAhead === 0) return time;
+  if (next.daysAhead === 1) return `بكرة ${time}`;
+  return `${weekdays[(cairoTime(now).day + next.daysAhead) % 7]} ${time}`;
+}
+
+function opensLabel(hours: WeeklyHours, now: number) {
+  const opening = nextOpeningTime(hours, now);
+  return opening === null ? "مقفول" : `مقفول · يفتح ${opening}`;
 }
 
 /** The status pill with the time: "مفتوح لحد 2 ص", "مقفول · يفتح بكرة 12 م", "واقف مؤقتاً". */

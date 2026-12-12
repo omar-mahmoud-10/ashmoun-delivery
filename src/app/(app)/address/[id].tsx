@@ -2,16 +2,18 @@ import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator } from "react-native";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { AddressForm } from "@/components/address-form";
 import { AppText } from "@/components/app-text";
 import { Sheet } from "@/components/sheet";
 import { errorMessage } from "@/lib/errors";
+import { useSpecialAddress } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors } from "@/theme";
 
 export default function EditAddress() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, special } = useLocalSearchParams<{ id: string; special?: Id<"specialOrders"> }>();
+  const setSpecialAddress = useSpecialAddress();
   const addresses = useQuery(api.addresses.mine);
   const remove = useMutation(api.addresses.remove);
   const restore = useMutation(api.addresses.restore);
@@ -55,8 +57,9 @@ export default function EditAddress() {
       title="تعديل العنوان"
       address={address}
       submitLabel="حفظ"
-      onSaved={() => {
+      onSaved={(addressId) => {
         router.back();
+        if (special) return void setSpecialAddress(special, addressId);
         showToast({ message: "اتعدل العنوان", icon: "pencil" });
       }}
       onDelete={() => void onDelete(address)}

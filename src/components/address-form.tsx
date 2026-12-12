@@ -4,7 +4,7 @@ import * as Location from "expo-location";
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { DELIVERY_AREA } from "@/constants";
 import { inDeliveryArea, pinnedOutside } from "@/convex/lib/deliveryArea";
 import { errorMessage } from "@/lib/errors";
@@ -27,7 +27,7 @@ type Props = {
   title: string;
   address?: Doc<"addresses">;
   submitLabel: string;
-  onSaved: () => void;
+  onSaved: (addressId: Id<"addresses">) => void;
   onDelete?: () => void;
 };
 
@@ -76,9 +76,12 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
     setSaving(true);
     const fields = { street, location: location.kind === "set" ? location.point : undefined };
     try {
-      if (address) await update({ addressId: address._id, ...fields });
-      else await create(fields);
-      onSaved();
+      if (address) {
+        await update({ addressId: address._id, ...fields });
+        onSaved(address._id);
+      } else {
+        onSaved(await create(fields));
+      }
     } catch (e) {
       setError(errorMessage(e));
       setSaving(false);

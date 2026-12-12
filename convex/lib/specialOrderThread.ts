@@ -72,7 +72,7 @@ export async function addMessages(
   }
 }
 
-export function contentSnippet(content: MessageContent) {
+function contentSnippet(content: MessageContent) {
   switch (content.kind) {
     case "text":
       return content.text.replace(/\s+/g, " ");
@@ -87,12 +87,18 @@ export function contentSnippet(content: MessageContent) {
   }
 }
 
+/** One line for a group of messages sent together: the written one when there is one. */
+export function messagesSnippet(contents: MessageContent[]) {
+  const shown = contents.find((content) => content.kind === "text") ?? contents[0];
+  return shown === undefined ? "" : contentSnippet(shown);
+}
+
 export async function withSnippet(ctx: QueryCtx, order: Doc<"specialOrders">) {
   const first = await ctx.db
     .query("specialOrderMessages")
     .withIndex("by_order", (q) => q.eq("orderId", order._id))
-    .first();
-  return { ...order, snippet: first === null ? "" : contentSnippet(first.content) };
+    .take(3);
+  return { ...order, snippet: messagesSnippet(first.filter((m) => m.from === "customer").map((m) => m.content)) };
 }
 
 async function contentView(ctx: QueryCtx, content: MessageContent) {

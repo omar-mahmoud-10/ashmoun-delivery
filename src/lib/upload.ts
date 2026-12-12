@@ -3,11 +3,24 @@ import * as ImagePicker from "expo-image-picker";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
+export type LocalFile = { uri: string; type?: string };
+
 function storageIdFrom(json: unknown) {
   if (typeof json === "object" && json !== null && "storageId" in json && typeof json.storageId === "string") {
     return json.storageId as Id<"_storage">;
   }
   throw new Error("upload response has no storageId");
+}
+
+export async function uploadFile(uploadUrl: string, file: LocalFile) {
+  const body = await (await fetch(file.uri)).blob();
+  const response = await fetch(uploadUrl, {
+    method: "POST",
+    headers: { "Content-Type": file.type ?? (body.type || "image/jpeg") },
+    body,
+  });
+  if (!response.ok) throw new Error(`upload failed with ${response.status}`);
+  return storageIdFrom(await response.json());
 }
 
 /** Opens the photo library and uploads the picked photo, through the picker's crop step unless `crop` is false; resolves to null when the admin cancels. */
@@ -22,13 +35,6 @@ export function usePhotoUpload({ crop = true }: { crop?: boolean } = {}) {
     });
     if (picked.canceled) return null;
     const asset = picked.assets[0];
-    const body = asset.file ?? (await (await fetch(asset.uri)).blob());
-    const response = await fetch(await generateUploadUrl(), {
-      method: "POST",
-      headers: { "Content-Type": asset.mimeType ?? (body.type || "image/jpeg") },
-      body,
-    });
-    if (!response.ok) throw new Error(`upload failed with ${response.status}`);
-    return storageIdFrom(await response.json());
+    return await uploadFile(await generateUploadUrl(), { uri: asset.uri, type: asset.mimeType });
   };
 }

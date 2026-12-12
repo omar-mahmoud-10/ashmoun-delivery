@@ -69,15 +69,17 @@ export function orderProgress(status: ActiveStatus) {
   return stepOf[status] / 4;
 }
 
-const steps = [
+type Steps = readonly { icon: IconName; label: string }[];
+
+export const orderSteps: Steps = [
   { icon: "receipt", label: "اتبعت" },
   { icon: "restaurant", label: "بيتجهز" },
   { icon: "bicycle", label: "في الطريق" },
   { icon: "home", label: "وصل" },
-] as const satisfies readonly { icon: IconName; label: string }[];
+];
 
-export function OrderSteps({ status }: { status: ActiveStatus }) {
-  const reached = stepOf[status];
+export function OrderSteps({ status, steps }: { status: ActiveStatus | "delivered"; steps: Steps }) {
+  const reached = status === "delivered" ? steps.length : stepOf[status];
   const cell = 100 / steps.length;
   return (
     <View style={styles.steps} accessibilityLabel={`الخطوة ${reached} من ${steps.length}: ${statusLabels[status]}`}>

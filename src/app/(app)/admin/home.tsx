@@ -13,7 +13,7 @@ import { Chip } from "@/components/chip";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
-import { usePhotoUpload } from "@/lib/upload-photo";
+import { usePhotoUpload } from "@/lib/upload";
 import { card, colors, space } from "@/theme";
 
 function NewSection() {
