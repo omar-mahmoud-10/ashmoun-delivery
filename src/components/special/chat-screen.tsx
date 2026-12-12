@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardFrame } from "@/components/keyboard-frame";
 import { useToastClearance } from "@/lib/toast";
 import { colors, space } from "@/theme";
@@ -30,27 +31,29 @@ export function ChatScreen({ bar, footer, ownMessages = 0, children }: Props) {
   }, [ownMessages]);
 
   return (
-    <KeyboardFrame>
-      <View style={styles.bar}>
-        <View style={[styles.column, styles.barContent]}>{bar}</View>
-      </View>
-      <ScrollView
-        ref={scroll}
-        style={styles.grow}
-        contentContainerStyle={[styles.column, styles.content]}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={100}
-        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-          atEnd.current = contentSize.height - layoutMeasurement.height - contentOffset.y < NEAR_END;
-        }}
-        onContentSizeChange={follow}
-        onLayout={follow}>
-        {children}
-      </ScrollView>
-      <View style={styles.footer} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
-        <View style={styles.column}>{footer}</View>
-      </View>
-    </KeyboardFrame>
+    <SafeAreaView style={styles.grow} edges={["bottom"]}>
+      <KeyboardFrame>
+        <View style={styles.bar}>
+          <View style={[styles.column, styles.barContent]}>{bar}</View>
+        </View>
+        <ScrollView
+          ref={scroll}
+          style={styles.grow}
+          contentContainerStyle={[styles.column, styles.content]}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={100}
+          onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+            atEnd.current = contentSize.height - layoutMeasurement.height - contentOffset.y < NEAR_END;
+          }}
+          onContentSizeChange={follow}
+          onLayout={follow}>
+          {children}
+        </ScrollView>
+        <View style={styles.footer} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
+          <View style={styles.column}>{footer}</View>
+        </View>
+      </KeyboardFrame>
+    </SafeAreaView>
   );
 }
 
