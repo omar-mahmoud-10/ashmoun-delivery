@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { router, Stack, useIsFocused } from "expo-router";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { router, Stack, useIsFocused, useNavigation } from "expo-router";
+import { useEffect, useRef, type ComponentRef } from "react";
 import { StyleSheet, View, type TextInput } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { MAX_PHOTOS } from "@/convex/lib/specialOrders";
@@ -13,7 +13,7 @@ import { Composer } from "@/components/special/composer";
 import { Bubble } from "@/components/special/thread";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
-import { emptyDraft, isEmptyDraft, useDraftUpload, useSpecialDraft } from "@/lib/special-draft";
+import { emptyDraft, isEmptyDraft, useDraftUpload, useSpecialDraft, useSpecialSending } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors, space } from "@/theme";
@@ -35,7 +35,8 @@ export default function NewSpecialOrder() {
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
   const place = useMutation(api.specialOrders.place);
   const upload = useDraftUpload();
-  const [sending, setSending] = useState(false);
+  const { sending } = useSpecialSending();
+  const navigation = useNavigation();
   const signingIn = useRef(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const focused = useIsFocused();
@@ -55,15 +56,19 @@ export default function NewSpecialOrder() {
     }
     if (needsAddress) return openNewAddress();
     if (address === undefined) return;
-    setSending(true);
+    if (useSpecialSending.getState().sending) return;
+    useSpecialSending.setState({ sending: true });
     try {
       const orderId = await place({ addressId: address._id, messages: await upload(draft) });
       haptics.success();
       useSpecialDraft.setState(emptyDraft);
-      router.replace({ pathname: "/special/[id]", params: { id: orderId } });
+      const thread = { pathname: "/special/[id]", params: { id: orderId } } as const;
+      if (navigation.isFocused()) return router.replace(thread);
+      showToast({ message: "طلبك اتبعت", icon: "checkmark-circle", action: { label: "افتحه", onPress: () => router.push(thread) } });
     } catch (e) {
       showToast({ message: errorMessage(e, "الطلب ماوصلش، ابعته تاني"), tone: "error" });
-      setSending(false);
+    } finally {
+      useSpecialSending.setState({ sending: false });
     }
   }
 
@@ -89,7 +94,7 @@ export default function NewSpecialOrder() {
           <Composer
             ref={input}
             draft={draft}
-            onChange={(next) => useSpecialDraft.setState(next)}
+            onChange={useSpecialDraft.setState}
             onSend={() => void send()}
             sending={sending}
             photoLimit={MAX_PHOTOS}

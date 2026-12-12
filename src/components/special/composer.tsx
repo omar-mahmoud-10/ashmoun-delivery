@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { Image } from "expo-image";
-import { useState, type ComponentRef, type Ref } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type Ref } from "react";
 import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { MAX_TEXT } from "@/convex/lib/specialOrders";
 import { webNoOutline } from "@/components/text-field";
@@ -14,7 +14,7 @@ import { VoiceRecorder } from "./voice-recorder";
 
 type Props = {
   draft: Draft;
-  onChange: (draft: Draft) => void;
+  onChange: (update: (draft: Draft) => Draft) => void;
   onSend: () => void;
   sending: boolean;
   /** How many more photos the draft can hold, counting those already in it. */
@@ -34,13 +34,24 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
     if (room <= 0) return showToast({ message: "وصلت لآخر عدد صور في الطلب", tone: "error" });
     try {
       const photos = await source();
-      if (photos.length > 0) onChange(addPhotos(draft, photos, photoLimit));
+      if (photos.length > 0) onChange((latest) => addPhotos(latest, photos, photoLimit));
     } catch {
       showToast({ message: "مقدرناش نفتح الصور، حاول تاني", tone: "error" });
     }
   }
 
+  const starting = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   async function record() {
+    if (starting.current) return;
+    starting.current = true;
     Keyboard.dismiss();
     try {
       if (!(await requestRecordingPermissionsAsync()).granted) {
@@ -49,9 +60,12 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
-      setRecording(true);
+      if (mounted.current) setRecording(true);
+      else await recorder.stop();
     } catch {
-      showToast({ message: "مقدرناش نسجل، حاول تاني", tone: "error" });
+      if (mounted.current) showToast({ message: "مقدرناش نسجل، حاول تاني", tone: "error" });
+    } finally {
+      starting.current = false;
     }
   }
 
@@ -62,7 +76,7 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           recorder={recorder}
           onCancel={() => setRecording(false)}
           onRecorded={(voice) => {
-            onChange({ ...draft, voice });
+            onChange((latest) => ({ ...latest, voice }));
             setRecording(false);
           }}
         />
@@ -77,7 +91,7 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           {draft.photos.map((photo) => (
             <View key={photo.uri}>
               <Image source={photo.uri} contentFit="cover" style={styles.photo} />
-              <Remove label="شيل الصورة" onPress={() => onChange({ ...draft, photos: draft.photos.filter((p) => p !== photo) })} />
+              <Remove label="شيل الصورة" disabled={sending} onPress={() => onChange((latest) => ({ ...latest, photos: latest.photos.filter((p) => p !== photo) }))} />
             </View>
           ))}
         </View>
@@ -87,9 +101,10 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           <VoiceNote url={draft.voice.uri} seconds={draft.voice.seconds} active={playing} onActivate={() => setPlaying(true)} />
           <Remove
             label="امسح التسجيل"
+            disabled={sending}
             onPress={() => {
               setPlaying(false);
-              onChange({ ...draft, voice: null });
+              onChange((latest) => ({ ...latest, voice: null }));
             }}
           />
         </View>
@@ -104,12 +119,12 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
           placeholderTextColor={colors.placeholder}
           cursorColor={colors.primary}
           value={draft.text}
-          onChangeText={(text) => onChange({ ...draft, text })}
+          onChangeText={(text) => onChange((latest) => ({ ...latest, text }))}
           editable={!sending}
           maxLength={MAX_TEXT}
           multiline
           rows={1}
-          style={[styles.input, webNoOutline]}
+          style={[styles.input, webNoOutline, webGrowWithText]}
         />
         {withVoice && !empty && draft.text === "" && draft.voice === null ? (
           <Tool icon="mic" label="سجل رسالة صوتية" disabled={sending} onPress={() => void record()} />
@@ -138,6 +153,9 @@ export function Composer({ draft, onChange, onSend, sending, photoLimit, withVoi
   );
 }
 
+// react-native-web keeps a multiline input at its `rows`, where native grows it, and RN's types have no field-sizing.
+const webGrowWithText: object = Platform.OS === "web" ? { fieldSizing: "content" } : {};
+
 type ToolProps = { icon: IconName; label: string; disabled: boolean; onPress: () => void };
 
 function Tool({ icon, label, disabled, onPress }: ToolProps) {
@@ -153,9 +171,9 @@ function Tool({ icon, label, disabled, onPress }: ToolProps) {
   );
 }
 
-function Remove({ label, onPress }: { label: string; onPress: () => void }) {
+function Remove({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={12} onPress={onPress} style={styles.remove}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} hitSlop={12} onPress={onPress} style={styles.remove}>
       <Ionicons name="close" size={16} color={colors.onPrimary} />
     </Pressable>
   );
@@ -166,9 +184,6 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.sm,
     paddingVertical: space.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
   photos: { flexDirection: "row", gap: space.md, paddingHorizontal: space.sm, paddingTop: space.sm },
   photo: { width: 64, height: 64, borderRadius: radius.sm, backgroundColor: colors.border },

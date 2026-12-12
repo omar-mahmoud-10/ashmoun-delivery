@@ -218,8 +218,5 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space.md,
     padding: space.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
   },
 });

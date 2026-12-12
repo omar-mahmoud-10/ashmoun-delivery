@@ -20,6 +20,7 @@ export const specialSteps = [
 
 function waitLabel(since: number, now: number) {
   const minutes = Math.max(0, Math.floor((now - since) / 60_000));
+  if (minutes === 0) return "دلوقتي";
   if (minutes < 60) return `${minutes} د`;
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `${hours} س` : `${Math.floor(hours / 24)} يوم`;

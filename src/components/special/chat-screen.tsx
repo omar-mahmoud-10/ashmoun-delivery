@@ -13,32 +13,36 @@ export function ChatScreen({ bar, footer, children }: PropsWithChildren<{ bar: R
 
   return (
     <KeyboardFrame>
-      <View style={styles.bar}>{bar}</View>
+      <View style={styles.bar}>
+        <View style={[styles.column, styles.barContent]}>{bar}</View>
+      </View>
       <ScrollView
         ref={scroll}
         style={styles.grow}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.column, styles.content]}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={toEnd}
         onLayout={toEnd}>
         {children}
       </ScrollView>
-      <View onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>{footer}</View>
+      <View style={styles.footer} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
+        <View style={styles.column}>{footer}</View>
+      </View>
     </KeyboardFrame>
   );
 }
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  column: { width: "100%", maxWidth: 760, alignSelf: "center" },
   bar: {
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     backgroundColor: colors.surface,
     boxShadow: "0 4px 10px rgba(60, 30, 10, 0.05)",
     zIndex: 1,
   },
-  content: { flexGrow: 1, justifyContent: "flex-end", gap: space.sm, padding: space.lg },
+  barContent: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  footer: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+  content: { gap: space.sm, padding: space.lg },
 });

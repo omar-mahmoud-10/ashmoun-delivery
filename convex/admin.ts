@@ -22,11 +22,8 @@ import {
   type Prepaid,
 } from "./lib/payment";
 import { normalizePhone } from "./lib/phone";
-import { canTransition, orderStatus, statusLabels, type OrderStatus } from "./lib/orderStatus";
+import { activeStatuses, canTransition, doneStatuses, orderStatus, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
-
-const ACTIVE = ["created", "confirmed", "with_driver"] as const;
-const DONE = ["delivered", "returned", "cancelled"] as const;
 
 export const orders = query({
   args: { view: v.union(v.literal("active"), v.literal("done")) },
@@ -34,7 +31,7 @@ export const orders = query({
     await requireAdmin(ctx);
     if (view === "active") {
       const groups = await Promise.all(
-        ACTIVE.map((status) =>
+        activeStatuses.map((status) =>
           ctx.db
             .query("orders")
             .withIndex("by_status", (q) => q.eq("status", status))
@@ -45,11 +42,11 @@ export const orders = query({
         .query("orders")
         .withIndex("by_money_pending", (q) => q.eq("moneyPending", true))
         .collect();
-      const ended = moneyPending.filter((o) => DONE.some((status) => status === o.status));
+      const ended = moneyPending.filter((o) => doneStatuses.some((status) => status === o.status));
       return [...groups.flat(), ...ended].sort((a, b) => a._creationTime - b._creationTime).map(normalizeOrder);
     }
     const groups = await Promise.all(
-      DONE.map((status) =>
+      doneStatuses.map((status) =>
         ctx.db
           .query("orders")
           .withIndex("by_status", (q) => q.eq("status", status))
@@ -307,6 +304,20 @@ export const drivers = query({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     return await ctx.db.query("drivers").collect();
+  },
+});
+
+/** The phones of the drivers who are on a running order of either kind. */
+export const busyDriverPhones = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const groups = await Promise.all(
+      (["orders", "specialOrders"] as const).flatMap((table) =>
+        activeStatuses.map((status) => ctx.db.query(table).withIndex("by_status", (q) => q.eq("status", status)).collect()),
+      ),
+    );
+    return [...new Set(groups.flat().flatMap(({ driver }) => driver?.phone ?? []))];
   },
 });
 

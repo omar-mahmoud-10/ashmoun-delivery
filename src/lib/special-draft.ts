@@ -28,6 +28,9 @@ export const useSpecialDraft = create<Draft>()(
   }),
 );
 
+/** Whether the draft is on its way. Kept outside the screen, so leaving it mid-send and coming back can't send twice. */
+export const useSpecialSending = create(() => ({ sending: false }));
+
 export function addDraftText(text: string) {
   useSpecialDraft.setState((draft) => {
     const kept = draft.text.trim();

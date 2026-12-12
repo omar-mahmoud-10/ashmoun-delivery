@@ -163,12 +163,6 @@ const styles = StyleSheet.create({
   },
   callLabel: { flexShrink: 1, fontFamily: fonts.bold },
   pressed: { opacity: 0.7 },
-  ended: {
-    gap: space.md,
-    padding: space.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+  ended: { gap: space.md, padding: space.lg },
   rate: { alignItems: "center", gap: space.xs },
 });

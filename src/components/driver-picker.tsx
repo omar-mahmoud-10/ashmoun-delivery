@@ -14,12 +14,12 @@ export function useDriverChoice() {
   return { loading: all === undefined, drivers, selected, pick };
 }
 
-type Props = { choice: ReturnType<typeof useDriverChoice>; busyPhones?: Set<string> };
+type Props = { choice: ReturnType<typeof useDriverChoice>; busyPhones?: string[] };
 
 export function DriverPicker({ choice: { loading, drivers, selected, pick }, busyPhones }: Props) {
   if (!loading && drivers.length === 0) return <AppText tone="muted">مفيش مندوبين متاحين</AppText>;
   return drivers.map((driver) => {
-    const busy = busyPhones?.has(driver.phone);
+    const busy = busyPhones?.includes(driver.phone);
     return (
       <OptionRow
         key={driver._id}

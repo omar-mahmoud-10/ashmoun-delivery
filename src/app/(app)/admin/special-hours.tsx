@@ -170,7 +170,7 @@ function TimePicker({ minute, onChange }: { minute: number; onChange: (minute: n
         {[0, 15, 30, 45].map((quarter) => (
           <Chip
             key={quarter}
-            label={`:${String(quarter).padStart(2, "0")}`}
+            label={`${clockHours[hour]}:${String(quarter).padStart(2, "0")}`}
             selected={past === quarter}
             onPress={() => onChange(minute - past + quarter)}
           />

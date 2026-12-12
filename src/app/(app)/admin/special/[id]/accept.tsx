@@ -11,19 +11,12 @@ import { errorMessage } from "@/lib/errors";
 import { sendRequestToDriver } from "@/lib/special-orders";
 import { colors } from "@/theme";
 
-function useBusyDriverPhones() {
-  const orders = useQuery(api.admin.orders, { view: "active" });
-  const specialOrders = useQuery(api.adminSpecialOrders.list, { view: "active" });
-  if (orders === undefined || specialOrders === undefined) return undefined;
-  return new Set([...orders, ...specialOrders].flatMap(({ driver }) => driver?.phone ?? []));
-}
-
 export default function AcceptSpecialOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
   const accept = useMutation(api.adminSpecialOrders.accept);
   const choice = useDriverChoice();
-  const busyPhones = useBusyDriverPhones();
+  const busyPhones = useQuery(api.admin.busyDriverPhones);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { selected } = choice;

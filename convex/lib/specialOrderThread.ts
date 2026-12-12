@@ -2,10 +2,9 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { isFileOf, photoRejected } from "./files";
 import { canTransition, nextStatuses, statusLabels, type OrderStatus } from "./orderStatus";
 import { MAX_PHOTOS, MAX_TEXT, MAX_VOICE_SECONDS, type MessageContent } from "./specialOrders";
-
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export async function readSpecialOrderSettings(ctx: QueryCtx) {
   return await ctx.db.query("specialOrderSettings").first();
@@ -16,9 +15,8 @@ function isEnded(status: OrderStatus) {
 }
 
 async function checkFile(ctx: QueryCtx, fileId: Id<"_storage">, type: "image" | "audio") {
-  const file = await ctx.db.system.get(fileId);
-  if (!file?.contentType?.startsWith(`${type}/`) || file.size > MAX_FILE_BYTES) {
-    throw new ConvexError(type === "image" ? "لازم تكون صورة أصغر من 5 ميجا" : "مقدرناش نستلم التسجيل، سجله تاني");
+  if (!(await isFileOf(ctx, fileId, type))) {
+    throw new ConvexError(type === "image" ? photoRejected : "مقدرناش نستلم التسجيل، سجله تاني");
   }
 }
 

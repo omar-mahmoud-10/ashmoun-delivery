@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { readDelivery } from "./lib/delivery";
+import { activeStatuses, doneStatuses } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
 import {
   addMessages,
@@ -16,9 +17,6 @@ import {
 import { MAX_PURCHASES, priceTotal } from "./lib/specialOrders";
 import { messageContent, weeklyHours } from "./schema";
 
-const ACTIVE = ["created", "confirmed", "with_driver"] as const;
-const DONE = ["delivered", "returned", "cancelled"] as const;
-
 async function requireOrder(ctx: MutationCtx, orderId: Id<"specialOrders">) {
   const admin = await requireAdmin(ctx);
   const order = await ctx.db.get(orderId);
@@ -31,7 +29,7 @@ export const list = query({
   handler: async (ctx, { view }) => {
     await requireAdmin(ctx);
     const groups = await Promise.all(
-      (view === "active" ? ACTIVE : DONE).map((status) => {
+      (view === "active" ? activeStatuses : doneStatuses).map((status) => {
         const orders = ctx.db.query("specialOrders").withIndex("by_status", (q) => q.eq("status", status));
         return view === "active" ? orders.collect() : orders.order("desc").take(50);
       }),

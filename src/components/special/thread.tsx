@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
@@ -22,11 +22,13 @@ function entriesOf({ messages, history }: SpecialOrderThread): Entry[] {
   ].sort((a, b) => a.at - b.at);
 }
 
+type Viewer = "customer" | "staff";
+
 /** A request's messages in order, with lines for what happened to it in between. `viewer` is the side whose bubbles are their own. */
-export function Thread({ order, viewer }: { order: SpecialOrderThread; viewer: "customer" | "staff" }) {
+export function Thread({ order, viewer }: { order: SpecialOrderThread; viewer: Viewer }) {
   const [activeVoice, setActiveVoice] = useState<Message["_id"] | null>(null);
   return entriesOf(order).map((entry) => {
-    if (entry.kind === "moved") return <Moved key={entry.move.status} order={order} move={entry.move} />;
+    if (entry.kind === "moved") return <Moved key={entry.move.status} order={order} move={entry.move} viewer={viewer} />;
     const { message } = entry;
     return (
       <Bubble key={message._id} own={message.from === viewer} at={message.at}>
@@ -86,7 +88,9 @@ function Content({ message: { content }, voiceActive, onVoice }: { message: Mess
   }
 }
 
-function Moved({ order, move: { status, at } }: { order: SpecialOrderThread; move: SpecialOrderThread["history"][number] }) {
+type MovedProps = { order: SpecialOrderThread; move: SpecialOrderThread["history"][number]; viewer: Viewer };
+
+function Moved({ order, move: { status, at }, viewer }: MovedProps) {
   switch (status) {
     case "created":
       return <SystemLine>الطلب اتبعت {clock(at)}</SystemLine>;
@@ -103,7 +107,7 @@ function Moved({ order, move: { status, at } }: { order: SpecialOrderThread; mov
             السعر اتحدد {clock(at)}
             {order.price ? ` · يوصل ${clock(at + order.price.etaMinutes * 60_000)}` : ""}
           </SystemLine>
-          <PriceCard order={order} />
+          <PriceCard order={order} own={viewer === "staff"} />
         </>
       );
     case "delivered":
@@ -119,10 +123,10 @@ function Moved({ order, move: { status, at } }: { order: SpecialOrderThread; mov
   }
 }
 
-function PriceCard({ order: { price, receiptUrl } }: { order: SpecialOrderThread }) {
+function PriceCard({ order: { price, receiptUrl }, own }: { order: SpecialOrderThread; own: boolean }) {
   if (price === undefined) return null;
   return (
-    <View style={[styles.bubble, styles.other, styles.price]}>
+    <View style={[styles.bubble, own ? styles.own : styles.other, styles.price]}>
       <PriceRow label="المشتريات" value={formatPrice(price.purchases)} />
       <PriceRow label="التوصيل" value={formatPrice(price.deliveryFee)} />
       <View style={styles.total}>
@@ -149,10 +153,16 @@ function PriceRow({ label, value, strong = false }: { label: string; value: stri
   );
 }
 
+// react-native-web reads a logical corner as left-to-right whatever the page's direction.
+const tail =
+  Platform.OS === "web"
+    ? { end: { borderBottomLeftRadius: 4 }, start: { borderBottomRightRadius: 4 } }
+    : { end: { borderBottomEndRadius: 4 }, start: { borderBottomStartRadius: 4 } };
+
 const styles = StyleSheet.create({
   bubble: { maxWidth: "82%", gap: 2, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.lg, borderWidth: 1 },
-  own: { alignSelf: "flex-end", borderEndEndRadius: 4, borderColor: "#FBD3BF", backgroundColor: colors.primarySoft },
-  other: { alignSelf: "flex-start", borderEndStartRadius: 4, borderColor: colors.border, backgroundColor: colors.surface },
+  own: { alignSelf: "flex-end", ...tail.end, borderColor: "#FBD3BF", backgroundColor: colors.primarySoft },
+  other: { alignSelf: "flex-start", ...tail.start, borderColor: colors.border, backgroundColor: colors.surface },
   time: { fontSize: 11, lineHeight: 16 },
   system: { alignSelf: "center", maxWidth: "92%", paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: colors.border },
   systemText: { textAlign: "center" },
