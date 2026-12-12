@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
+import { pinnedOutside } from "@/convex/lib/deliveryArea";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Sheet } from "@/components/sheet";
@@ -23,7 +24,11 @@ export default function Addresses() {
     if (address._id === selectedId) return;
     try {
       await select({ addressId: address._id });
-      showToast({ message: "هنوصل طلبك للعنوان ده", icon: "location" });
+      showToast(
+        pinnedOutside(address)
+          ? { message: "العنوان ده بره منطقة التوصيل", icon: "alert-circle", tone: "error" }
+          : { message: "هنوصل طلبك للعنوان ده", icon: "location" },
+      );
     } catch (e) {
       showToast({ message: errorMessage(e), icon: "alert-circle", tone: "error" });
     }
@@ -48,9 +53,16 @@ export default function Addresses() {
                 <View style={[styles.radio, selected && styles.radioOn]}>
                   {selected ? <View style={styles.radioDot} /> : null}
                 </View>
-                <AppText variant={selected ? "subtitle" : "body"} numberOfLines={3} style={styles.body}>
-                  {address.street}
-                </AppText>
+                <View style={styles.body}>
+                  <AppText variant={selected ? "subtitle" : "body"} numberOfLines={3}>
+                    {address.street}
+                  </AppText>
+                  {pinnedOutside(address) ? (
+                    <AppText variant="caption" tone="dangerInk">
+                      بره منطقة التوصيل
+                    </AppText>
+                  ) : null}
+                </View>
               </Pressable>
               <Pressable
                 accessibilityRole="button"

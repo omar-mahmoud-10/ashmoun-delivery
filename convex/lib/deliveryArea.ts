@@ -109,3 +109,5 @@ export function inDeliveryArea({ lat, lng }: Point) {
   }
   return inside;
 }
+
+export const pinnedOutside = ({ location }: { location?: Point }) => location !== undefined && !inDeliveryArea(location);

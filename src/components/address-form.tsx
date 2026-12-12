@@ -6,7 +6,7 @@ import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { DELIVERY_AREA } from "@/constants";
-import { inDeliveryArea } from "@/convex/lib/deliveryArea";
+import { inDeliveryArea, pinnedOutside } from "@/convex/lib/deliveryArea";
 import { errorMessage } from "@/lib/errors";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
@@ -35,7 +35,8 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
   const create = useMutation(api.addresses.create);
   const update = useMutation(api.addresses.update);
   const [street, setStreet] = useState(address?.street ?? "");
-  const savedPoint = address?.location && inDeliveryArea(address.location) ? address.location : undefined;
+  const savedOutside = address !== undefined && pinnedOutside(address);
+  const savedPoint = savedOutside ? undefined : address?.location;
   const [location, setLocation] = useState<LocationState>(
     savedPoint ? { kind: "saved", point: savedPoint, refreshError: null } : { kind: "none" },
   );
@@ -114,6 +115,11 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
         maxLength={300}
         multiline
       />
+      {savedOutside && location.kind === "none" ? (
+        <AppText variant="caption" tone="dangerInk">
+          المكان القديم بره منطقة التوصيل، حدده تاني أو اكتفي بالوصف
+        </AppText>
+      ) : null}
       {!canPickOnMap ? (
         <LocationButton state={location} onPress={() => void locate()} />
       ) : point ? (

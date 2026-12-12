@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { inDeliveryArea, OUTSIDE_DELIVERY_AREA } from "@/convex/lib/deliveryArea";
+import { pinnedOutside } from "@/convex/lib/deliveryArea";
 import { shopNames } from "@/convex/lib/orders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
@@ -120,8 +120,8 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
   const place = useMutation(api.orders.place);
   const quote = useCartQuote();
   const priced = quote?.kind === "ok" ? quote : undefined;
-  const outside = address?.location !== undefined && !inDeliveryArea(address.location);
-  const problem = cartProblem(quote, useNow()) ?? (outside ? `${OUTSIDE_DELIVERY_AREA}، اختار عنوان تاني` : null);
+  const outside = address !== undefined && pinnedOutside(address);
+  const problem = cartProblem(quote, useNow()) ?? (outside ? "عنوانك بره منطقة التوصيل، اختار عنوان تاني" : null);
   const [error, setError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const total = priced?.total;
@@ -169,7 +169,7 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
       }>
       <Stack.Screen options={{ title: "إتمام الطلب" }} />
       {address ? (
-        <View style={[styles.card, styles.addressCard]}>
+        <View style={[styles.card, styles.addressCard, outside && styles.addressOutside]}>
           <Ionicons name="location" size={22} color={colors.primary} />
           <View style={styles.flex}>
             <AppText variant="caption" tone="muted">
@@ -300,6 +300,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { ...card, gap: space.md, padding: space.lg },
   addressCard: { flexDirection: "row", alignItems: "flex-start", borderColor: colors.primary },
+  addressOutside: { borderColor: colors.danger },
   emptyAddress: { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.primary, backgroundColor: colors.primarySoft },
   payment: { flexDirection: "row", alignItems: "center" },
   label: { flexDirection: "row", alignItems: "center", gap: space.xs },
