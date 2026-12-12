@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 import { api } from "@/convex/_generated/api";
 import { shopNames } from "@/convex/lib/orders";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
+import { PrepaidPill } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
 import { StatusPill } from "@/components/order-status";
 import { cairoFormat } from "@/lib/cairo-time";
@@ -33,6 +34,7 @@ export default function AdminOrders() {
         <View style={styles.links}>
           <AdminLink icon="bicycle" label="المندوبين" onPress={() => router.push("/admin/drivers")} />
           <AdminLink icon="location" label="إعدادات التوصيل" onPress={() => router.push("/admin/delivery")} />
+          <AdminLink icon="card" label="طرق الدفع" onPress={() => router.push("/admin/payments")} />
           <AdminLink icon="storefront" label="المحلات" onPress={() => router.push("/admin/shops")} />
           <AdminLink icon="home" label="الصفحة الرئيسية" onPress={() => router.push("/admin/home")} />
         </View>
@@ -55,6 +57,7 @@ export default function AdminOrders() {
                 </AppText>
                 <StatusPill status={order.status} />
               </View>
+              <PrepaidPill order={order} />
               <AppText variant="caption" tone="muted">
                 {order.customerName} · {timeFormat(order._creationTime)}
               </AppText>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
+import { methodNames, paymentOptions, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
 import { cleanNumber } from "@/lib/number-input";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
@@ -14,8 +15,9 @@ import { TextField } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { Unavailable } from "@/components/unavailable";
 import { errorMessage } from "@/lib/errors";
+import { prepayProblem } from "@/lib/payment";
 import { usePhotoUpload } from "@/lib/upload-photo";
-import { card, colors, fonts, radius, space } from "@/theme";
+import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
 
 export default function AdminShopMenu() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,6 +29,7 @@ export default function AdminShopMenu() {
     <ScrollView contentContainerStyle={[styles.content, adminPage]}>
       <Stack.Screen options={{ title: data.shop.name }} />
       <ShopName key={data.shop.name} shop={data.shop} />
+      <ShopPayments shop={data.shop} />
       {data.sections.map((section) => (
         <View key={section._id} style={styles.section}>
           <AppText variant="subtitle">{section.name}</AppText>
@@ -72,6 +75,45 @@ function ShopName({ shop }: { shop: Doc<"shops"> }) {
         }}
       />
       {changed ? <Button label="حفظ الاسم" loading={saving} onPress={() => void save()} /> : null}
+      {error ? <AppText tone="danger">{error}</AppText> : null}
+    </View>
+  );
+}
+
+function ShopPayments({ shop }: { shop: Doc<"shops"> }) {
+  const settings = useQuery(api.payments.get);
+  const setShopTransfers = useMutation(api.adminCatalog.setShopTransfers);
+  const [error, setError] = useState<string | null>(null);
+  const transfers = shop.transfers ?? { wallet: true, instapay: true };
+  const blocksBigOrders = settings && prepayProblem(paymentOptions(settings, [shop], settings.limit), [shop]) !== null;
+
+  async function change(method: TransferMethod, on: boolean) {
+    setError(null);
+    try {
+      await setShopTransfers({ shopId: shop._id, transfers: { ...transfers, [method]: on } });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
+
+  return (
+    <View style={styles.card}>
+      <AppText variant="subtitle">طرق الدفع في المحل ده</AppText>
+      {TRANSFER_METHODS.map((method) => (
+        <View key={method}>
+          <ToggleRow label={methodNames[method]} value={transfers[method]} onValueChange={(on) => void change(method, on)} />
+          {settings && !settings[method].on ? (
+            <AppText variant="caption" tone="mutedInk">
+              مقفول لكل المحلات من شاشة طرق الدفع
+            </AppText>
+          ) : null}
+        </View>
+      ))}
+      {blocksBigOrders ? (
+        <AppText tone="warningInk" style={styles.warning}>
+          المحل ده كاش بس. الطلبات من {formatPrice(settings.limit)} وطالع مش هتكمل.
+        </AppText>
+      ) : null}
       {error ? <AppText tone="danger">{error}</AppText> : null}
     </View>
   );
@@ -164,6 +206,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
 }
 
 const styles = StyleSheet.create({
+  warning: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.warningSoft },
   loading: { marginTop: space.xxl },
   content: { padding: space.lg, gap: space.lg },
   section: { gap: space.sm },

@@ -7,12 +7,15 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { extraShopsCharge } from "@/convex/lib/delivery";
 import { itemsByShop, shopNames, type Order } from "@/convex/lib/orders";
+import { methodNames, PAYMENT_METHODS, refundDue, type PaymentMethod } from "@/convex/lib/payment";
 import { expectedArrival, nextStatuses, statusLabels, type OrderStatus } from "@/convex/lib/orderStatus";
 import { normalizePhone } from "@/convex/lib/phone";
 import { ADMIN_MAX_WIDTH, adminPage } from "@/components/admin-grid";
+import { AdminPayment } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
+import { OptionRow } from "@/components/option-row";
 import { OrderTimeline, StatusPill } from "@/components/order-status";
 import { PriceSummary } from "@/components/price-summary";
 import { Unavailable } from "@/components/unavailable";
@@ -22,6 +25,7 @@ import { cairoFormat } from "@/lib/cairo-time";
 import { arrivalLabel } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
 import { orderCode } from "@/lib/order-code";
+import { methodIcons } from "@/lib/payment";
 import { card, colors, formatPrice, radius, space } from "@/theme";
 
 const timeFormat = cairoFormat({ hour: "numeric", minute: "2-digit" });
@@ -39,6 +43,15 @@ function mapLink(point: { lat: number; lng: number } | undefined) {
   return point ? `https://maps.google.com/?q=${point.lat},${point.lng}` : "";
 }
 
+function moneyForDriver({ payment, total }: Order) {
+  if (payment.timing === "prepaid") {
+    return payment.transfer.state === "received" ? "مدفوع، متاخدش فلوس من العميل" : "⚠️ لسه ماتدفعش، متسلمش الطلب";
+  }
+  return payment.method === "cash"
+    ? `المطلوب كاش: ${formatPrice(total)}`
+    : `العميل هيحوّل ${formatPrice(total)} على ${methodNames[payment.method]} لما توصل. اتأكد إنها وصلت قبل ما تسلم`;
+}
+
 function addressMessage(order: Order) {
   const { street, location } = order.address;
   return [
@@ -46,7 +59,7 @@ function addressMessage(order: Order) {
     `${order.customerName} · ${order.customerPhone}`,
     `📍 ${street}`,
     location ? mapLink(location) : "",
-    `المطلوب كاش: ${formatPrice(order.total)}`,
+    moneyForDriver(order),
   ]
     .filter(Boolean)
     .join("\n");
@@ -56,10 +69,12 @@ export default function AdminOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useQuery(api.admin.order, { orderId: id });
   const drivers = useQuery(api.admin.drivers);
+  const payments = useQuery(api.payments.get);
   const setStatus = useMutation(api.admin.setStatus);
   const removeShop = useMutation(api.admin.removeShop);
   const [removingId, setRemovingId] = useState<Id<"shops"> | null>(null);
   const [driverId, setDriverId] = useState<Id<"drivers"> | null>(null);
+  const [paidBy, setPaidBy] = useState<PaymentMethod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<OrderStatus | null>(null);
   const wide = useWindowDimensions().width >= 900;
@@ -76,15 +91,30 @@ export default function AdminOrder() {
     : activeDrivers.length === 1
       ? activeDrivers[0]._id
       : null;
-  const forward = next.filter((s) => s !== "cancelled" && s !== "returned");
+  const prepaid = order.payment.timing === "prepaid";
+  const forward = next.filter((s) => s !== "cancelled" && s !== "returned" && !(prepaid && s === "confirmed"));
   const destructive = next.filter((s) => s === "cancelled" || s === "returned");
+
+  const chosenMethod = prepaid ? null : order.payment.method;
+  const doorMethods = PAYMENT_METHODS.filter(
+    (method) => method === "cash" || method === chosenMethod || payments?.[method].on,
+  );
+  const asksHowPaid = order.status === "with_driver" && chosenMethod !== null && doorMethods.length > 1;
+  const selectedPaidBy = paidBy ?? chosenMethod;
 
   async function move(status: OrderStatus) {
     if (!order) return;
     if (status === "cancelled" || status === "returned") {
       const sure = await confirm({
         title: `${statusLabels[status]}؟`,
-        message: `الطلب ${orderCode(order._id)} من ${shopNames(order.shops)}.`,
+        message: [
+          `الطلب ${orderCode(order._id)} من ${shopNames(order.shops)}.`,
+          order.payment.timing === "prepaid" && order.payment.transfer.state === "received"
+            ? `العميل دافع، وهتلاقي هنا ${formatPrice(refundDue({ ...order, status }))} لازم ترجعهم.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
         confirmLabel: actionLabels[status],
       });
       if (!sure) return;
@@ -92,7 +122,12 @@ export default function AdminOrder() {
     setError(null);
     setBusy(status);
     try {
-      await setStatus({ orderId: order._id, status, driverId: status === "with_driver" ? (selectedDriverId ?? undefined) : undefined });
+      await setStatus({
+        orderId: order._id,
+        status,
+        driverId: status === "with_driver" ? (selectedDriverId ?? undefined) : undefined,
+        paidBy: status === "delivered" ? (selectedPaidBy ?? undefined) : undefined,
+      });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -125,25 +160,31 @@ export default function AdminOrder() {
     <View style={styles.card}>
       <AppText variant="subtitle">اختار المندوب</AppText>
       {activeDrivers.length === 0 ? <AppText tone="muted">مفيش مندوبين متاحين</AppText> : null}
-      {activeDrivers.map((driver) => {
-        const selected = driver._id === selectedDriverId;
-        return (
-          <Pressable
-            key={driver._id}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => setDriverId(driver._id)}
-            style={[styles.option, selected && styles.optionOn]}>
-            <View style={[styles.radio, selected && styles.radioOn]} />
-            <View style={styles.flex}>
-              <AppText variant="subtitle">{driver.name}</AppText>
-              <AppText variant="caption" tone="muted">
-                {driver.phone}
-              </AppText>
-            </View>
-          </Pressable>
-        );
-      })}
+      {activeDrivers.map((driver) => (
+        <OptionRow
+          key={driver._id}
+          title={driver.name}
+          note={driver.phone}
+          selected={driver._id === selectedDriverId}
+          onPress={() => setDriverId(driver._id)}
+        />
+      ))}
+    </View>
+  ) : null;
+
+  const paidByPicker = asksHowPaid ? (
+    <View style={styles.card} accessibilityRole="radiogroup">
+      <AppText variant="subtitle">اتدفع إزاي؟</AppText>
+      {doorMethods.map((method) => (
+        <OptionRow
+          key={method}
+          title={method === "cash" ? methodNames.cash : `وصل على ${methodNames[method]}`}
+          note={method === chosenMethod ? "اختيار العميل" : undefined}
+          icon={methodIcons[method]}
+          selected={method === selectedPaidBy}
+          onPress={() => setPaidBy(method)}
+        />
+      ))}
     </View>
   ) : null;
 
@@ -170,6 +211,8 @@ export default function AdminOrder() {
         <View style={wide ? styles.columns : styles.stack}>
           <View style={wide ? styles.column : styles.stack}>
             {wide ? null : driverPicker}
+            {wide ? null : paidByPicker}
+            {wide ? null : <AdminPayment order={order} />}
             <View style={styles.card}>
               <View style={styles.row}>
                 <AppText variant="title" style={styles.flex}>
@@ -279,6 +322,8 @@ export default function AdminOrder() {
           </View>
           <View style={wide ? styles.column : styles.stack}>
             {wide ? driverPicker : null}
+            {wide ? paidByPicker : null}
+            {wide ? <AdminPayment order={order} /> : null}
 
             <View style={styles.card}>
               <OrderTimeline order={order} />
@@ -310,7 +355,7 @@ export default function AdminOrder() {
               <Button
                 key={status}
                 style={wide ? styles.footerButton : undefined}
-                label={actionLabels[status]}
+                label={status === "delivered" && asksHowPaid ? "استلمت الفلوس وسلّمت الطلب" : actionLabels[status]}
                 loading={busy === status}
                 disabled={busy !== null || (status === "with_driver" && selectedDriverId === null)}
                 onPress={() => void move(status)}
@@ -340,19 +385,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   struck: { textDecorationLine: "line-through" },
   link: { minHeight: 44, justifyContent: "center" },
-  option: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  optionOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.faint },
-  radioOn: { borderColor: colors.primary, backgroundColor: colors.primary },
   footerInner: { gap: space.sm },
   footerButton: { alignSelf: "flex-end", width: 360 },
   footerHint: { alignSelf: "flex-end", width: 360 },

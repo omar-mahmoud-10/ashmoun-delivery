@@ -25,6 +25,7 @@ export default function AdminLayout() {
       <Stack.Screen name="order/[id]" options={{ title: "" }} />
       <Stack.Screen name="drivers" options={{ title: "المندوبين" }} />
       <Stack.Screen name="delivery" options={{ title: "إعدادات التوصيل" }} />
+      <Stack.Screen name="payments" options={{ title: "طرق الدفع" }} />
       <Stack.Screen name="shops" options={{ title: "المحلات" }} />
       <Stack.Screen name="home" options={{ title: "الصفحة الرئيسية" }} />
       <Stack.Screen name="shop/[id]" options={{ title: "" }} />
