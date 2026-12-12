@@ -125,7 +125,11 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
           <View pointerEvents="none" style={styles.center}>
             <View style={styles.hint}>
               <AppText variant="caption" tone="onPrimary">
-                {lost && source === "town" ? "مقدرناش نحدد مكانك، حرّك الخريطة بإيدك" : "حرّك الخريطة لحد باب البيت"}
+                {lost && source === "town"
+                  ? "مقدرناش نحدد مكانك، حرّك الخريطة بإيدك"
+                  : placed && !deliverable
+                    ? "حرّك الخريطة جوه بركة السبع"
+                    : "حرّك الخريطة لحد باب البيت"}
               </AppText>
             </View>
             <Ionicons name="location" size={48} color={colors.primary} />
@@ -156,14 +160,7 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
                 <AppText variant="subtitle" tone="dangerInk" style={styles.flex}>
                   لسه مش بنوصل هنا
                 </AppText>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => moveTo({ ...TOWN_CENTER }, "town")}
-                  style={({ pressed }) => [styles.toTown, pressed && styles.pressed]}>
-                  <AppText variant="caption" tone="primaryInk">
-                    روح لبركة السبع
-                  </AppText>
-                </Pressable>
+                <Button kind="secondary" size="compact" label="روح لبركة السبع" onPress={() => moveTo({ ...TOWN_CENTER }, "town")} />
               </>
             )}
           </View>
@@ -318,7 +315,6 @@ const styles = StyleSheet.create({
   recenter: { end: space.lg, bottom: space.xxl + space.lg },
   pressed: { opacity: 0.6 },
   verdict: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },
-  toTown: { minHeight: 44, justifyContent: "center" },
   footer: { gap: space.sm, paddingHorizontal: space.xl, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
   preview: { height: 120, borderRadius: radius.md, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
   edit: {
