@@ -7,9 +7,10 @@ import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
 import { BANNER_MAX_WIDTH, BANNER_PEEK, BannerCarousel } from "@/components/home/banner-carousel";
 import { DeliveryPausedBanner } from "@/components/home/delivery-paused-banner";
 import { HomeHeader, HomeStatusBar } from "@/components/home/home-header";
-import { LiveOrderBanner } from "@/components/home/live-order-banner";
+import { LiveOrderBanner, LiveSpecialOrderBanner } from "@/components/home/live-order-banner";
 import { OrderAgainStrip } from "@/components/home/order-again-strip";
 import { SectionRail } from "@/components/home/section-rail";
+import { SpecialOrderCard } from "@/components/home/special-order-card";
 import { PhotoBox } from "@/components/photo-box";
 import { Skeleton } from "@/components/skeleton";
 import { useNow } from "@/lib/use-now";
@@ -34,8 +35,10 @@ export default function Home() {
             <View style={styles.top}>
               <HomeHeader />
             </View>
+            <SpecialOrderCard />
             <DeliveryPausedBanner />
             <LiveOrderBanner />
+            <LiveSpecialOrderBanner />
             <BannerCarousel banners={home.banners} />
             <ScrollView
               horizontal
@@ -70,6 +73,7 @@ export default function Home() {
 function HomeSkeleton() {
   return (
     <View style={[styles.list, styles.skeleton]} accessibilityLabel="بيحمل" aria-busy>
+      <Skeleton height={142} radius={radius.lg} />
       <Skeleton width="auto" radius={radius.lg} style={styles.bannerSkeleton} />
       <View style={[styles.circles, styles.bleed]}>
         {[0, 1, 2, 3, 4].map((i) => (

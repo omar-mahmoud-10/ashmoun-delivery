@@ -17,6 +17,7 @@ import { SearchBox } from "@/components/search-box";
 import { ShopStatusPill } from "@/components/shop-status";
 import { Skeleton } from "@/components/skeleton";
 import { useEtaMinutes } from "@/lib/eta";
+import { addDraftText } from "@/lib/special-draft";
 import { useNow } from "@/lib/use-now";
 import { card, colors, fonts, itemCount, radius, space } from "@/theme";
 
@@ -106,6 +107,11 @@ function Offline() {
   );
 }
 
+function requestTerm(term: string) {
+  addDraftText(term);
+  router.push("/special/new");
+}
+
 function Results({ term, groups, onClear }: { term: string; groups: Group[]; onClear: () => void }) {
   const now = useNow();
 
@@ -114,6 +120,7 @@ function Results({ term, groups, onClear }: { term: string; groups: Group[]; onC
       <View style={styles.empty}>
         <Ionicons name="search" size={40} color={colors.muted} />
         <AppText tone="muted" style={styles.emptyText}>{`مفيش نتايج لـ "${term}"`}</AppText>
+        <Button label={`اطلب "${term}" وإحنا نجيبه لك`} onPress={() => requestTerm(term)} />
         <Button kind="secondary" label="امسح البحث" onPress={onClear} />
       </View>
     );
