@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps, type CameraMoveEvent } from "expo-maps";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DELIVERY_AREA } from "@/constants";
 import { DELIVERY_BOUNDARY, inDeliveryArea, type Point } from "@/convex/lib/deliveryArea";
@@ -28,7 +28,14 @@ const SAME_SPOT_DEG = 1e-4;
 const near = (a: Point, b: Point, within: number) => Math.abs(a.lat - b.lat) < within && Math.abs(a.lng - b.lng) < within;
 const toCoordinates = (point: Point) => ({ latitude: point.lat, longitude: point.lng });
 const areaOutline = [
-  { id: "delivery-area", coordinates: DELIVERY_BOUNDARY.map(toCoordinates), color: "#2B8A3E14", lineColor: colors.success, lineWidth: 4 },
+  {
+    id: "delivery-area",
+    coordinates: DELIVERY_BOUNDARY.map(toCoordinates),
+    color: "#2B8A3E14",
+    lineColor: colors.success,
+    // Google Maps takes pixels, Apple Maps points.
+    lineWidth: Platform.OS === "android" ? PixelRatio.getPixelSizeForLayoutSize(2) : 2,
+  },
 ];
 
 async function phonePosition(): Promise<Point | null> {
