@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator } from "react-native";
 import { api } from "@/convex/_generated/api";
@@ -13,6 +13,7 @@ import { colors } from "@/theme";
 
 export default function AcceptSpecialOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const navigation = useNavigation();
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
   const accept = useMutation(api.adminSpecialOrders.accept);
   const choice = useDriverChoice();
@@ -33,7 +34,7 @@ export default function AcceptSpecialOrder() {
     } finally {
       setSaving(false);
     }
-    router.back();
+    if (navigation.isFocused()) router.back();
     await sendRequestToDriver(order, selected.phone);
   }
 

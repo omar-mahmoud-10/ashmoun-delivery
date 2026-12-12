@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
+import { MAX_PHOTOS } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { addPhotos, takePhoto, useSpecialDraft } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
@@ -10,6 +11,7 @@ import { card, colors, radius, space } from "@/theme";
 const openRequest = () => router.push("/special/new");
 
 async function startWithPhoto() {
+  if (useSpecialDraft.getState().photos.length >= MAX_PHOTOS) return openRequest();
   try {
     const photos = await takePhoto();
     if (photos.length === 0) return;

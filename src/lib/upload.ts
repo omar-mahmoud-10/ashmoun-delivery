@@ -16,7 +16,8 @@ function storageIdFrom(json: unknown) {
 
 // The web picker ignores `quality` and hands over the camera's original file.
 async function shrinkPhoto(photo: Blob) {
-  const bitmap = await createImageBitmap(photo);
+  const bitmap = await createImageBitmap(photo).catch(() => null);
+  if (bitmap === null) return photo;
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);

@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
@@ -17,6 +17,7 @@ import { colors, fonts, formatPrice, radius, space } from "@/theme";
 
 export default function SpecialOrderPrice() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const navigation = useNavigation();
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
   const delivery = useQuery(api.delivery.get);
   const setPrice = useMutation(api.adminSpecialOrders.setPrice);
@@ -47,7 +48,7 @@ export default function SpecialOrderPrice() {
     setBusy("price");
     try {
       await setPrice({ orderId: order._id, purchases: cost, receiptId });
-      router.back();
+      if (navigation.isFocused()) router.back();
     } catch (e) {
       setError(errorMessage(e));
     } finally {

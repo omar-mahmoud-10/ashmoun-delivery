@@ -13,7 +13,7 @@ import { Composer } from "@/components/special/composer";
 import { Bubble } from "@/components/special/thread";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
-import { emptyDraft, isEmptyDraft, useDraftUpload, useSpecialDraft, useSpecialSending } from "@/lib/special-draft";
+import { isEmptyDraft, removeSent, useDraftUpload, useSpecialDraft, useSpecialSending } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors, space } from "@/theme";
@@ -61,7 +61,7 @@ export default function NewSpecialOrder() {
     try {
       const orderId = await place({ addressId: address._id, messages: await upload(draft) });
       haptics.success();
-      useSpecialDraft.setState(emptyDraft);
+      removeSent(draft);
       const thread = { pathname: "/special/[id]", params: { id: orderId } } as const;
       if (navigation.isFocused()) return router.replace(thread);
       showToast({ message: "طلبك اتبعت", icon: "checkmark-circle", action: { label: "افتحه", onPress: () => router.push(thread) } });

@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { MAX_PHOTOS, type MessageContent } from "@/convex/lib/specialOrders";
 import { showToast } from "@/lib/toast";
 import { uploadFile, type LocalFile } from "@/lib/upload";
@@ -39,6 +40,15 @@ export function addDraftText(text: string) {
   });
 }
 
+/** Takes `sent` out of the draft, keeping what was added to it since. */
+export function removeSent(sent: Draft) {
+  useSpecialDraft.setState(({ text, photos, voice }) => ({
+    text: text.startsWith(sent.text.trim()) ? text.slice(sent.text.trim().length).trim() : text,
+    photos: photos.filter((photo) => !sent.photos.includes(photo)),
+    voice: voice === sent.voice ? null : voice,
+  }));
+}
+
 export function addPhotos(draft: Draft, photos: LocalFile[], limit = MAX_PHOTOS): Draft {
   return { ...draft, photos: [...draft.photos, ...photos].slice(0, limit) };
 }
@@ -65,11 +75,16 @@ export async function pickPhotos(limit: number) {
   return picked.canceled ? [] : localFiles(picked.assets);
 }
 
-/** Uploads a draft's files and returns the messages to send. */
+const uploaded = new WeakMap<LocalFile, Id<"_storage">>();
+
+/** Uploads a draft's files, once each however many times sending is tried, and returns the messages to send. */
 export function useDraftUpload() {
   const convex = useConvex();
-  const upload = async (file: LocalFile) =>
-    uploadFile(await convex.mutation(api.specialOrders.generateUploadUrl, {}), file);
+  async function upload(file: LocalFile) {
+    const fileId = uploaded.get(file) ?? (await uploadFile(await convex.mutation(api.specialOrders.generateUploadUrl, {}), file));
+    uploaded.set(file, fileId);
+    return fileId;
+  }
 
   return async ({ text, photos, voice }: Draft) => {
     const [photoIds, audioId] = await Promise.all([Promise.all(photos.map(upload)), voice ? upload(voice) : null]);
