@@ -18,12 +18,12 @@ export const accountLabels: Record<TransferMethod, string> = {
   instapay: "عنوان إنستاباي",
 };
 
-function offered({ transfers }: PaymentOptions) {
+export function offeredTransfers({ transfers }: PaymentOptions) {
   return transfers.filter((t) => t.refusedBy.length === 0).map((t) => t.method);
 }
 
 export function paymentFor(options: PaymentOptions, picked: PaymentMethod | null): PaymentChoice | null {
-  const transfers = offered(options);
+  const transfers = offeredTransfers(options);
   const transfer = transfers.find((method) => method === picked);
   if (!options.prepaid) return { timing: "door", method: transfer ?? "cash" };
   const method = transfer ?? transfers.at(0);
@@ -31,7 +31,7 @@ export function paymentFor(options: PaymentOptions, picked: PaymentMethod | null
 }
 
 export function prepayProblem(options: PaymentOptions, shops: { name: string }[]) {
-  if (!options.prepaid || offered(options).length > 0) return null;
+  if (!options.prepaid || offeredTransfers(options).length > 0) return null;
   const cashOnly = shops.filter((s) => options.transfers.every((t) => t.refusedBy.includes(s.name))).map((s) => s.name);
   const limit = formatPrice(options.limit);
   if (cashOnly.length === 0) {

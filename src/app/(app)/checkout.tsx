@@ -17,7 +17,7 @@ import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
-import { paymentFor } from "@/lib/payment";
+import { offeredTransfers, paymentFor } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { card, colors, formatPrice, space } from "@/theme";
@@ -68,6 +68,12 @@ function SignInStep() {
   const lines = useCart((s) => s.lines);
   const quote = useCartQuote();
   const priced = quote?.kind === "ok" ? quote : undefined;
+  const payBy =
+    priced === undefined || (!priced.payment.prepaid && offeredTransfers(priced.payment).length === 0)
+      ? "كاش للمندوب"
+      : priced.payment.prepaid
+        ? "تحويل بعد الطلب"
+        : "كاش أو تحويل";
 
   return (
     <FormScreen footer={<Button label={isAuthenticated ? "اكتب اسمك وكمل" : "ادخل وكمل الطلب"} onPress={openSignIn} />}>
@@ -110,7 +116,7 @@ function SignInStep() {
         <View>
           <AppText variant="subtitle">{priced?.payment.prepaid ? "الدفع مقدم" : "الدفع عند الاستلام"}</AppText>
           <AppText variant="caption" tone="muted">
-            {!priced?.payment.transfers.length ? "كاش للمندوب" : priced.payment.prepaid ? "تحويل بعد الطلب" : "كاش أو تحويل"}
+            {payBy}
           </AppText>
         </View>
       </View>

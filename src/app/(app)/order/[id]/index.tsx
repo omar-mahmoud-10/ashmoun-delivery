@@ -9,7 +9,7 @@ import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
 import { itemsByShop, shopNames, type Order } from "@/convex/lib/orders";
 import { canCustomerCancel, expectedArrival } from "@/convex/lib/orderStatus";
-import { methodNames, refundDue, type OrderPayment } from "@/convex/lib/payment";
+import { methodNames, refundDue, roundMoney, type OrderPayment } from "@/convex/lib/payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
@@ -82,7 +82,7 @@ function prepaidLine(order: Order, { method, transfer, refunded }: Extract<Order
   const icon = methodIcons[method];
   const due = refundDue(order);
   if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: `على ${transfer.sender}` };
-  const kept = transfer.amount - refunded;
+  const kept = roundMoney(transfer.amount - refunded);
   if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: `على ${transfer.sender}` };
   return {
     icon,

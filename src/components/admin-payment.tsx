@@ -129,7 +129,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
               value={amount}
               onChangeText={(text) => setTypedAmount(cleanNumber(text))}
             />
-            {extra > 0 ? (
+            {extra > 0 && order.status !== "cancelled" ? (
               <AppText variant="caption" tone="warningInk">
                 زيادة {formatPrice(extra)} عن الطلب، هترجعهم بعد ما تأكد
               </AppText>
@@ -159,7 +159,10 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Extract<Ord
           loading={busy === "missing"}
           disabled={busy !== null}
           onPress={() =>
-            void run("missing", () => reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at }))
+            void run("missing", async () => {
+              await reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at });
+              setTypedAmount(null);
+            })
           }
         />
       ) : null}

@@ -69,7 +69,8 @@ export default function AdminOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = useQuery(api.admin.order, { orderId: id });
   const drivers = useQuery(api.admin.drivers);
-  const payments = useQuery(api.payments.get);
+  const paysAtDoorNow = order?.status === "with_driver" && order.payment.timing === "door";
+  const payments = useQuery(api.payments.get, paysAtDoorNow ? {} : "skip");
   const setStatus = useMutation(api.admin.setStatus);
   const removeShop = useMutation(api.admin.removeShop);
   const [removingId, setRemovingId] = useState<Id<"shops"> | null>(null);
@@ -99,7 +100,7 @@ export default function AdminOrder() {
   const doorMethods = PAYMENT_METHODS.filter(
     (method) => method === "cash" || method === chosenMethod || payments?.[method].on,
   );
-  const asksHowPaid = order.status === "with_driver" && chosenMethod !== null && doorMethods.length > 1;
+  const asksHowPaid = paysAtDoorNow && chosenMethod !== null && doorMethods.length > 1;
   const selectedPaidBy = paidBy ?? chosenMethod;
 
   async function move(status: OrderStatus) {
