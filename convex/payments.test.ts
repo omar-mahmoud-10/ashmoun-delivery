@@ -60,7 +60,7 @@ test("the server decides who pays first: by the limit, the shops and the account
   await expect(place([milk, rings], 82)).rejects.toThrow("حدّث التطبيق");
   await expect(place([milk, rings], 82, { timing: "door", method: "cash" })).rejects.toThrow("طريقة الدفع اتغيرت");
   await expect(place([milk, rings], 82, { timing: "prepaid", method: "instapay" })).rejects.toThrow("مش متاح");
-  await asAdmin.mutation(api.adminCatalog.setShopTransfers, { shopId: burger, transfers: { wallet: false, instapay: true } });
+  await asAdmin.mutation(api.adminCatalog.setShopTransfer, { shopId: burger, method: "wallet", accepts: false });
   await expect(place([milk, rings], 82, prepaid)).rejects.toThrow("برجر الميدان");
   expect((await read(await place([milk], 52))).payment).toEqual({ timing: "door", method: "cash" });
 

@@ -42,6 +42,12 @@ export type OrderPayment = Infer<typeof orderPayment>;
 export const receivingAccount = v.object({ on: v.boolean(), account: v.string() });
 export const shopTransfers = v.object({ wallet: v.boolean(), instapay: v.boolean() });
 
+type ShopTransferChoice = { transfers?: Infer<typeof shopTransfers> };
+
+export function acceptedTransfers(shop: ShopTransferChoice) {
+  return shop.transfers ?? { wallet: true, instapay: true };
+}
+
 export const MAX_PREPAY_LIMIT = 100_000;
 export const MAX_TRANSFER = 1_000_000;
 const OFF = { on: false, account: "" };
@@ -68,12 +74,12 @@ export function normalizeAccount(method: TransferMethod, input: string) {
 
 export function paymentOptions(
   settings: PaymentSettings,
-  shops: { name: string; transfers?: Infer<typeof shopTransfers> }[],
+  shops: ({ name: string } & ShopTransferChoice)[],
   total: number,
 ) {
   const transfers = TRANSFER_METHODS.filter((method) => settings[method].on).map((method) => ({
     method,
-    refusedBy: shops.filter((s) => s.transfers?.[method] === false).map((s) => s.name),
+    refusedBy: shops.filter((s) => !acceptedTransfers(s)[method]).map((s) => s.name),
   }));
   return { limit: settings.limit, prepaid: transfers.length > 0 && total >= settings.limit, transfers };
 }

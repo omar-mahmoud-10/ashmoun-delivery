@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { methodNames, paymentOptions, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
+import { acceptedTransfers, methodNames, paymentOptions, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
 import { cleanNumber } from "@/lib/number-input";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
@@ -82,15 +82,15 @@ function ShopName({ shop }: { shop: Doc<"shops"> }) {
 
 function ShopPayments({ shop }: { shop: Doc<"shops"> }) {
   const settings = useQuery(api.payments.get);
-  const setShopTransfers = useMutation(api.adminCatalog.setShopTransfers);
+  const setShopTransfer = useMutation(api.adminCatalog.setShopTransfer);
   const [error, setError] = useState<string | null>(null);
-  const transfers = shop.transfers ?? { wallet: true, instapay: true };
+  const transfers = acceptedTransfers(shop);
   const blocksBigOrders = settings && prepayProblem(paymentOptions(settings, [shop], settings.limit), [shop]) !== null;
 
-  async function change(method: TransferMethod, on: boolean) {
+  async function change(method: TransferMethod, accepts: boolean) {
     setError(null);
     try {
-      await setShopTransfers({ shopId: shop._id, transfers: { ...transfers, [method]: on } });
+      await setShopTransfer({ shopId: shop._id, method, accepts });
     } catch (e) {
       setError(errorMessage(e));
     }
