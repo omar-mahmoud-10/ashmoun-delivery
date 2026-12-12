@@ -83,7 +83,6 @@ export default defineSchema({
     minutes: v.optional(v.number()),
   }),
 
-  // One row: from which total an order is paid before the shops start, and the accounts that receive transfers.
   paymentSettings: defineTable({
     limit: v.number(),
     wallet: receivingAccount,
@@ -117,7 +116,6 @@ export default defineSchema({
     paused: v.boolean(),
     minOrder: v.optional(v.number()),
     prepMinutes: v.number(),
-    // Missing on shops that were never asked, which accept both.
     transfers: v.optional(shopTransfers),
     rating: v.number(),
     ratingCount: v.optional(v.number()),

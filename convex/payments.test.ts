@@ -32,7 +32,6 @@ async function setup() {
   const asCustomer = t.withIdentity({ subject: `${ids.customerId}|s` });
   const asAdmin = t.withIdentity({ subject: `${ids.adminId}|s` });
 
-  // Milk is 42, rings 30 and delivery 10: one milk is 52 and two shops together are 82.
   const place = (products: Id<"products">[], expectedTotal: number, payment?: PaymentChoice) =>
     asCustomer.mutation(api.orders.place, {
       addressId: ids.addressId, note: "", expectedTotal, payment,

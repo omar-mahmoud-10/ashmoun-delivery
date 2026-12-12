@@ -22,7 +22,6 @@ function offered({ transfers }: PaymentOptions) {
   return transfers.filter((t) => t.refusedBy.length === 0).map((t) => t.method);
 }
 
-/** What the customer is about to agree to: their pick while the cart still allows it, else the first way it does. */
 export function paymentFor(options: PaymentOptions, picked: PaymentMethod | null): PaymentChoice | null {
   const transfers = offered(options);
   const transfer = transfers.find((method) => method === picked);

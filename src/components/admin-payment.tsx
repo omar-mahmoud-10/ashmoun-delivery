@@ -25,12 +25,12 @@ const transferPills = {
   received: { label: "مدفوع", tone: "success" },
 } as const satisfies Record<string, { label: string; tone: PillTone }>;
 
-/** Where an order that is paid first stands with its money; nothing for orders paid at the door. */
 export function PrepaidPill({ order }: { order: Order }) {
   const { payment } = order;
   if (payment.timing === "door") return null;
   if (refundDue(order) > 0) return <Pill label="رجّع فلوس" tone="danger" />;
-  if (order.status === "cancelled" && payment.transfer.state !== "sent") return null;
+  const ended = order.status === "cancelled" || order.status === "returned";
+  if (ended && payment.transfer.state !== "sent") return null;
   return <Pill {...transferPills[payment.transfer.state]} />;
 }
 

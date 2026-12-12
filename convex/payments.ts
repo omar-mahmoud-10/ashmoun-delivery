@@ -16,7 +16,6 @@ const badAccount: Record<TransferMethod, string> = {
 
 type Receiving = Infer<typeof receivingAccount>;
 
-// An account in use can change but never go empty: placed orders show it to customers who still have to pay.
 function checkAccount(method: TransferMethod, next: Receiving | undefined, current: Receiving): Receiving {
   if (next === undefined) return current;
   if (next.account.trim() === "" && !next.on && current.account === "") return { on: false, account: "" };

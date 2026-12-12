@@ -11,12 +11,16 @@ import { colors, fonts, formatPrice, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 
 async function copy(label: string, value: string) {
-  await setStringAsync(value);
+  try {
+    await setStringAsync(value);
+  } catch {
+    showToast({ message: `${label} متنسخش، انسخه بإيدك`, tone: "error" });
+    return;
+  }
   haptics.tap();
   showToast({ message: `${label} اتنسخ`, icon: "copy" });
 }
 
-/** The amount to transfer and the account it goes to, each one tap away from the customer's wallet app. */
 export function ReceivingAccount({ title, method, amount }: { title: string; method: TransferMethod; amount: number }) {
   const account = useQuery(api.payments.get)?.[method].account;
   return (

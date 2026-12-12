@@ -16,7 +16,6 @@ import { TextField } from "./text-field";
 
 type Prepaid = Extract<OrderPayment, { timing: "prepaid" }>;
 
-/** Everything a customer does about an order that is paid first, until its money is confirmed. */
 export function TransferCard({ order, payment }: { order: Order; payment: Prepaid }) {
   const [editing, setEditing] = useState(false);
   const { transfer, method } = payment;
@@ -64,6 +63,8 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
     );
   }
 
+  const reopened = cancelled || transfer.state === "sent";
+
   return (
     <>
       {transfer.state === "not_found" && !cancelled ? (
@@ -73,7 +74,7 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
           </AppText>
         </View>
       ) : null}
-      {cancelled ? null : (
+      {reopened ? null : (
         <View style={styles.card}>
           <ReceivingAccount title="حوّل المبلغ ده" method={method} amount={order.total} />
         </View>
@@ -83,14 +84,15 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
         payment={payment}
         reported={transfer.state === "awaiting" ? undefined : transfer.sender}
         onDone={() => setEditing(false)}
+        canGoBack={reopened}
       />
     </>
   );
 }
 
-type SenderFormProps = { order: Order; payment: Prepaid; reported: string | undefined; onDone: () => void };
+type SenderFormProps = { order: Order; payment: Prepaid; reported: string | undefined; onDone: () => void; canGoBack: boolean };
 
-function SenderForm({ order, payment, reported, onDone }: SenderFormProps) {
+function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormProps) {
   const reportTransfer = useMutation(api.orders.reportTransfer);
   const ownNumber = payment.method === "wallet" ? order.customerPhone : "";
   const [own, setOwn] = useState(ownNumber !== "" && (reported === undefined || reported === ownNumber));
@@ -139,6 +141,7 @@ function SenderForm({ order, payment, reported, onDone }: SenderFormProps) {
       )}
       {error ? <AppText tone="danger">{error}</AppText> : null}
       <Button label="حوّلت الفلوس" loading={sending} disabled={sender.trim() === ""} onPress={() => void submit()} />
+      {canGoBack ? <Button kind="secondary" label="رجوع" disabled={sending} onPress={onDone} /> : null}
     </View>
   );
 }

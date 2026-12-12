@@ -1,7 +1,7 @@
 import { v, type Infer } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 import type { OrderStatus } from "./orderStatus";
-import { cleanDigits, normalizePhone } from "./phone";
+import { cleanText, normalizePhone } from "./phone";
 
 export const transferMethod = v.union(v.literal("wallet"), v.literal("instapay"));
 export const paymentMethod = v.union(v.literal("cash"), ...transferMethod.members);
@@ -60,11 +60,10 @@ export async function readPayments(ctx: QueryCtx) {
 
 export type PaymentSettings = Awaited<ReturnType<typeof readPayments>>;
 
-/** An InstaPay address, or the mobile number InstaPay also accepts in its place. */
 function normalizeInstapay(input: string) {
   const phone = normalizePhone(input);
   if (phone) return phone;
-  const name = cleanDigits(input).toLowerCase().replace(/@instapay$/, "");
+  const name = cleanText(input).toLowerCase().replace(/@instapay$/, "");
   return /^[a-z0-9._-]{3,50}$/.test(name) && /[a-z]/.test(name) ? `${name}@instapay` : null;
 }
 
