@@ -50,6 +50,14 @@ export function orderLook({ status, payment }: Pick<Order, "status" | "payment">
   return { ...statusLook.created, ...transferLook[payment.transfer.state] };
 }
 
+export function needsTransfer({ status, payment }: Order) {
+  return (
+    status === "created" &&
+    payment.timing === "prepaid" &&
+    (payment.transfer.state === "awaiting" || payment.transfer.state === "not_found")
+  );
+}
+
 const stepOf = { created: 1, confirmed: 2, with_driver: 3 } as const satisfies Record<ActiveStatus, number>;
 
 export function orderProgress(status: ActiveStatus) {

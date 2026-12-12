@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
-import { isActive, orderProgress, ProgressBar, orderLook, ShopPhoto, type ActiveStatus } from "@/components/order-status";
+import { isActive, needsTransfer, orderProgress, ProgressBar, orderLook, ShopPhoto, type ActiveStatus } from "@/components/order-status";
 import { Pill } from "@/components/pill";
 import { SignedOut } from "@/components/signed-out";
 import { StarRating } from "@/components/star-rating";
@@ -120,7 +120,7 @@ function ActiveCard({ order, status }: { order: Order; status: ActiveStatus }) {
         <AppText variant="subtitle">{formatPrice(order.total)}</AppText>
       </View>
       <ProgressBar value={orderProgress(status)} />
-      <Button label="تتبع الطلب" size="compact" onPress={() => openOrder(order)} />
+      <Button label={needsTransfer(order) ? "كمل التحويل" : "تتبع الطلب"} size="compact" onPress={() => openOrder(order)} />
     </Pressable>
   );
 }

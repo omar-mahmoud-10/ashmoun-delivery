@@ -140,7 +140,12 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
         />
       )}
       {error ? <AppText tone="danger">{error}</AppText> : null}
-      <Button label="حوّلت الفلوس" loading={sending} disabled={sender.trim() === ""} onPress={() => void submit()} />
+      <Button
+        label={payment.transfer.state === "sent" ? "احفظ التعديل" : "حوّلت الفلوس"}
+        loading={sending}
+        disabled={sender.trim() === ""}
+        onPress={() => void submit()}
+      />
       {canGoBack ? <Button kind="secondary" label="رجوع" disabled={sending} onPress={onDone} /> : null}
     </View>
   );
