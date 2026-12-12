@@ -5,10 +5,12 @@ import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Order } from "@/convex/lib/orders";
 import {
-  arrivedSoFar,
+  arrivals,
+  arrivedTotal,
   leftToTransfer,
   methodNames,
   refundDue,
+  refundTargets,
   roundMoney,
   type OrderPayment,
   type Prepaid,
@@ -41,7 +43,7 @@ export function PrepaidPill({ order }: { order: Order }) {
   if (due > 0) return <Pill label={`رجّع ${formatPrice(due)}`} tone="danger" />;
   const ended = order.status === "cancelled" || order.status === "returned";
   if (ended && payment.transfer.state !== "sent") return null;
-  if (payment.transfer.state === "awaiting" && payment.partial) {
+  if (payment.transfer.state === "awaiting" && arrivals(payment).length > 0) {
     return <Pill label={`ناقص ${formatPrice(leftToTransfer(payment, order.total))}`} tone="muted" />;
   }
   return <Pill {...transferPills[payment.transfer.state]} />;
@@ -77,10 +79,15 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
   const recordRefund = useMutation(api.admin.recordRefund);
   const [busy, setBusy] = useState<"received" | "missing" | "refund" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [recording, setRecording] = useState(false);
-  const { transfer, method, partial, refunded } = payment;
+  const [recordingAfter, setRecordingAfter] = useState<number | null>(null);
+  const { transfer, method, refunded } = payment;
   const due = refundDue(order);
-  const arrived = arrivedSoFar(payment);
+  const arrived = arrivedTotal(payment);
+  const received = arrivals(payment);
+  const targets = refundTargets({ ...order, payment });
+  const canRecord =
+    transfer.state === "awaiting" || transfer.state === "not_found" || (transfer.state === "received" && order.removedShops.length > 0);
+  const recording = canRecord && recordingAfter === arrived;
   const sender = transfer.state === "awaiting" ? null : transfer.sender;
 
   async function run(action: NonNullable<typeof busy>, work: () => Promise<unknown>) {
@@ -98,7 +105,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
   async function refund() {
     const sure = await confirm({
       title: `رجّعت ${formatPrice(due)}؟`,
-      message: `حوّلهم الأول لـ${arrived?.sender} على ${methodNames[method]}، والعميل هيوصله إشعار.`,
+      message: `حوّلهم الأول لـ${targets.map((t) => t.sender).join(" و")} على ${methodNames[method]}، والعميل هيوصله إشعار.`,
       confirmLabel: "رجّعت الفلوس",
     });
     if (sure) await run("refund", () => recordRefund({ orderId: order._id, amount: due }));
@@ -113,15 +120,22 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
       <View style={styles.row}>
         <Ionicons name={methodIcons[method]} size={22} color={colors.primary} />
         <View style={styles.flex}>
-          <AppText variant="title">{formatPrice(transfer.state === "received" ? transfer.amount : order.total)}</AppText>
+          <AppText variant="title">{formatPrice(order.status === "created" || arrived === 0 ? order.total : arrived)}</AppText>
           <AppText variant="caption" tone="mutedInk">
             {methodNames[method]}
             {sender ? ` · من ${sender}` : ""}
             {sender && sender === order.customerPhone ? " · رقم العميل" : ""}
           </AppText>
-          {partial ? (
+          {transfer.state !== "received" || received.length > 1
+            ? received.map(({ sender: from, amount }, index) => (
+                <AppText key={index} variant="caption" tone="mutedInk">
+                  وصل {formatPrice(amount)} من {from}
+                </AppText>
+              ))
+            : null}
+          {order.status === "created" && arrived > 0 ? (
             <AppText variant="caption" tone="warningInk">
-              وصل {formatPrice(partial.amount)} من {partial.sender}، ناقص {formatPrice(leftToTransfer(payment, order.total))}
+              ناقص {formatPrice(leftToTransfer(payment, order.total))}
             </AppText>
           ) : null}
           {transfer.state === "sent" ? (
@@ -137,46 +151,39 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
           الطلب هيتأكد لما العميل يحوّل وتراجع إن الفلوس وصلت
         </AppText>
       ) : null}
-      {transfer.state === "sent" || transfer.state === "not_found" ? (
+      {transfer.state === "sent" ? (
         <ArrivalForm
-          key={`${transfer.state}-${transfer.at}`}
+          key={transfer.at}
           order={order}
           payment={payment}
-          kind={transfer.state === "sent" ? "primary" : "secondary"}
           saving={busy === "received"}
           disabled={busy !== null}
           onArrived={(amount) =>
-            void run("received", () => reviewTransfer({ orderId: order._id, arrived: amount, reportedAt: transfer.at }))
+            void run("received", () =>
+              reviewTransfer({ orderId: order._id, arrived: amount, reportedAt: transfer.at, arrivedBefore: arrived }),
+            )
           }
         />
       ) : null}
-      {transfer.state === "awaiting" && !recording ? (
-        <Button kind="secondary" label="سجّل تحويل وصلك" disabled={busy !== null} onPress={() => setRecording(true)} />
+      {canRecord && !recording ? (
+        <Button kind="secondary" label="سجّل تحويل وصلك" disabled={busy !== null} onPress={() => setRecordingAfter(arrived)} />
       ) : null}
-      {transfer.state === "awaiting" && recording ? (
+      {recording ? (
         <>
           <ArrivalForm
             key={method}
             asksSender
             order={order}
             payment={payment}
-            kind="primary"
             saving={busy === "received"}
             disabled={busy !== null}
             onArrived={(amount, from) =>
-              void run("received", async () => {
-                await recordTransfer({
-                  orderId: order._id,
-                  method,
-                  sender: from,
-                  arrived: amount,
-                  arrivedBefore: partial?.amount ?? 0,
-                });
-                setRecording(false);
-              })
+              void run("received", () =>
+                recordTransfer({ orderId: order._id, method, sender: from, arrived: amount, arrivedBefore: arrived }),
+              )
             }
           />
-          <Button kind="secondary" label="رجوع" disabled={busy !== null} onPress={() => setRecording(false)} />
+          <Button kind="secondary" label="رجوع" disabled={busy !== null} onPress={() => setRecordingAfter(null)} />
         </>
       ) : null}
       {transfer.state === "sent" ? (
@@ -187,7 +194,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
           disabled={busy !== null}
           onPress={() =>
             void run("missing", () =>
-              reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at }),
+              reviewTransfer({ orderId: order._id, arrived: null, reportedAt: transfer.at, arrivedBefore: arrived }),
             )
           }
         />
@@ -202,12 +209,16 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
           رجّعنا {formatPrice(refunded)}
         </AppText>
       ) : null}
-      {due > 0 && arrived ? (
+      {due > 0 ? (
         <>
           <View style={styles.divider} />
           <AppText variant="subtitle">رجّع الفلوس دي للعميل</AppText>
-          <CopyRow label="المبلغ" value={formatPrice(due)} copied={String(due)} />
-          <CopyRow label={accountLabels[method]} value={arrived.sender} copied={arrived.sender} />
+          {targets.map(({ sender: to, amount }) => (
+            <View key={to} style={styles.target}>
+              <CopyRow label="المبلغ" value={formatPrice(amount)} copied={String(amount)} />
+              <CopyRow label={accountLabels[method]} value={to} copied={to} />
+            </View>
+          ))}
           <Button label="رجّعت الفلوس" loading={busy === "refund"} disabled={busy !== null} onPress={() => void refund()} />
         </>
       ) : null}
@@ -220,18 +231,21 @@ type ArrivalFormProps = {
   order: Order;
   payment: Prepaid;
   asksSender?: boolean;
-  kind: "primary" | "secondary";
   saving: boolean;
   disabled: boolean;
   onArrived: (amount: number, sender: string) => void;
 };
 
-function ArrivalForm({ order, payment, asksSender = false, kind, saving, disabled, onArrived }: ArrivalFormProps) {
-  const { method, partial } = payment;
+function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onArrived }: ArrivalFormProps) {
+  const { method, transfer } = payment;
   const left = leftToTransfer(payment, order.total);
   const totalChanged = order.removedShops.length > 0;
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
-  const [sender, setSender] = useState(partial?.sender ?? (method === "wallet" ? order.customerPhone : ""));
+  const [sender, setSender] = useState(
+    transfer.state === "awaiting"
+      ? (arrivals(payment).at(-1)?.sender ?? (method === "wallet" ? order.customerPhone : ""))
+      : transfer.sender,
+  );
   const amount = typedAmount ?? (totalChanged ? "" : String(left));
   const arrived = roundMoney(Number(amount));
   const waiting = order.status === "created";
@@ -281,7 +295,6 @@ function ArrivalForm({ order, payment, asksSender = false, kind, saving, disable
         />
       ) : null}
       <Button
-        kind={kind}
         label={missing > 0 ? `وصل ${formatPrice(arrived)} بس، اطلب الباقي` : waiting ? "الفلوس وصلت، أكد الطلب" : "الفلوس وصلت"}
         loading={saving}
         disabled={disabled || !(arrived > 0) || (asksSender && sender.trim() === "")}
@@ -295,6 +308,7 @@ const styles = StyleSheet.create({
   card: { ...card, gap: space.md, padding: space.lg },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   amount: { gap: space.xs },
+  target: { gap: space.sm },
   between: { justifyContent: "space-between" },
   flex: { flex: 1 },
   divider: { height: 1, backgroundColor: colors.border },

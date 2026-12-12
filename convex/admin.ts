@@ -5,13 +5,15 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { normalizeOrder, updateOrder } from "./lib/orders";
 import {
-  arrivedSoFar,
+  arrivals,
+  arrivedTotal,
   badSender,
   leftToTransfer,
   MAX_TRANSFER,
   normalizeAccount,
   paymentMethod,
   refundDue,
+  refundTargets,
   roundMoney,
   transferMethod,
   type ArrivedMoney,
@@ -124,23 +126,35 @@ export const setStatus = mutation({
 
 type Settled = Pick<Doc<"orders">, "status" | "history"> & { payment: Prepaid };
 
-function settleTransfer(
+function receiveMoney(
   { status, history }: Doc<"orders">,
   payment: Prepaid,
-  arrived: ArrivedMoney,
+  arrival: ArrivedMoney,
   { total, by }: { total: number; by: Id<"users"> },
 ): Settled {
+  const before = arrivals(payment);
   const waiting = status === "created";
-  if (waiting && arrived.amount < roundMoney(total)) {
-    return { status, history, payment: { ...payment, transfer: { state: "awaiting" }, partial: arrived } };
+  if (waiting && arrival.amount < leftToTransfer(payment, total)) {
+    return { status, history, payment: { ...payment, transfer: { state: "awaiting" }, earlier: [...before, arrival] } };
   }
-  const { timing, method, refunded } = payment;
   const at = Date.now();
   return {
     status: waiting ? "confirmed" : status,
     history: waiting ? [...history, { status: "confirmed", at, by }] : history,
-    payment: { timing, method, refunded, transfer: { state: "received", at, ...arrived } },
+    payment: { ...payment, transfer: { state: "received", at, ...arrival }, earlier: before },
   };
+}
+
+function settleSmallerTotal(
+  doc: Doc<"orders">,
+  payment: OrderPayment,
+  { total, by }: { total: number; by: Id<"users"> },
+): Pick<Settled, "status" | "history"> & { payment: OrderPayment } {
+  const last = payment.timing === "prepaid" && doc.status === "created" ? payment.earlier?.at(-1) : undefined;
+  if (payment.timing !== "prepaid" || last === undefined || leftToTransfer(payment, total) > 0) {
+    return { status: doc.status, history: doc.history, payment };
+  }
+  return receiveMoney(doc, { ...payment, earlier: payment.earlier?.slice(0, -1) }, last, { total, by });
 }
 
 async function recordArrival(
@@ -153,17 +167,18 @@ async function recordArrival(
   const arrived = roundMoney(amount);
   if (!(arrived > 0 && arrived <= MAX_TRANSFER)) throw new ConvexError("اكتب المبلغ اللي وصل صح");
   const { total } = doc;
-  const all = { sender, amount: roundMoney(arrived + (arrivedSoFar(payment)?.amount ?? 0)) };
-  const change = settleTransfer(doc, payment, all, { total, by });
+  const change = receiveMoney(doc, payment, { sender, amount: arrived }, { total, by });
   await updateOrder(ctx, doc, change);
   await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, {
     orderId: doc._id,
     body:
       change.payment.transfer.state === "awaiting"
-        ? `وصل ${all.amount} ج.م، ناقص ${leftToTransfer(change.payment, total)} ج.م عشان نأكد طلبك`
+        ? `وصل ${arrived} ج.م، ناقص ${leftToTransfer(change.payment, total)} ج.م عشان نأكد طلبك`
         : `${doc.status === "created" ? "تحويلك وصل، وطلبك اتأكد" : "تحويلك وصل"}${refundNews({ ...change, total })}`,
   });
 }
+
+const TRANSFER_CHANGED = "بيانات التحويل اتغيرت، راجعها تاني";
 
 export const reviewTransfer = mutation({
   args: {
@@ -172,20 +187,20 @@ export const reviewTransfer = mutation({
     arrived: v.union(v.number(), v.null()),
     /** When the report the admin looked at was sent, so a report the customer has edited since is never judged unseen. */
     reportedAt: v.number(),
+    /** Missing from app builds that read `arrived` as the whole amount, so they can't count earlier money again. */
+    arrivedBefore: v.optional(v.number()),
   },
-  handler: async (ctx, { orderId, arrived, reportedAt }) => {
+  handler: async (ctx, { orderId, arrived, reportedAt, arrivedBefore = 0 }) => {
     const admin = await requireAdmin(ctx);
     const doc = await ctx.db.get(orderId);
     if (doc === null) throw new ConvexError("الطلب غير موجود");
     const { payment } = normalizeOrder(doc);
-    if (
-      payment.timing !== "prepaid" ||
-      (payment.transfer.state !== "sent" && !(payment.transfer.state === "not_found" && arrived !== null))
-    ) {
+    if (payment.timing !== "prepaid" || payment.transfer.state !== "sent") {
       throw new ConvexError("مفيش تحويل مستني مراجعة في الطلب ده");
     }
     const { sender, at } = payment.transfer;
     if (at !== reportedAt) throw new ConvexError("العميل عدّل بيانات التحويل، راجعها تاني");
+    if (arrivedTotal(payment) !== arrivedBefore) throw new ConvexError(TRANSFER_CHANGED);
     if (arrived === null) {
       await updateOrder(ctx, doc, { payment: { ...payment, transfer: { state: "not_found", sender, at } } });
       await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, {
@@ -214,11 +229,11 @@ export const recordTransfer = mutation({
     const { payment } = normalizeOrder(doc);
     if (
       payment.timing !== "prepaid" ||
-      payment.transfer.state !== "awaiting" ||
+      payment.transfer.state === "sent" ||
       payment.method !== method ||
-      (payment.partial?.amount ?? 0) !== arrivedBefore
+      arrivedTotal(payment) !== arrivedBefore
     ) {
-      throw new ConvexError("بيانات التحويل اتغيرت، راجعها تاني");
+      throw new ConvexError(TRANSFER_CHANGED);
     }
     const account = normalizeAccount(method, sender);
     if (account === null) throw new ConvexError(badSender[method]);
@@ -233,10 +248,12 @@ export const recordRefund = mutation({
     const doc = await ctx.db.get(orderId);
     if (doc === null) throw new ConvexError("الطلب غير موجود");
     const order = normalizeOrder(doc);
+    const { payment } = order;
     const due = refundDue(order);
-    if (order.payment.timing !== "prepaid" || due === 0) throw new ConvexError("مفيش فلوس ترجع في الطلب ده");
+    if (payment.timing !== "prepaid" || due === 0) throw new ConvexError("مفيش فلوس ترجع في الطلب ده");
     if (amount !== due) throw new ConvexError("المبلغ اللي يرجع اتغير، راجعه تاني");
-    await updateOrder(ctx, doc, { payment: { ...order.payment, refunded: order.payment.refunded + due } });
+    const refunds = [...(payment.refunds ?? []), ...refundTargets({ ...order, payment })];
+    await updateOrder(ctx, doc, { payment: { ...payment, refunded: roundMoney(payment.refunded + due), refunds } });
     await ctx.scheduler.runAfter(0, internal.push.notifyCustomer, { orderId, body: `رجعنالك ${due} ج.م` });
   },
 });
@@ -264,11 +281,7 @@ export const removeShop = mutation({
     const kept = await Promise.all(shops.map((s) => ctx.db.get(s.shopId)));
     const delivery = await readDelivery(ctx);
     const total = subtotal + order.deliveryFee + extraShopsCharge(order.extraShopFee, shops.length);
-    const { payment } = order;
-    const settled =
-      payment.timing === "prepaid" && payment.partial !== undefined
-        ? settleTransfer(doc, payment, payment.partial, { total, by: admin._id })
-        : { status: doc.status, payment };
+    const settled = settleSmallerTotal(doc, order.payment, { total, by: admin._id });
     await updateOrder(ctx, doc, {
       ...settled,
       shops,

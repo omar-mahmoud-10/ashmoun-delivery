@@ -39,9 +39,11 @@ export const orderPayment = v.union(
     timing: v.literal("prepaid"),
     method: transferMethod,
     transfer,
-    /** Money that arrived while the order still needs more. Once it is paid in full, `received` holds the whole amount. */
-    partial: v.optional(arrivedMoney),
+    /** Transfers that arrived before the one `transfer` is about. */
+    earlier: v.optional(v.array(arrivedMoney)),
     refunded: v.number(),
+    /** Who each part of `refunded` went back to. */
+    refunds: v.optional(v.array(arrivedMoney)),
   }),
 );
 
@@ -109,19 +111,37 @@ export function roundMoney(amount: number) {
   return Math.round(amount * 100) / 100;
 }
 
-export function arrivedSoFar({ transfer, partial }: Prepaid): ArrivedMoney | undefined {
-  return transfer.state === "received" ? transfer : partial;
+export function arrivals({ transfer, earlier = [] }: Prepaid): ArrivedMoney[] {
+  return transfer.state === "received" ? [...earlier, { sender: transfer.sender, amount: transfer.amount }] : [...earlier];
+}
+
+export function arrivedTotal(payment: Prepaid) {
+  return roundMoney(arrivals(payment).reduce((sum, { amount }) => sum + amount, 0));
 }
 
 export function leftToTransfer(payment: Prepaid, total: number) {
-  return roundMoney(total - (arrivedSoFar(payment)?.amount ?? 0));
+  return roundMoney(total - arrivedTotal(payment));
 }
 
 export function refundDue({ payment, status, total }: { payment: OrderPayment; status: OrderStatus; total: number }) {
-  const arrived = payment.timing === "prepaid" ? arrivedSoFar(payment) : undefined;
-  if (payment.timing !== "prepaid" || arrived === undefined) return 0;
+  if (payment.timing !== "prepaid") return 0;
   const owed = status === "cancelled" || status === "returned" ? 0 : total;
-  return Math.max(0, roundMoney(arrived.amount - payment.refunded - owed));
+  return Math.max(0, roundMoney(arrivedTotal(payment) - payment.refunded - owed));
+}
+
+/** Who gets the money back, starting from whoever sent last. */
+export function refundTargets(order: { payment: Prepaid; status: OrderStatus; total: number }): ArrivedMoney[] {
+  const held = new Map<string, number>();
+  for (const { sender, amount } of arrivals(order.payment).reverse()) held.set(sender, (held.get(sender) ?? 0) + amount);
+  for (const { sender, amount } of order.payment.refunds ?? []) held.set(sender, (held.get(sender) ?? 0) - amount);
+  let due = refundDue(order);
+  return [...held]
+    .map(([sender, amount]) => {
+      const back = roundMoney(Math.min(due, amount));
+      due -= back;
+      return { sender, amount: back };
+    })
+    .filter(({ amount }) => amount > 0);
 }
 
 export function isMoneyPending(order: { payment: OrderPayment; status: OrderStatus; total: number }) {

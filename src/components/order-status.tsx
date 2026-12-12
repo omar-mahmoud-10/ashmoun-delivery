@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { Order } from "@/convex/lib/orders";
+import { arrivals } from "@/convex/lib/payment";
 import { statusLabels, type OrderStatus } from "@/convex/lib/orderStatus";
 import { colors, fonts, radius, space, type IconName } from "@/theme";
 import { AppText } from "./app-text";
@@ -49,8 +50,8 @@ const restLook = { title: "حوّل الباقي عشان نأكد طلبك", sh
 
 export function orderLook({ status, payment }: Pick<Order, "status" | "payment">) {
   if (status !== "created" || payment.timing === "door" || payment.transfer.state === "received") return statusLook[status];
-  const { transfer, partial } = payment;
-  const look = partial !== undefined && transfer.state === "awaiting" ? restLook : transferLook[transfer.state];
+  const { state } = payment.transfer;
+  const look = state === "awaiting" && arrivals(payment).length > 0 ? restLook : transferLook[state];
   return { ...statusLook.created, ...look };
 }
 

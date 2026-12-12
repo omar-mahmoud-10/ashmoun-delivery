@@ -9,7 +9,17 @@ import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
 import { itemsByShop, shopNames, type Order } from "@/convex/lib/orders";
 import { canCustomerCancel, expectedArrival } from "@/convex/lib/orderStatus";
-import { arrivedSoFar, leftToTransfer, methodNames, refundDue, roundMoney, type Prepaid } from "@/convex/lib/payment";
+import {
+  arrivals,
+  arrivedTotal,
+  leftToTransfer,
+  methodNames,
+  refundDue,
+  refundTargets,
+  roundMoney,
+  type ArrivedMoney,
+  type Prepaid,
+} from "@/convex/lib/payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
@@ -42,7 +52,7 @@ function endedNote(order: Order) {
   if (payment.timing === "door") return null;
   const { transfer, refunded } = payment;
   if (transfer.state === "sent") return "بنراجع تحويلك";
-  if (arrivedSoFar(payment) === undefined) return null;
+  if (arrivals(payment).length === 0) return null;
   const due = refundDue(order);
   return due > 0 ? `هنرجعلك ${formatPrice(due)}` : `رجعنالك ${formatPrice(refunded)}`;
 }
@@ -77,8 +87,9 @@ function heroNote(order: Order, now: number) {
 function helpTitle(order: Order) {
   const { status, payment } = order;
   if (payment.timing === "prepaid") {
-    const { transfer, partial } = payment;
-    if (transfer.state === "sent" || transfer.state === "not_found" || partial !== undefined || refundDue(order) > 0) return "مشكلة في التحويل؟";
+    const { state } = payment.transfer;
+    const short = state === "awaiting" && arrivals(payment).length > 0;
+    if (state === "sent" || state === "not_found" || short || refundDue(order) > 0) return "مشكلة في التحويل؟";
   }
   return status === "confirmed" || status === "with_driver" ? "محتاج تغير حاجة في الطلب؟" : null;
 }
@@ -87,15 +98,19 @@ function supportLink(order: Order) {
   return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`طلب ${orderCode(order._id)} من ${shopNames(order.shops)}`)}`;
 }
 
+function backTo(accounts: ArrivedMoney[]) {
+  return `على ${[...new Set(accounts.map((a) => a.sender))].join(" و")}`;
+}
+
 function prepaidLine(order: Order, payment: Prepaid) {
   const { method, refunded } = payment;
-  const arrived = arrivedSoFar(payment);
-  if (arrived === undefined) return null;
+  const arrived = arrivals(payment);
+  if (arrived.length === 0) return null;
   const icon = methodIcons[method];
   const due = refundDue(order);
-  if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: `على ${arrived.sender}` };
-  const kept = roundMoney(arrived.amount - refunded);
-  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: `على ${arrived.sender}` };
+  if (due > 0) return { icon, title: `هنرجعلك ${formatPrice(due)}`, note: backTo(refundTargets({ ...order, payment })) };
+  const kept = roundMoney(arrivedTotal(payment) - refunded);
+  if (kept === 0) return { icon, title: `رجعنالك ${formatPrice(refunded)}`, note: backTo(arrived) };
   return {
     icon,
     title: `دفعت ${formatPrice(kept)}`,
@@ -138,7 +153,8 @@ function cancelWarning({ payment }: Order) {
     payment.transfer.state === "sent"
       ? "لو تحويلك وصل هنرجعهولك."
       : "لو حوّلت الفلوس خلاص، دوس «حوّلت الفلوس» الأول عشان نعرف نرجعهالك.";
-  return payment.partial ? `هنرجعلك ${formatPrice(payment.partial.amount)} اللي وصلت. ${rest}` : rest;
+  const arrived = arrivedTotal(payment);
+  return arrived > 0 ? `هنرجعلك ${formatPrice(arrived)} اللي وصلت. ${rest}` : rest;
 }
 
 export default function OrderTracking() {
@@ -221,7 +237,9 @@ export default function OrderTracking() {
         <View style={styles.body}>
           {isActive(order.status) ? <OrderSteps status={order.status} /> : null}
 
-          {order.payment.timing === "prepaid" ? <TransferCard order={order} payment={order.payment} /> : null}
+          {order.payment.timing === "prepaid" ? (
+            <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} />
+          ) : null}
 
           {order.status === "delivered" ? (
             <>

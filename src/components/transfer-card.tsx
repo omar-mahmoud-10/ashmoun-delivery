@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Order } from "@/convex/lib/orders";
-import { leftToTransfer, methodNames, type Prepaid, type TransferMethod } from "@/convex/lib/payment";
+import { arrivals, arrivedTotal, leftToTransfer, methodNames, type Prepaid, type TransferMethod } from "@/convex/lib/payment";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -14,9 +14,12 @@ import { OptionRow } from "./option-row";
 import { ReceivingAccount } from "./receiving-account";
 import { TextField } from "./text-field";
 
-export function TransferCard({ order, payment }: { order: Order; payment: Prepaid }) {
+type Props = { order: Order; payment: Prepaid; switchTo: TransferMethod[] };
+
+export function TransferCard({ order, payment, switchTo }: Props) {
   const [editing, setEditing] = useState(false);
-  const { transfer, method, partial } = payment;
+  const { transfer, method } = payment;
+  const arrived = arrivedTotal(payment);
   const cancelled = order.status === "cancelled";
   const left = formatPrice(leftToTransfer(payment, order.total));
 
@@ -51,7 +54,7 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
   if (cancelled && !editing) {
     return (
       <View style={styles.card}>
-        <AppText variant="subtitle">{partial ? "حوّلت الباقي كمان؟" : "حوّلت فلوس للطلب ده؟"}</AppText>
+        <AppText variant="subtitle">{arrived > 0 ? "حوّلت الباقي كمان؟" : "حوّلت فلوس للطلب ده؟"}</AppText>
         <AppText variant="caption" tone="mutedInk">
           {transfer.state === "not_found"
             ? `ملقيناش تحويل من ${transfer.sender}. لو الرقم غلط، صلحه وهنراجع تاني.`
@@ -73,12 +76,12 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
           </AppText>
         </View>
       ) : null}
-      {partial && transfer.state === "awaiting" && !cancelled ? (
-        <View style={[styles.partial, styles.row]}>
+      {arrived > 0 && transfer.state === "awaiting" && !cancelled ? (
+        <View style={[styles.short, styles.row]}>
           <Ionicons name="alert-circle" size={22} color={colors.warningInk} />
           <View style={styles.flex}>
             <AppText variant="subtitle" tone="warningInk">
-              وصل {formatPrice(partial.amount)}، ناقص {left}
+              وصل {formatPrice(arrived)}، ناقص {left}
             </AppText>
             <AppText variant="caption" tone="warningInk">
               حوّل الباقي بس، وهنأكد طلبك أول ما يوصل
@@ -89,18 +92,18 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
       {reopened ? null : (
         <View style={styles.card}>
           <ReceivingAccount
-            title={partial ? "حوّل الباقي" : "حوّل المبلغ ده"}
+            title={arrived > 0 ? "حوّل الباقي" : "حوّل المبلغ ده"}
             method={method}
             amount={leftToTransfer(payment, order.total)}
           />
-          {transfer.state === "awaiting" && !partial ? <ChangeMethod order={order} method={method} /> : null}
+          {switchTo.length > 0 ? <ChangeMethod order={order} method={method} switchTo={switchTo} /> : null}
         </View>
       )}
       <SenderForm
-        key={method}
+        key={`${method}-${arrived}`}
         order={order}
         payment={payment}
-        reported={transfer.state === "awaiting" ? partial?.sender : transfer.sender}
+        reported={transfer.state === "awaiting" ? arrivals(payment).at(-1)?.sender : transfer.sender}
         onDone={() => setEditing(false)}
         canGoBack={reopened}
       />
@@ -108,8 +111,9 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
   );
 }
 
-function ChangeMethod({ order, method }: { order: Order; method: TransferMethod }) {
-  const others = useQuery(api.orders.otherTransferMethods, { orderId: order._id });
+type ChangeMethodProps = { order: Order; method: TransferMethod; switchTo: TransferMethod[] };
+
+function ChangeMethod({ order, method, switchTo }: ChangeMethodProps) {
   const changeTransferMethod = useMutation(api.orders.changeTransferMethod);
   const [changing, setChanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +134,7 @@ function ChangeMethod({ order, method }: { order: Order; method: TransferMethod 
 
   return (
     <>
-      {others?.map((other) => (
+      {switchTo.map((other) => (
         <TextButton
           key={other}
           label={`حوّل على ${methodNames[other]} بدل ${methodNames[method]}`}
@@ -158,7 +162,7 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
     setError(null);
     setSending(true);
     try {
-      await reportTransfer({ orderId: order._id, sender });
+      await reportTransfer({ orderId: order._id, sender, arrivedBefore: arrivedTotal(payment) });
       haptics.success();
       onDone();
     } catch (e) {
@@ -219,7 +223,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   options: { gap: space.sm },
   divider: { height: 1, backgroundColor: colors.border },
-  partial: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
+  short: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
   notFound: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   textButton: { minHeight: 44, justifyContent: "center" },
   bold: { fontFamily: fonts.bold },
