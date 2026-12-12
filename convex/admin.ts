@@ -136,8 +136,9 @@ export const reviewTransfer = mutation({
       });
       return;
     }
-    if (!(arrived >= roundMoney(total) && arrived <= MAX_TRANSFER)) {
-      throw new ConvexError(`المبلغ اللي وصل لازم يكون ${roundMoney(total)} ج.م أو أكتر`);
+    const least = status === "cancelled" ? 1 : roundMoney(total);
+    if (!(arrived >= least && arrived <= MAX_TRANSFER)) {
+      throw new ConvexError(`المبلغ اللي وصل لازم يكون ${least} ج.م أو أكتر`);
     }
     const paid: OrderPayment = { ...payment, transfer: { state: "received", sender, at, amount: arrived } };
     await updateOrder(ctx, doc, {

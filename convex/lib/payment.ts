@@ -80,7 +80,7 @@ export function paymentOptions(
     method,
     refusedBy: shops.filter((s) => !acceptedTransfers(s)[method]).map((s) => s.name),
   }));
-  return { limit: settings.limit, prepaid: transfers.length > 0 && total >= settings.limit, transfers };
+  return { limit: settings.limit, prepaid: transfers.length > 0 && roundMoney(total) >= settings.limit, transfers };
 }
 
 export type PaymentOptions = ReturnType<typeof paymentOptions>;

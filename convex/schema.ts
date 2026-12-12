@@ -205,7 +205,6 @@ export default defineSchema({
     extraShopFee: v.optional(v.number()),
     etaMinutes: v.optional(v.number()),
     total: v.number(),
-    // Orders placed before transfers existed hold "cod"; read every order through normalizeOrder.
     payment: v.union(v.literal("cod"), orderPayment),
     status: orderStatus,
     history: v.array(

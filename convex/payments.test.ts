@@ -107,9 +107,9 @@ test("a prepaid order starts only after its money arrives, and what is owed back
   const cancelledId = await place([milk, rings], 82, prepaid);
   await asCustomer.mutation(api.orders.cancel, { orderId: cancelledId });
   const reportedAt = await report(cancelledId);
-  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: cancelledId, arrived: 82, reportedAt });
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: cancelledId, arrived: 50, reportedAt });
   const cancelled = await read(cancelledId);
-  expect([cancelled.status, refundDue(cancelled)]).toEqual(["cancelled", 82]);
+  expect([cancelled.status, refundDue(cancelled)]).toEqual(["cancelled", 50]);
 });
 
 test("an order that chose a transfer at the door can't be delivered without saying how it was paid", async () => {
