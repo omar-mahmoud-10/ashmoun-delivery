@@ -4,15 +4,18 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
-import { normalizeOrder, updateOrder } from "./lib/orders";
+import { normalizeOrder, updateOrder, type Order } from "./lib/orders";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
 import {
+  badSender,
   methodNames,
   normalizeAccount,
+  offeredTransfers,
   paymentChoice,
   paymentOptions,
   readPayments,
+  transferMethod,
   type OrderPayment,
   type PaymentChoice,
   type PaymentOptions,
@@ -213,10 +216,40 @@ export const reportTransfer = mutation({
     if (payment.timing !== "prepaid") throw new ConvexError("الطلب ده بيتدفع لما المندوب يوصل");
     if (payment.transfer.state === "received") throw new ConvexError("تحويلك وصل واتأكد خلاص");
     const sender = normalizeAccount(payment.method, args.sender);
-    if (sender === null) {
-      throw new ConvexError(payment.method === "wallet" ? "رقم الموبايل غير صحيح" : "عنوان إنستاباي غير صحيح");
-    }
+    if (sender === null) throw new ConvexError(badSender[payment.method]);
     await updateOrder(ctx, order, { payment: { ...payment, transfer: { state: "sent", sender, at: Date.now() } } });
+  },
+});
+
+async function switchableMethods(ctx: QueryCtx, { payment, status, shops, total }: Order) {
+  if (status !== "created" || payment.timing !== "prepaid") return [];
+  if (payment.transfer.state !== "awaiting" || payment.partial !== undefined) return [];
+  const current = await Promise.all(shops.map((s) => ctx.db.get(s.shopId)));
+  const options = paymentOptions(await readPayments(ctx), current.filter((s) => s !== null), total);
+  return offeredTransfers(options).filter((method) => method !== payment.method);
+}
+
+/** The other ways the customer can still send this order's money, until they report a transfer. */
+export const otherTransferMethods = query({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, { orderId }) => {
+    const userId = await getAuthUserId(ctx);
+    const order = userId === null ? null : await ctx.db.get(orderId);
+    return order === null || order.userId !== userId ? [] : await switchableMethods(ctx, normalizeOrder(order));
+  },
+});
+
+export const changeTransferMethod = mutation({
+  args: { orderId: v.id("orders"), method: transferMethod },
+  handler: async (ctx, { orderId, method }) => {
+    const user = await requireUser(ctx);
+    const doc = await ctx.db.get(orderId);
+    if (doc === null || doc.userId !== user._id) throw new ConvexError("الطلب غير موجود");
+    const order = normalizeOrder(doc);
+    if (order.payment.timing !== "prepaid" || !(await switchableMethods(ctx, order)).includes(method)) {
+      throw new ConvexError("مينفعش تغير طريقة التحويل دلوقتي");
+    }
+    await updateOrder(ctx, doc, { payment: { ...order.payment, method } });
   },
 });
 
