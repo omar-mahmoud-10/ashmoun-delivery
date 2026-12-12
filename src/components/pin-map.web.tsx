@@ -1,4 +1,4 @@
-import type { Point } from "./pin-map";
+import type { Point } from "@/convex/lib/deliveryArea";
 
 export type { Point };
 

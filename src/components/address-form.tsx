@@ -6,6 +6,7 @@ import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { DELIVERY_AREA } from "@/constants";
+import { inDeliveryArea } from "@/convex/lib/deliveryArea";
 import { errorMessage } from "@/lib/errors";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
@@ -19,7 +20,8 @@ type LocationState =
   | { kind: "locating" }
   | { kind: "saved"; point: Point; refreshFailed: boolean }
   | { kind: "set"; point: Point; accuracy: number | null }
-  | { kind: "denied" };
+  | { kind: "denied" }
+  | { kind: "outside" };
 
 type Props = {
   title: string;
@@ -54,9 +56,11 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") return setLocation(failed);
       const { coords } = await Location.getCurrentPositionAsync({});
+      const here = { lat: coords.latitude, lng: coords.longitude };
+      if (!inDeliveryArea(here)) return setLocation(address?.location ? failed : { kind: "outside" });
       setLocation({
         kind: "set",
-        point: { lat: coords.latitude, lng: coords.longitude },
+        point: here,
         accuracy: coords.accuracy === null ? null : Math.round(coords.accuracy),
       });
     } catch {
@@ -178,24 +182,25 @@ function LocationButton({ state, onPress }: { state: LocationState; onPress: () 
       </View>
     );
   }
-  const denied = state.kind === "denied";
+  const failure =
+    state.kind === "denied"
+      ? { title: "مقدرناش نوصل لمكانك", detail: "مش مشكلة، وصف العنوان كفاية." }
+      : state.kind === "outside"
+        ? { title: "مكانك دلوقتي بره منطقة التوصيل", detail: "لو العنوان جوه بركة السبع، وصفه كفاية." }
+        : null;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={state.kind === "locating"}
-      style={[styles.locate, denied ? styles.locateDenied : styles.locateIdle]}>
-      <Ionicons name="location" size={24} color={denied ? colors.muted : colors.primary} />
+      style={[styles.locate, failure ? styles.locateDenied : styles.locateIdle]}>
+      <Ionicons name="location" size={24} color={failure ? colors.muted : colors.primary} />
       <View style={styles.locateText}>
-        <AppText variant="subtitle" tone={denied ? "ink" : "primaryInk"}>
-          {denied ? "مقدرناش نوصل لمكانك" : "ابعت مكاني للمندوب"}
+        <AppText variant="subtitle" tone={failure ? "ink" : "primaryInk"}>
+          {failure?.title ?? "ابعت مكاني للمندوب"}
         </AppText>
         <AppText variant="caption" tone="muted">
-          {state.kind === "locating"
-            ? "بنحدد مكانك..."
-            : denied
-              ? "مش مشكلة، وصف العنوان كفاية."
-              : "لو أنت واقف عند العنوان دلوقتي"}
+          {state.kind === "locating" ? "بنحدد مكانك..." : (failure?.detail ?? "لو أنت واقف عند العنوان دلوقتي")}
         </AppText>
       </View>
     </Pressable>

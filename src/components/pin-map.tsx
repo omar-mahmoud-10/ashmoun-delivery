@@ -4,11 +4,13 @@ import { AppleMaps, GoogleMaps, type CameraMoveEvent } from "expo-maps";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DELIVERY_AREA } from "@/constants";
+import { DELIVERY_BOUNDARY, inDeliveryArea, type Point } from "@/convex/lib/deliveryArea";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
 
-export type Point = { lat: number; lng: number };
+export type { Point };
 
 // Apple Maps in expo-maps needs iOS 17, while the app supports older versions.
 export const canPickOnMap =
@@ -25,6 +27,9 @@ const SAME_SPOT_DEG = 1e-4;
 
 const near = (a: Point, b: Point, within: number) => Math.abs(a.lat - b.lat) < within && Math.abs(a.lng - b.lng) < within;
 const toCoordinates = (point: Point) => ({ latitude: point.lat, longitude: point.lng });
+const areaOutline = [
+  { id: "delivery-area", coordinates: DELIVERY_BOUNDARY.map(toCoordinates), color: "#2B8A3E14", lineColor: colors.success, lineWidth: 4 },
+];
 
 async function phonePosition(): Promise<Point | null> {
   try {
@@ -51,11 +56,13 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
   const [locating, setLocating] = useState(false);
   const [lost, setLost] = useState(false);
   const granted = permission?.granted === true;
+  const placed = !moving && source !== "town";
+  const deliverable = placed && inDeliveryArea(pin);
 
-  function moveTo(point: Point) {
+  function moveTo(point: Point, from: Source = "gps") {
     setCamera(point);
     setPin(point);
-    setSource("gps");
+    setSource(from);
   }
 
   useEffect(() => {
@@ -126,7 +133,34 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
           />
         </View>
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <Button label="تأكيد المكان" disabled={moving || source === "town"} onPress={() => onConfirm(pin)} />
+          <View accessibilityLiveRegion="polite" style={styles.verdict}>
+            {!placed ? (
+              <AppText tone="muted">{DELIVERY_AREA}</AppText>
+            ) : deliverable ? (
+              <>
+                <Ionicons name="checkmark-circle" size={22} color={colors.successInk} />
+                <AppText variant="subtitle" tone="successInk">
+                  بنوصل هنا
+                </AppText>
+              </>
+            ) : (
+              <>
+                <Ionicons name="close-circle" size={22} color={colors.dangerInk} />
+                <AppText variant="subtitle" tone="dangerInk" style={styles.flex}>
+                  لسه مش بنوصل هنا
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => moveTo({ ...TOWN_CENTER }, "town")}
+                  style={({ pressed }) => [styles.toTown, pressed && styles.pressed]}>
+                  <AppText variant="caption" tone="primaryInk">
+                    روح لبركة السبع
+                  </AppText>
+                </Pressable>
+              </>
+            )}
+          </View>
+          <Button label="تأكيد المكان" disabled={!deliverable} onPress={() => onConfirm(pin)} />
         </View>
       </View>
     </Modal>
@@ -188,6 +222,7 @@ function PinMap({ camera, showUserLocation, onMove, onIdle }: MapProps) {
       ref={apple}
       style={StyleSheet.absoluteFill}
       cameraPosition={cameraPosition}
+      polygons={areaOutline}
       properties={{ isMyLocationEnabled: showUserLocation }}
       uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
       onCameraMove={onCameraMove}
@@ -197,6 +232,7 @@ function PinMap({ camera, showUserLocation, onMove, onIdle }: MapProps) {
       ref={google}
       style={StyleSheet.absoluteFill}
       cameraPosition={cameraPosition}
+      polygons={areaOutline}
       properties={{ isMyLocationEnabled: showUserLocation }}
       uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false, zoomControlsEnabled: false, tiltGesturesEnabled: false }}
       onCameraMove={onCameraMove}
@@ -274,7 +310,9 @@ const styles = StyleSheet.create({
   // Clear of the map's logo and legal link, which must stay visible.
   recenter: { end: space.lg, bottom: space.xxl + space.lg },
   pressed: { opacity: 0.6 },
-  footer: { paddingHorizontal: space.xl, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  verdict: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 44 },
+  toTown: { minHeight: 44, justifyContent: "center" },
+  footer: { gap: space.sm, paddingHorizontal: space.xl, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
   preview: { height: 120, borderRadius: radius.md, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
   edit: {
     position: "absolute",
