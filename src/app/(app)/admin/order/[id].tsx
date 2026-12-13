@@ -17,14 +17,14 @@ import { DriverPicker, useDriverChoice } from "@/components/driver-picker";
 import { DishNote } from "@/components/dish-note";
 import { KeyboardFrame } from "@/components/keyboard-frame";
 import { OptionRow } from "@/components/option-row";
-import { OrderTimeline, StatusPill } from "@/components/order-status";
+import { isActive, OrderTimeline, StatusPill } from "@/components/order-status";
 import { PriceSummary } from "@/components/price-summary";
 import { Unavailable } from "@/components/unavailable";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
 import { cairoFormat } from "@/lib/cairo-time";
 import { arrivalLabel } from "@/lib/eta";
-import { mapLink, sendToDriver } from "@/lib/links";
+import { callPhone, mapLink, sendToDriver } from "@/lib/links";
 import { useNow } from "@/lib/use-now";
 import { orderCode } from "@/lib/order-code";
 import { methodIcons } from "@/lib/payment";
@@ -46,6 +46,14 @@ function moneyForDriver({ payment, total }: Order) {
   return payment.method === "cash"
     ? `المطلوب كاش: ${formatPrice(total)}`
     : `العميل هيحوّل ${formatPrice(total)} على ${methodNames[payment.method]} لما توصل. اتأكد إنها وصلت قبل ما تسلم`;
+}
+
+function deliveredQuestion({ payment, total }: Order, paidBy: PaymentMethod | null) {
+  if (payment.timing === "prepaid") return `المندوب سلم الطلب. العميل دفع ${formatPrice(total)} قبل كده على ${methodNames[payment.method]}.`;
+  const method = paidBy ?? payment.method;
+  return method === "cash"
+    ? `المندوب سلم الطلب وقبض ${formatPrice(total)} كاش.`
+    : `المندوب سلم الطلب، و${formatPrice(total)} وصلت على ${methodNames[method]}.`;
 }
 
 function addressMessage(order: Order) {
@@ -81,6 +89,7 @@ export default function AdminOrder() {
 
   const next = nextStatuses[order.status];
   const arrival = expectedArrival(order);
+  const { driver } = order;
   const { location } = order.address;
   const prepaid = order.payment.timing === "prepaid";
   const awaitingMoney = order.payment.timing === "prepaid" && order.payment.transfer.state !== "received";
@@ -111,6 +120,10 @@ export default function AdminOrder() {
         confirmLabel: actionLabels[status],
       });
       if (!sure) return;
+    }
+    if (status === "delivered") {
+      const message = deliveredQuestion(order, selectedPaidBy);
+      if (!(await confirm({ title: "الطلب اتسلم؟", message, confirmLabel: actionLabels.delivered }))) return;
     }
     setError(null);
     setBusy(status);
@@ -172,8 +185,6 @@ export default function AdminOrder() {
     </View>
   ) : null;
 
-  const openUrl = (url: string, failure: string) => Linking.openURL(url).catch(() => setError(failure));
-
   return (
     <SafeAreaView style={styles.screen} edges={["bottom"]}>
       <Stack.Screen options={{ title: orderCode(order._id) }} />
@@ -197,24 +208,21 @@ export default function AdminOrder() {
                   </AppText>
                 )}
                 <View style={styles.row}>
-                  <AppText variant="subtitle" style={styles.flex}>
-                    {order.customerName}
-                  </AppText>
-                  <Button
-                    kind="secondary"
-                    label="اتصل"
-                    onPress={() =>
-                      void openUrl(`tel:${order.customerPhone}`, `الجهاز ده مش بيدعم الاتصال، رقم العميل ${order.customerPhone}`)
-                    }
-                  />
+                  <View style={styles.flex}>
+                    <AppText variant="subtitle">{order.customerName}</AppText>
+                    <AppText selectable tone="mutedInk">
+                      {order.customerPhone}
+                    </AppText>
+                  </View>
+                  <Button kind="secondary" label="اتصل" onPress={() => callPhone(order.customerPhone, "العميل")} />
                 </View>
                 <AppText variant="subtitle">{order.address.street}</AppText>
-                {awaitingMoney ? null : (
+                {awaitingMoney || !isActive(order.status) ? null : (
                   <Button
                     kind="secondary"
-                    label={order.driver ? `ابعت العنوان لـ${order.driver.name}` : "ابعت العنوان للمندوب"}
+                    label={driver ? `ابعت العنوان لـ${driver.name}` : "ابعت العنوان للمندوب"}
                     onPress={() =>
-                      void sendToDriver(order.driver?.phone, addressMessage(order)).catch(() => setError("مقدرناش نفتح واتساب"))
+                      void sendToDriver(driver?.phone, addressMessage(order)).catch(() => setError("مقدرناش نفتح واتساب"))
                     }
                   />
                 )}
@@ -222,16 +230,13 @@ export default function AdminOrder() {
                   <Button
                     kind="secondary"
                     label="افتح الموقع على الخريطة"
-                    onPress={() => void openUrl(mapLink(location), "مقدرناش نفتح الخريطة")}
+                    onPress={() => void Linking.openURL(mapLink(location)).catch(() => setError("مقدرناش نفتح الخريطة"))}
                   />
                 ) : null}
-                {order.driver ? (
-                  <Pressable
-                    accessibilityRole="link"
-                    onPress={() => void openUrl(`tel:${order.driver?.phone}`, `رقم المندوب ${order.driver?.phone}`)}
-                    style={styles.link}>
+                {driver ? (
+                  <Pressable accessibilityRole="link" onPress={() => callPhone(driver.phone, "المندوب")} style={styles.link}>
                     <AppText variant="caption" tone="primaryInk">
-                      {order.driver.name} · {order.driver.phone}
+                      {driver.name} · {driver.phone}
                     </AppText>
                   </Pressable>
                 ) : null}
