@@ -5,7 +5,6 @@ import { StatusBar } from "expo-status-bar";
 import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
@@ -208,10 +207,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
         ))}
       </ScrollView>
       {insets.top > 0 && statusBarOverlay ? (
-        <Animated.View
-          key={statusBarOverlay}
-          entering={FadeIn.duration(200)}
-          exiting={FadeOut.duration(200)}
+        <View
           style={[
             styles[statusBarOverlay],
             { height: statusBarOverlay === "backdrop" ? insets.top : insets.top + space.xl },
