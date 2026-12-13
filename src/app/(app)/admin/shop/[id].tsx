@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { acceptedTransfers, methodNames, paymentOptions, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
+import { acceptedTransfers, methodNames, paymentOptions, roundMoney, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
 import { cleanNumber } from "@/lib/number-input";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
@@ -133,7 +133,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
   const [price, setPrice] = useState(String(product.price));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const parsed = Number(price);
+  const parsed = roundMoney(Number(price));
   const changed = price !== "" && Number.isFinite(parsed) && parsed !== product.price;
 
   async function save(change: { price: number } | { available: boolean }) {
