@@ -3,8 +3,8 @@ import { api } from "@/convex/_generated/api";
 import { cairoFormat } from "./cairo-time";
 
 const timeFormat = cairoFormat({ hour: "numeric", minute: "2-digit" });
-// Non-breaking, so م never wraps onto a line of its own.
-const clock = (at: number) => timeFormat(at).replace(/\s/g, "\u00A0");
+const NON_BREAKING_SPACE = "\u00A0";
+const clock = (at: number) => timeFormat(at).replace(/\s/g, NON_BREAKING_SPACE);
 const LATE_AFTER_MS = 15 * 60_000;
 
 /** Minutes from order to door: the shop's preparation plus the delivery setting's minutes; undefined while loading. */

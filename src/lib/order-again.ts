@@ -15,7 +15,8 @@ type Reorder = Omit<Lines, "changed"> & Partial<Pick<Lines, "changed">>;
 
 function missingNotes(leftOut: string[], changed: Lines["changed"]) {
   const reworded = new Set(changed.map(({ name }) => name));
-  const gone = leftOut.filter((name) => !reworded.has(name));
+  const gone = [...leftOut];
+  for (const { name } of changed) gone.splice(gone.indexOf(name), 1);
   return [
     ...(gone.length > 0 ? [`${gone.join("، ")} ${gone.length === 1 ? "مش متاح" : "مش متاحين"} دلوقتي`] : []),
     ...(reworded.size > 0 ? [`اختيارات ${[...reworded].join("، ")} اتغيرت، اختار تاني`] : []),

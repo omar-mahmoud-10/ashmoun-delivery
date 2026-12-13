@@ -61,7 +61,7 @@ export function SystemLine({ children }: { children: ReactNode }) {
   );
 }
 
-const LINK = /(https?:\/\/\S*[^\s.,:;!?)\]"'،؛؟»])/gi;
+const LINK = /(https?:\/\/(?:\([^\s()]*\)|[^\s()])*(?:\([^\s()]*\)|[^\s().,:;!?\]"'،؛؟»]))/gi;
 
 function ChatLink({ url }: { url: string }) {
   return (
