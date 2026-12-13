@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type QueryCtx } from "./_generated/server";
 import { normalizeOrder, shopNames } from "./lib/orders";
+import { roundMoney } from "./lib/payment";
 
 async function userTokens(ctx: QueryCtx, userId: Id<"users">) {
   const rows = await ctx.db
@@ -91,7 +92,7 @@ export const newOrderNotice = internalQuery({
     const order = await ctx.db.get(orderId);
     if (order === null) return null;
     const { customerName, shops, total } = normalizeOrder(order);
-    return { tokens: await adminTokens(ctx), title: `طلب جديد من ${customerName}`, body: `${shopNames(shops)} · ${total} ج.م` };
+    return { tokens: await adminTokens(ctx), title: `طلب جديد من ${customerName}`, body: `${shopNames(shops)} · ${roundMoney(total)} ج.م` };
   },
 });
 

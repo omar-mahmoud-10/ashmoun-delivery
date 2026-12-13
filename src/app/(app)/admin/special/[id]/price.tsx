@@ -20,7 +20,7 @@ export default function SpecialOrderPrice() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const navigation = useNavigation();
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
-  const delivery = useQuery(api.delivery.get);
+  const delivery = useQuery(api.delivery.get, order && !order.price ? {} : "skip");
   const setPrice = useMutation(api.adminSpecialOrders.setPrice);
   const pickReceipt = usePhotoUpload({ crop: false });
   const [typed, setTyped] = useState<{ purchases: string; replaces: number | undefined } | null>(null);
@@ -56,9 +56,12 @@ export default function SpecialOrderPrice() {
     try {
       await setPrice({ orderId: order._id, purchases: cost, receiptId, replaces: old?.purchases });
       if (old) showToast({ message: "السعر اتعدل", icon: "checkmark-circle" });
+      setTyped(null);
+      setReceiptId(undefined);
       if (navigation.isFocused()) router.back();
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
       setBusy(null);
     }
   }
@@ -74,7 +77,7 @@ export default function SpecialOrderPrice() {
           ) : null}
           <Button
             label={old ? "احفظ السعر الجديد" : "خرج للتوصيل · ابعت السعر"}
-            disabled={!order || !delivery || !valid || unchanged || busy === "receipt"}
+            disabled={!order || deliveryFee === undefined || !valid || unchanged || busy === "receipt"}
             loading={busy === "price"}
             onPress={() => void save()}
           />
