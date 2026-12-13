@@ -46,6 +46,13 @@ test("rejects bad values and non-admins", async () => {
   await expect(asCustomer.mutation(api.delivery.update, { fee: 10 })).rejects.toThrow("غير مسموح");
 });
 
+test("a product's price keeps two decimals and can't round down to nothing", async () => {
+  const { t, asAdmin, productId } = await setup();
+  await asAdmin.mutation(api.adminCatalog.updateProduct, { productId, price: 12.345 });
+  expect((await t.run((ctx) => ctx.db.get(productId)))?.price).toBe(12.35);
+  await expect(asAdmin.mutation(api.adminCatalog.updateProduct, { productId, price: 0.001 })).rejects.toThrow("السعر لازم يكون من 1");
+});
+
 test("a price can't drop below what discount options subtract", async () => {
   const { t, asAdmin } = await setup();
   const kofta = await t.run(async (ctx) => (await ctx.db.query("products").collect()).find((p) => p.name === "كفتة بالكيلو")!._id);

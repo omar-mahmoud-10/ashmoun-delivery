@@ -2,12 +2,13 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { FormScreen } from "@/components/form-screen";
 import { PhotoBox } from "@/components/photo-box";
 import { ToggleRow } from "@/components/toggle-row";
 import { ShopStatusBadge, shopState, todayHoursLabel } from "@/components/shop-status";
@@ -41,7 +42,7 @@ export default function AdminShops() {
   if (shops === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
 
   return (
-    <ScrollView contentContainerStyle={[styles.content, adminPage]}>
+    <FormScreen contentStyle={[styles.content, adminPage]}>
       {error ? <AppText tone="danger">{error}</AppText> : null}
       <AdminGrid>
         {shops.map((shop) => (
@@ -79,7 +80,7 @@ export default function AdminShops() {
           </View>
         ))}
       </AdminGrid>
-    </ScrollView>
+    </FormScreen>
   );
 }
 
