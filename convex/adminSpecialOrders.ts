@@ -120,8 +120,8 @@ export const finish = mutation({
   },
   handler: async (ctx, { orderId, status, total }) => {
     const { admin, order } = await requireOrder(ctx, orderId);
-    if (total !== undefined && order.price !== undefined && priceTotal(order.price) !== total) throw new ConvexError(PRICE_CHANGED);
     await moveTo(ctx, order, status, admin._id);
+    if (total !== undefined && order.price !== undefined && priceTotal(order.price) !== total) throw new ConvexError(PRICE_CHANGED);
     await notify(ctx, order._id, "customer", endings[status]);
   },
 });
