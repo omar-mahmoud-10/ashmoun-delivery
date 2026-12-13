@@ -87,4 +87,4 @@ pnpm exec convex env list --prod                               # JWT_PRIVATE_KEY
 Run `convex deploy` before publishing an EAS build or update that depends on new backend functions.
 
 ## Push notifications
-Every admin status change sends an Expo push to the customer's devices, and so does a staff reply in a special order. New special orders and customer messages push to admins. Push needs a dev or preview build on a real device. Android also needs FCM credentials uploaded to EAS (`eas credentials`).
+Every admin status change sends an Expo push to the customer's devices, and so does a staff reply in a special order. New orders of both kinds and customer messages push to admins. Push needs a dev or preview build on a real device. Android also needs FCM credentials uploaded to EAS (`eas credentials`).

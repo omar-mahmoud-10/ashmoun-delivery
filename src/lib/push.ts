@@ -58,8 +58,9 @@ export function usePushNotifications(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !lastResponse) return;
     const data = lastResponse.notification.request.content.data ?? {};
-    const { orderId, specialOrderId, adminSpecialOrderId } = data;
+    const { orderId, adminOrderId, specialOrderId, adminSpecialOrderId } = data;
     if (typeof orderId === "string") router.push({ pathname: "/order/[id]", params: { id: orderId } });
+    else if (typeof adminOrderId === "string") router.push({ pathname: "/admin/order/[id]", params: { id: adminOrderId } });
     else if (typeof specialOrderId === "string") router.push({ pathname: "/special/[id]", params: { id: specialOrderId } });
     else if (typeof adminSpecialOrderId === "string") router.push({ pathname: "/admin/special/[id]", params: { id: adminSpecialOrderId } });
     Notifications.clearLastNotificationResponse();

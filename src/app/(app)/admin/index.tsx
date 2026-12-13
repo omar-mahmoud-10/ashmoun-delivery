@@ -43,16 +43,18 @@ function cardsFor(view: ListView, { orders, running, finished }: Lists): Card[] 
 
 export default function AdminOrders() {
   const [view, setView] = useState<ListView>("active");
-  const orders = useQuery(api.admin.orders, view === "special" ? "skip" : { view });
+  const active = useQuery(api.admin.orders, { view: "active" });
+  const done = useQuery(api.admin.orders, view === "done" ? { view: "done" } : "skip");
   const running = useQuery(api.adminSpecialOrders.list, { view: "active" });
   const finished = useQuery(api.adminSpecialOrders.list, view === "done" ? { view: "done" } : "skip");
-  const cards = cardsFor(view, { orders, running, finished });
+  const cards = cardsFor(view, { orders: view === "done" ? done : active, running, finished });
+  const fresh = active?.filter((order) => order.status === "created").length;
 
   return (
     <ScrollView contentContainerStyle={[styles.list, adminPage]}>
       <View style={styles.header}>
         <View style={styles.segments}>
-          <Segment label="طلبات شغالة" selected={view === "active"} onPress={() => setView("active")} />
+          <Segment label={fresh ? `طلبات شغالة (${fresh} جديد)` : "طلبات شغالة"} selected={view === "active"} onPress={() => setView("active")} />
           <Segment
             label={running?.length ? `طلبات خاصة (${running.length})` : "طلبات خاصة"}
             selected={view === "special"}

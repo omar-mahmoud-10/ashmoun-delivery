@@ -43,7 +43,10 @@ export const orders = query({
         .withIndex("by_money_pending", (q) => q.eq("moneyPending", true))
         .collect();
       const ended = moneyPending.filter((o) => doneStatuses.some((status) => status === o.status));
-      return [...groups.flat(), ...ended].sort((a, b) => a._creationTime - b._creationTime).map(normalizeOrder);
+      const isNew = (o: Doc<"orders">) => Number(o.status === "created");
+      return [...groups.flat(), ...ended]
+        .sort((a, b) => isNew(b) - isNew(a) || a._creationTime - b._creationTime)
+        .map(normalizeOrder);
     }
     const groups = await Promise.all(
       doneStatuses.map((status) =>

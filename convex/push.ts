@@ -12,6 +12,14 @@ async function userTokens(ctx: QueryCtx, userId: Id<"users">) {
   return rows.map((row) => row.token);
 }
 
+async function adminTokens(ctx: QueryCtx) {
+  const admins = await ctx.db
+    .query("users")
+    .withIndex("by_role", (q) => q.eq("role", "admin"))
+    .collect();
+  return (await Promise.all(admins.map((admin) => userTokens(ctx, admin._id)))).flat();
+}
+
 export const orderRecipient = internalQuery({
   args: { orderId: v.id("orders") },
   handler: async (ctx, { orderId }) => {
@@ -77,6 +85,26 @@ export const notifyCustomer = internalAction({
   },
 });
 
+export const newOrderNotice = internalQuery({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, { orderId }) => {
+    const order = await ctx.db.get(orderId);
+    if (order === null) return null;
+    const { customerName, shops, total } = normalizeOrder(order);
+    return { tokens: await adminTokens(ctx), title: `طلب جديد من ${customerName}`, body: `${shopNames(shops)} · ${total} ج.م` };
+  },
+});
+
+export const notifyNewOrder = internalAction({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, { orderId }) => {
+    const notice = await ctx.runQuery(internal.push.newOrderNotice, { orderId });
+    if (notice === null) return;
+    const { tokens, title, body } = notice;
+    await sendPush(ctx, tokens, { title, body, data: { adminOrderId: orderId } });
+  },
+});
+
 const audience = v.union(v.literal("customer"), v.literal("staff"));
 
 export const specialOrderRecipients = internalQuery({
@@ -84,17 +112,9 @@ export const specialOrderRecipients = internalQuery({
   handler: async (ctx, { orderId, to }) => {
     const order = await ctx.db.get(orderId);
     if (order === null) return null;
-    const userIds =
-      to === "customer"
-        ? [order.userId]
-        : (
-            await ctx.db
-              .query("users")
-              .withIndex("by_role", (q) => q.eq("role", "admin"))
-              .collect()
-          ).map((admin) => admin._id);
-    const tokens = await Promise.all(userIds.map((userId) => userTokens(ctx, userId)));
-    return { tokens: tokens.flat(), title: to === "customer" ? "طلبك الخاص" : order.customerName };
+    return to === "customer"
+      ? { tokens: await userTokens(ctx, order.userId), title: "طلبك الخاص" }
+      : { tokens: await adminTokens(ctx), title: order.customerName };
   },
 });
 

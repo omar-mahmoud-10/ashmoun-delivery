@@ -90,7 +90,7 @@ test("removing a shop drops its items and recalculates the totals, but never the
   await expect(asAdmin.mutation(api.admin.removeShop, { orderId, shopId: market })).rejects.toThrow("آخر محل");
 });
 
-test("admin.orders lists active orders oldest first and finished ones separately", async () => {
+test("admin.orders lists active orders and finished ones separately", async () => {
   const { asAdmin, orderId } = await setup();
   expect((await asAdmin.query(api.admin.orders, { view: "active" })).map((o) => o._id)).toEqual([orderId]);
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "cancelled" });
@@ -137,6 +137,25 @@ test("pushes announce the status that triggered them and forget unregistered dev
   expect(await t.run(async (ctx) => (await ctx.db.query("pushTokens").collect()).map((r) => r.token))).toEqual([
     "ExponentPushToken[live]",
   ]);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test("a new order is pushed to admins only, and opens the admin page", async () => {
+  vi.useFakeTimers();
+  const { t, asCustomer, asAdmin, addressId, milk, milkTotal } = await setup();
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  await asCustomer.mutation(api.users.savePushToken, { token: "ExponentPushToken[customer]" });
+  await asAdmin.mutation(api.users.savePushToken, { token: "ExponentPushToken[admin]" });
+  const sent: { to: string; data: Record<string, string> }[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+    sent.push(...JSON.parse(init.body));
+    return new Response(JSON.stringify({ data: sent.map(() => ({ status: "ok" })) }));
+  });
+  const items = [{ productId: milk, quantity: 1, selections: [] }];
+  const adminOrderId = await asCustomer.mutation(api.orders.place, { addressId, note: "", items, expectedTotal: milkTotal });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(sent.map(({ to, data }) => ({ to, data }))).toEqual([{ to: "ExponentPushToken[admin]", data: { adminOrderId } }]);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
