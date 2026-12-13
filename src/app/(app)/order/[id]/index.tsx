@@ -33,7 +33,7 @@ import { Unavailable } from "@/components/unavailable";
 import { SUPPORT_WHATSAPP } from "@/constants";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
-import { arrivalLabel } from "@/lib/eta";
+import { arrivalLabel, isLate } from "@/lib/eta";
 import { callPhone } from "@/lib/links";
 import { useOrderAgain } from "@/lib/order-again";
 import { orderCode } from "@/lib/order-code";
@@ -58,13 +58,17 @@ function endedNote(order: Order) {
   return due > 0 ? `هنرجعلك ${formatPrice(due)}` : `رجعنالك ${formatPrice(refunded)}`;
 }
 
+const SLOW_CONFIRM_MS = 10 * 60_000;
+
 function heroNote(order: Order, now: number) {
   const names = shopNames(order.shops);
   switch (order.status) {
     case "created":
       return order.payment.timing === "prepaid"
         ? `${formatPrice(leftToTransfer(order.payment, order.total))} · ${methodNames[order.payment.method]}`
-        : "في العادة بياخد دقيقتين";
+        : now - order._creationTime < SLOW_CONFIRM_MS
+          ? "في العادة بياخد دقيقتين"
+          : "التأكيد اتأخر عن العادي، وطلبك لسه معانا";
     case "delivered": {
       const at = order.history.findLast((h) => h.status === "delivered")?.at;
       return at === undefined ? names : `${timeFormat(at)} · ${names}`;
@@ -74,7 +78,9 @@ function heroNote(order: Order, now: number) {
     case "confirmed":
     case "with_driver": {
       const arrival = expectedArrival(order);
-      return arrival === null ? names : `${arrivalLabel(arrival, now)} · ${names}`;
+      if (arrival === null) return names;
+      const callDriver = order.status === "with_driver" && order.driver && isLate(arrival, now) ? "، كلم المندوب" : "";
+      return `${arrivalLabel(arrival, now)}${callDriver} · ${names}`;
     }
     case "returned":
       return endedNote(order) ?? names;

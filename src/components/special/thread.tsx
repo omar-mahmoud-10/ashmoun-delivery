@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
@@ -61,10 +61,24 @@ export function SystemLine({ children }: { children: ReactNode }) {
   );
 }
 
+const LINK = /(https?:\/\/\S*[^\s.,:;!?)\]"'،؛؟»])/gi;
+
+function ChatLink({ url }: { url: string }) {
+  return (
+    <AppText accessibilityRole="link" tone="primaryInk" style={styles.link} onPress={() => void Linking.openURL(url)}>
+      {url}
+    </AppText>
+  );
+}
+
 function Content({ message: { content }, voiceActive, onVoice }: { message: Message; voiceActive: boolean; onVoice: () => void }) {
   switch (content.kind) {
     case "text":
-      return <AppText selectable>{content.text}</AppText>;
+      return (
+        <AppText selectable>
+          {content.text.split(LINK).map((part, index) => (index % 2 === 0 ? part : <ChatLink key={index} url={part} />))}
+        </AppText>
+      );
     case "photos":
       return (
         <View style={styles.photos}>
@@ -174,5 +188,6 @@ const styles = StyleSheet.create({
   total: { paddingTop: space.xs, borderTopWidth: 1, borderTopColor: colors.border },
   receipt: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.xs },
   bold: { fontFamily: fonts.bold },
+  link: { textDecorationLine: "underline" },
   pressed: { opacity: 0.6 },
 });

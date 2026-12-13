@@ -16,7 +16,7 @@ import { colors, fonts, radius, space, type IconName } from "@/theme";
 export function LiveOrderBanner() {
   const { isAuthenticated } = useConvexAuth();
   const orders = useQuery(api.orders.mine, isAuthenticated ? {} : "skip");
-  const order = orders?.find((o) => isActive(o.status));
+  const order = orders?.find(needsTransfer) ?? orders?.find((o) => isActive(o.status));
   if (!order || !isActive(order.status)) return null;
   const look = orderLook(order);
   return (

@@ -47,6 +47,7 @@ export default function SpecialOrder() {
   return (
     <ChatScreen
       ownMessages={order.messages.filter((message) => message.from === "customer").length}
+      otherMessages={order.messages.filter((message) => message.from === "staff").length}
       bar={<StatusBar order={order} />}
       footer={
         isActive(order.status) ? (
