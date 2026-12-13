@@ -7,7 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { isOpenAt } from "@/convex/lib/hours";
 import { MAX_QUANTITY } from "@/convex/lib/pricing";
 import { haptics } from "@/lib/haptics";
-import { STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { forgetMissing, isPending, useOrderAttempts } from "@/lib/order-attempt";
 import { prepayProblem } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
 
@@ -70,8 +70,8 @@ function isSingleShopCart(state: unknown): state is SingleShopCart {
 }
 
 export function cartIsWaiting() {
-  if (useOrderAttempts.getState().cart === null) return false;
-  showToast({ message: STILL_CHECKING, icon: "time" });
+  if (!isPending(useOrderAttempts.getState().cart)) return false;
+  showToast({ message: "السلة مقفولة لحد ما نتأكد من طلبك", icon: "time" });
   return true;
 }
 
@@ -81,10 +81,13 @@ export const useCart = create<CartState>()(
       lines: [],
       note: "",
       setNote: (note) => {
-        if (!cartIsWaiting()) set({ note });
+        if (cartIsWaiting()) return;
+        forgetMissing("cart");
+        set({ note });
       },
       add: (line) => {
         if (cartIsWaiting()) return;
+        forgetMissing("cart");
         set((state) => {
           const key = lineKey(line.productId, line.selections, line.note);
           const existing = state.lines.find((l) => l.key === key);
@@ -100,6 +103,7 @@ export const useCart = create<CartState>()(
       },
       setQuantity: (key, quantity) => {
         if (cartIsWaiting()) return;
+        forgetMissing("cart");
         set((state) => ({
           lines:
             quantity <= 0

@@ -6,6 +6,8 @@ import { useOrderAttempts } from "./order-attempt";
 import { useSpecialDraft, withoutSent, type Draft } from "./special-draft";
 import { showToast } from "./toast";
 
+export const ORDER_SENT = "طلبك اتبعت";
+
 export function cartPlaced(orderId: Id<"orders">, { atCheckout, message }: { atCheckout: boolean; message?: string }) {
   const openOrder = () => router.push({ pathname: "/order/[id]", params: { id: orderId } });
   haptics.success();
@@ -15,7 +17,7 @@ export function cartPlaced(orderId: Id<"orders">, { atCheckout, message }: { atC
     openOrder();
     if (message) showToast({ message, icon: "checkmark-circle" });
   } else {
-    showToast({ message: "طلبك وصل", icon: "checkmark-circle", action: { label: "افتحه", onPress: openOrder } });
+    showToast({ message: ORDER_SENT, icon: "checkmark-circle", action: { label: "افتحه", onPress: openOrder } });
   }
 }
 
@@ -25,5 +27,5 @@ export function specialPlaced(orderId: Id<"specialOrders">, sent: Draft, { atReq
   useOrderAttempts.setState({ special: null });
   useSpecialDraft.setState((latest) => withoutSent(latest, sent));
   if (atRequest) return router.replace(thread);
-  showToast({ message: "طلبك اتبعت", icon: "checkmark-circle", action: { label: "افتحه", onPress: () => router.push(thread) } });
+  showToast({ message: ORDER_SENT, icon: "checkmark-circle", action: { label: "افتحه", onPress: () => router.push(thread) } });
 }

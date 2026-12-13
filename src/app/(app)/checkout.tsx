@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { router, Stack, useFocusEffect, useIsFocused, useNavigation } from "expo-router";
+import { router, useFocusEffect, useIsFocused, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
@@ -15,10 +15,10 @@ import { DishNote } from "@/components/dish-note";
 import { FormScreen } from "@/components/form-screen";
 import { PaymentPicker } from "@/components/payment-picker";
 import { PriceSummary } from "@/components/price-summary";
-import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
+import { cartProblem, cartShops, pricedLines, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
 import { useOffline } from "@/lib/offline";
-import { sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { isPending, NOT_ARRIVED, sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { paymentFor } from "@/lib/payment";
 import { cartPlaced } from "@/lib/placed-order";
 import { useSendNow } from "@/lib/send-now";
@@ -87,7 +87,6 @@ function SignInStep() {
 
   return (
     <FormScreen footer={<Button label={isAuthenticated ? "اكتب اسمك وكمل" : "ادخل وكمل الطلب"} onPress={openSignIn} />}>
-      <Stack.Screen options={{ title: "إتمام الطلب" }} />
       <View style={styles.card}>
         <View style={styles.label}>
           <Ionicons name="storefront" size={20} color={colors.primary} />
@@ -139,30 +138,37 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
   const sendNow = useSendNow();
   const offline = useOffline();
   const attempt = useOrderAttempts((s) => s.cart);
-  const pending = attempt !== null;
+  const pending = isPending(attempt);
   const navigation = useNavigation();
   const quote = useCartQuote();
-  const priced = quote?.kind === "ok" ? quote : undefined;
+  const priced = pricedLines(quote);
   const outside = address !== undefined && pinnedOutside(address);
   const problem = cartProblem(quote, useNow()) ?? (outside ? "عنوانك بره منطقة التوصيل، اختار عنوان تاني" : null);
   const [error, setError] = useState<string | null>(null);
+  const [triedOffline, setTriedOffline] = useState(false);
   const total = priced?.total;
   const [picked, setPicked] = useState<PaymentMethod | null>(null);
   const payment = priced ? paymentFor(priced.payment, picked) : null;
   const notedLines = lines.filter((l) => l.note);
 
-  const appearedAt = useRef(0);
+  const ready = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      appearedAt.current = Date.now();
+      const timer = setTimeout(() => {
+        ready.current = true;
+      }, DOUBLE_TAP_MS);
+      return () => {
+        clearTimeout(timer);
+        ready.current = false;
+      };
     }, []),
   );
 
   async function submit() {
-    if (Date.now() - appearedAt.current < DOUBLE_TAP_MS) return;
-    if (address === undefined || priced === undefined || payment === null || pending) return;
-    if (offline) return setError("مفيش إنترنت، طلبك لسه ماتبعتش. أكده لما النت يرجع");
+    if (!ready.current || address === undefined || priced === undefined || payment === null || problem !== null || pending) return;
     setError(null);
+    setTriedOffline(offline);
+    if (offline) return;
     const items = lines.map((l) => ({ productId: l.productId, quantity: l.quantity, selections: l.selections, note: l.note }));
     const order = { addressId: address._id, note, items, expectedTotal: priced.total, payment };
     try {
@@ -179,14 +185,21 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
     }
   }
 
+  const danger =
+    problem ??
+    (triedOffline && offline ? "مفيش إنترنت، طلبك لسه ماتبعتش. أكده لما النت يرجع" : null) ??
+    (attempt?.state === "missing" ? NOT_ARRIVED : error);
+
   return (
     <FormScreen
       footer={
         <>
           {attempt?.state === "unconfirmed" ? (
             <AppText tone="mutedInk">{STILL_CHECKING}</AppText>
-          ) : problem ?? error ? (
-            <AppText tone="danger">{problem ?? error}</AppText>
+          ) : danger ? (
+            <AppText tone="danger">{danger}</AppText>
+          ) : triedOffline ? (
+            <AppText tone="mutedInk">النت رجع، أكد طلبك</AppText>
           ) : null}
           {quote?.kind === "invalid" && !pending ? (
             <Button label="عدل السلة" onPress={() => router.dismissTo("/cart")} />
@@ -208,7 +221,6 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
           )}
         </>
       }>
-      <Stack.Screen options={{ title: "إتمام الطلب" }} />
       {address ? (
         <View style={[styles.card, styles.addressCard, outside && styles.addressOutside]}>
           <Ionicons name="location" size={22} color={colors.primary} />
@@ -218,11 +230,13 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
             </AppText>
             <AppText variant="subtitle">{address.street}</AppText>
           </View>
-          <Pressable accessibilityRole="button" disabled={pending} onPress={() => router.push("/addresses")} hitSlop={8} style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
-            <AppText variant="subtitle" tone="primaryInk">
-              تغيير
-            </AppText>
-          </Pressable>
+          {pending ? null : (
+            <Pressable accessibilityRole="button" onPress={() => router.push("/addresses")} hitSlop={8} style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
+              <AppText variant="subtitle" tone="primaryInk">
+                تغيير
+              </AppText>
+            </Pressable>
+          )}
         </View>
       ) : (
         <Pressable
@@ -320,18 +334,17 @@ function NoteCard({ disabled }: { disabled: boolean }) {
           </View>
         ) : (
           <>
-            <AppText variant="subtitle" tone="primaryInk" style={styles.flex}>
+            <AppText variant="subtitle" tone={disabled ? "muted" : "primaryInk"} style={styles.flex}>
               ضيف ملاحظة للتوصيل
             </AppText>
-            <Ionicons name="add" size={22} color={colors.primaryInk} />
+            {disabled ? null : <Ionicons name="add" size={22} color={colors.primaryInk} />}
           </>
         )}
       </Pressable>
-      {note ? (
+      {note && !disabled ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="امسح الملاحظة"
-          disabled={disabled}
           onPress={clearNote}
           style={({ pressed }) => [styles.removeNote, pressed && styles.pressed]}>
           <Ionicons name="close" size={22} color={colors.mutedInk} />

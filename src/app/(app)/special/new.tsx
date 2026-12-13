@@ -15,7 +15,7 @@ import { Composer } from "@/components/special/composer";
 import { Bubble, SystemLine } from "@/components/special/thread";
 import { errorMessage } from "@/lib/errors";
 import { useOffline } from "@/lib/offline";
-import { sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { forgetMissing, isPending, NOT_ARRIVED, sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { specialPlaced } from "@/lib/placed-order";
 import { useSendNow } from "@/lib/send-now";
 import { isEmptyDraft, useDraftUpload, useSpecialDraft } from "@/lib/special-draft";
@@ -42,7 +42,7 @@ export default function NewSpecialOrder() {
   const offline = useOffline();
   const upload = useDraftUpload();
   const attempt = useOrderAttempts((s) => s.special);
-  const pending = attempt !== null;
+  const pending = isPending(attempt);
   const navigation = useNavigation();
   const signingIn = useRef(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -104,7 +104,10 @@ export default function NewSpecialOrder() {
           <Composer
             ref={input}
             draft={draft}
-            onChange={useSpecialDraft.setState}
+            onChange={(change) => {
+              forgetMissing("special");
+              useSpecialDraft.setState(change);
+            }}
             onSend={() => void send()}
             sending={pending}
             locked={pending}
@@ -135,6 +138,7 @@ export default function NewSpecialOrder() {
         </View>
       ) : null}
       {attempt?.state === "unconfirmed" ? <SystemLine>{STILL_CHECKING}</SystemLine> : null}
+      {attempt?.state === "missing" ? <SystemLine>{NOT_ARRIVED}</SystemLine> : null}
     </ChatScreen>
   );
 }

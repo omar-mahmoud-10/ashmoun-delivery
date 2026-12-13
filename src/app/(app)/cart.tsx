@@ -14,7 +14,7 @@ import { DishNote } from "@/components/dish-note";
 import { PhotoBox } from "@/components/photo-box";
 import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, pricedLines, shopUnavailable, useCart, useCartQuote, type CartShop } from "@/lib/cart";
-import { STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { isPending, NOT_ARRIVED, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { useToastClearance } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { colors, fonts, formatPrice, space } from "@/theme";
@@ -24,7 +24,8 @@ const UPSELL_COUNT = 6;
 export default function Cart() {
   const lines = useCart((s) => s.lines);
   const quote = useCartQuote();
-  const pending = useOrderAttempts((s) => s.cart !== null);
+  const attempt = useOrderAttempts((s) => s.cart);
+  const pending = isPending(attempt);
   const now = useNow();
   const [footerHeight, setFooterHeight] = useState(0);
   const [inCartOnOpen] = useState(() => new Set(lines.map((l) => l.productId)));
@@ -47,7 +48,8 @@ export default function Cart() {
 
   const priced = pricedLines(quote);
   const badLines = new Map(quote?.kind === "invalid" ? quote.badLines?.map((l) => [l.index, l.label]) : []);
-  const problem = cartProblem(quote, now);
+  const problem = badLines.size > 1 ? "شيل الأصناف المعلّمة وكمل" : cartProblem(quote, now);
+  const danger = problem ?? (attempt?.state === "missing" ? NOT_ARRIVED : null);
 
   return (
     <SafeAreaView style={styles.screen} edges={["bottom"]}>
@@ -66,8 +68,8 @@ export default function Cart() {
       <View style={styles.footer} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
         {pending ? (
           <AppText tone="mutedInk">{STILL_CHECKING}</AppText>
-        ) : problem ? (
-          <AppText tone="danger">{problem}</AppText>
+        ) : danger ? (
+          <AppText tone="danger">{danger}</AppText>
         ) : null}
         <Button
           label={priced ? `إتمام الطلب · ${formatPrice(priced.total)}` : "إتمام الطلب"}

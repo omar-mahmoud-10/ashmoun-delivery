@@ -21,6 +21,7 @@ export default function AppLayout() {
         {/* On web, any presentation but a transparent one hides the menu below with display: none, which resets its scroll. */}
         <Stack.Screen name="shop/[id]/search" options={{ presentation: Platform.OS === "web" ? "transparentModal" : "fullScreenModal", headerShown: false }} />
         <Stack.Screen name="home-section/[id]" options={{ title: "" }} />
+        <Stack.Screen name="checkout" options={{ title: "إتمام الطلب" }} />
         <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
         <Stack.Screen name="special/new" options={{ title: "" }} />
         <Stack.Screen name="special/[id]" options={{ title: "" }} />

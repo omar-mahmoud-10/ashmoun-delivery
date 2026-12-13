@@ -15,7 +15,7 @@ export function OfflineBar() {
       <StatusBar style="light" />
       <Ionicons name="cloud-offline" size={18} color={colors.onPrimary} />
       <AppText variant="caption" tone="onPrimary">
-        مفيش إنترنت، هنكمل أول ما النت يرجع
+        مفيش إنترنت، بنحاول نتصل تاني
       </AppText>
     </View>
   );
