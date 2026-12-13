@@ -51,7 +51,7 @@ export default function Addresses() {
       <AppText variant="title">التوصيل إلى فين؟</AppText>
       {addresses === undefined ? <ActivityIndicator color={colors.primary} /> : null}
       {addresses?.length === 0 ? <AppText tone="muted">لسه مفيش عناوين محفوظة</AppText> : null}
-      <View style={styles.list}>
+      <View role="radiogroup" aria-label="العنوان" style={styles.list}>
         {addresses?.map((address) => {
           const selected = address._id === selectedId;
           return (

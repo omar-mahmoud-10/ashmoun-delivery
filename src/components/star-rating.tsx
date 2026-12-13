@@ -9,10 +9,10 @@ import { colors } from "@/theme";
 const STARS = [1, 2, 3, 4, 5] as const;
 const GOLD = "#F2A20C";
 
-type Props = { rating?: number; onRate?: (stars: number) => Promise<unknown>; size?: number };
+type Props = { label?: string; rating?: number; onRate?: (stars: number) => Promise<unknown>; size?: number };
 
 /** Stars to tap once. With a `rating` already given, or without `onRate`, they only show it. */
-export function StarRating({ rating, onRate, size = 32 }: Props) {
+export function StarRating({ label = "تقييم الطلب", rating, onRate, size = 32 }: Props) {
   const [sending, setSending] = useState<number | null>(null);
   const shown = rating ?? sending ?? 0;
   const locked = onRate === undefined || rating !== undefined || sending !== null;
@@ -32,7 +32,7 @@ export function StarRating({ rating, onRate, size = 32 }: Props) {
   }
 
   return (
-    <View role="radiogroup" style={styles.row}>
+    <View role="radiogroup" aria-label={label} style={styles.row}>
       {STARS.map((stars) => (
         <Pressable
           key={stars}

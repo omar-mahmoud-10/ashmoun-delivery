@@ -51,27 +51,39 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   const insets = useSafeAreaInsets();
   const screenFocused = useIsFocused();
   const [pastCover, setPastCover] = useState(false);
-  const [pastTopBar, setPastTopBar] = useState(false);
+  const [barPinned, setBarPinned] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const sectionTops = useRef(new Map<string, number>());
   const dishRowTops = useRef(new Map<string, number>());
   const tabsHeight = useRef(0);
-  const scrolled = useRef({ y: 0, atEnd: true });
-  const tappedSection = useRef<string | null>(null);
+  const headerHeight = useRef(Infinity);
+  const tapped = useRef<{ top: number; left: number } | null>(null);
   const [activeSection, setActiveSection] = useState(sections[0]?._id);
   const [highlightedDish, setHighlightedDish] = useState(focusDish);
   const state = shopState(shop, now);
   const statusBarOverlay = pastCover ? "backdrop" : shop.imageUrl ? "scrim" : null;
   const openSearch = () => router.push({ pathname: "/shop/[id]/search", params: { id: shop._id } });
 
-  function showActiveSection() {
-    const { y, atEnd } = scrolled.current;
-    const topOf = (section: Menu["sections"][number]) => sectionTops.current.get(section._id) ?? Infinity;
-    const tappedOnScreen = sections.find((s) => s._id === tappedSection.current && topOf(s) > y);
-    const current = atEnd
-      ? (tappedOnScreen ?? sections.at(-1))
-      : sections.filter((s) => topOf(s) <= y + tabsHeight.current + space.lg).at(-1);
-    setActiveSection(current?._id ?? sections[0]?._id);
+  function openSection(section: Menu["sections"][number]) {
+    setActiveSection(section._id);
+    const sectionTop = sectionTops.current.get(section._id);
+    if (sectionTop === undefined) return;
+    const top = sectionTop - tabsHeight.current;
+    tapped.current = { top, left: Infinity };
+    scroll.current?.scrollTo({ y: top, animated: true });
+  }
+
+  function followScroll(y: number, atEnd: boolean) {
+    if (tapped.current) {
+      const left = Math.abs(tapped.current.top - y);
+      if (left <= tapped.current.left) {
+        tapped.current.left = left;
+        return;
+      }
+      tapped.current = null;
+    }
+    const reached = sections.filter((s) => (sectionTops.current.get(s._id) ?? Infinity) <= y + tabsHeight.current + space.lg);
+    setActiveSection((atEnd ? sections : reached).at(-1)?._id ?? sections[0]?._id);
   }
 
   function scrollToFocusedDish() {
@@ -101,14 +113,10 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
         onScroll={(event) => {
           const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
           setPastCover(contentOffset.y > COVER_HEIGHT - INFO_OVERLAP);
-          setPastTopBar(contentOffset.y > space.md + BUTTON_SIZE);
-          scrolled.current = {
-            y: contentOffset.y,
-            atEnd: contentOffset.y + layoutMeasurement.height >= contentSize.height - space.sm,
-          };
-          showActiveSection();
+          setBarPinned(contentOffset.y >= headerHeight.current - insets.top);
+          followScroll(contentOffset.y, contentOffset.y + layoutMeasurement.height >= contentSize.height - space.sm);
         }}>
-        <View>
+        <View onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
           <PhotoBox
             imageUrl={shop.imageUrl}
             style={[styles.cover, { height: COVER_HEIGHT + insets.top }]}
@@ -153,7 +161,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             scrollToFocusedDish();
           }}>
           <View style={styles.tabsBar}>
-            {pastTopBar ? <BackButton /> : null}
+            {barPinned ? <BackButton /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -166,12 +174,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
                     key={section._id}
                     accessibilityRole="tab"
                     aria-selected={active}
-                    onPress={() => {
-                      tappedSection.current = section._id;
-                      showActiveSection();
-                      const top = sectionTops.current.get(section._id);
-                      if (top !== undefined) scroll.current?.scrollTo({ y: top - tabsHeight.current, animated: true });
-                    }}
+                    onPress={() => openSection(section)}
                     style={[styles.tab, active && styles.tabActive]}>
                     <AppText variant="subtitle" tone={active ? "primary" : "muted"}>
                       {section.name}
@@ -180,7 +183,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
                 );
               })}
             </ScrollView>
-            {pastTopBar ? <SearchButton onPress={openSearch} /> : null}
+            {barPinned ? <SearchButton onPress={openSearch} /> : null}
           </View>
         </View>
 
