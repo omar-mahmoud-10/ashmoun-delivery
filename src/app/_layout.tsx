@@ -14,9 +14,14 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
+import { OfflineBar } from "@/components/offline-bar";
 import { ToastHost } from "@/components/toast-host";
+import { useCart } from "@/lib/cart";
+import { useOffline } from "@/lib/offline";
 import { usePushNotifications } from "@/lib/push";
+import { useSpecialDraft } from "@/lib/special-draft";
 import { colors, stackScreenOptions } from "@/theme";
 
 export { ErrorBoundary } from "expo-router";
@@ -38,6 +43,8 @@ const secureStorage = {
   removeItem: SecureStore.deleteItemAsync,
 };
 
+const savedStores = [useCart, useSpecialDraft];
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Cairo_400Regular,
@@ -47,19 +54,27 @@ export default function RootLayout() {
     Cairo_900Black,
   });
 
-  const fontsReady = fontsLoaded || fontError !== null;
+  const [savedLoaded, setSavedLoaded] = useState(false);
+  useEffect(() => {
+    void Promise.all(savedStores.map((store) => store.persist.rehydrate())).then(() => setSavedLoaded(true));
+  }, []);
+
+  const ready = savedLoaded && (fontsLoaded || fontError !== null);
 
   useEffect(() => {
-    if (fontsReady) SplashScreen.hideAsync();
-  }, [fontsReady]);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!fontsReady) return null;
+  if (!ready) return null;
 
   return (
     <ConvexAuthProvider client={convex} storage={Platform.OS === "web" ? undefined : secureStorage}>
       <WebFrame>
         <StatusBar style="dark" />
-        <RootStack />
+        <OfflineBar />
+        <SafeAreaProvider>
+          <RootStack />
+        </SafeAreaProvider>
         <ToastHost />
       </WebFrame>
     </ConvexAuthProvider>
@@ -93,8 +108,9 @@ function RootStack() {
   const signedIn = isAuthenticated && me != null;
   usePushNotifications(signedIn);
 
+  const offline = useOffline();
   const [started, setStarted] = useState(false);
-  if (!started && !loading) setStarted(true);
+  if (!started && (!loading || offline)) setStarted(true);
   if (!started) return <ActivityIndicator style={styles.root} color={colors.primary} />;
 
   return (

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useConvexConnectionState, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from "react";
@@ -35,8 +35,6 @@ export default function Search() {
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const results = useQuery(api.catalog.search, term === "" ? "skip" : { text: term });
   const [shown, setShown] = useState<{ term: string; groups: Group[] }>();
-  const connection = useConvexConnectionState();
-  const offline = !connection.isWebSocketConnected && connection.connectionRetries > 0;
   const typing = query.trim() !== "";
   if (!typing && shown !== undefined) setShown(undefined);
   if (typing && results !== undefined && results !== shown?.groups) setShown({ term, groups: results });
@@ -72,11 +70,7 @@ export default function Search() {
       {!typing ? (
         <CategoryGrid />
       ) : shown === undefined ? (
-        offline ? (
-          <Offline />
-        ) : (
-          <ResultsSkeleton />
-        )
+        <ResultsSkeleton />
       ) : (
         <View style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
           <Results term={shown.term} groups={shown.groups} onClear={() => changeQuery("")} />
@@ -93,17 +87,6 @@ function ResultsSkeleton() {
       {[0, 1].map((i) => (
         <Skeleton key={i} height={200} radius={radius.lg} />
       ))}
-    </View>
-  );
-}
-
-function Offline() {
-  return (
-    <View style={styles.empty}>
-      <Ionicons name="cloud-offline-outline" size={40} color={colors.muted} />
-      <AppText tone="muted" style={styles.emptyText}>
-        مفيش إنترنت، هنكمل البحث أول ما النت يرجع
-      </AppText>
     </View>
   );
 }

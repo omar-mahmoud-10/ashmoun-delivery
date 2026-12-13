@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { router } from "expo-router";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
 import { SignedOut } from "@/components/signed-out";
@@ -12,7 +12,7 @@ import { showToast } from "@/lib/toast";
 import { card, colors, radius, space, type IconName } from "@/theme";
 
 export default function Profile() {
-  const { isAuthenticated } = useConvexAuth();
+  const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
   const signOut = useSignOut();
@@ -44,7 +44,11 @@ export default function Profile() {
   if (!isAuthenticated) {
     return (
       <ScrollView>
-        <SignedOut icon="person" title="أهلاً بيك" message="سجل الدخول عشان تتابع طلباتك وتحفظ عناوينك." />
+        {isLoading ? (
+          <ActivityIndicator style={styles.loading} color={colors.primary} />
+        ) : (
+          <SignedOut icon="person" title="أهلاً بيك" message="سجل الدخول عشان تتابع طلباتك وتحفظ عناوينك." />
+        )}
         <View style={styles.guestHelp}>{help}</View>
       </ScrollView>
     );
@@ -126,6 +130,7 @@ function Row({ icon, title, subtitle, danger = false, onPress }: RowProps) {
 
 const styles = StyleSheet.create({
   screen: { padding: space.lg, gap: space.md },
+  loading: { margin: space.xxl },
   card: { ...card, padding: space.lg },
   flex: { flex: 1 },
   guestHelp: { paddingHorizontal: space.lg },

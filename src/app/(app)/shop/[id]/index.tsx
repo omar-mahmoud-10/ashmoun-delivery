@@ -101,13 +101,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             style={[styles.cover, { height: COVER_HEIGHT + insets.top }]}
           />
           <View style={[styles.topBar, { top: insets.top + space.md }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="رجوع"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-              style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-              <Ionicons name="chevron-forward" size={22} color={colors.ink} />
-            </Pressable>
+            <BackButton />
             <SearchButton onPress={openSearch} style={styles.round} />
           </View>
           <View style={styles.info}>
@@ -251,11 +245,26 @@ function Stat({ icon, value, label }: { icon?: IconName; value: string; label: s
   );
 }
 
+function BackButton() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="رجوع"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
+      <Ionicons name="chevron-forward" size={22} color={colors.ink} />
+    </Pressable>
+  );
+}
+
 function MenuSkeleton() {
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.skeleton} aria-busy>
       <Skeleton height={COVER_HEIGHT + insets.top} radius={0} />
+      <View style={[styles.topBar, { top: insets.top + space.md }]}>
+        <BackButton />
+      </View>
       <View style={styles.skeletonBody}>
         <Skeleton height={130} radius={radius.lg} />
         <View style={styles.row}>
