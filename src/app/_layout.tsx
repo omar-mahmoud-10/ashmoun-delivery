@@ -17,6 +17,7 @@ import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } fr
 import { api } from "@/convex/_generated/api";
 import { ToastHost } from "@/components/toast-host";
 import { usePushNotifications } from "@/lib/push";
+import { clearDrafts } from "@/lib/special-draft";
 import { colors, stackScreenOptions } from "@/theme";
 
 export { ErrorBoundary } from "expo-router";
@@ -87,7 +88,9 @@ function RootStack() {
   const staleSession = isAuthenticated && me === null;
 
   useEffect(() => {
-    if (staleSession) void signOut();
+    if (!staleSession) return;
+    clearDrafts();
+    void signOut();
   }, [staleSession, signOut]);
 
   const signedIn = isAuthenticated && me != null;

@@ -34,7 +34,7 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
   const room = photoLimit - draft.photos.length;
 
   async function addFrom(source: () => Promise<LocalFile[]>) {
-    if (room <= 0) return showToast({ message: "وصلت لآخر عدد صور في الطلب", tone: "error" });
+    if (room <= 0) return showToast({ message: `وصلت لأقصى عدد، ${MAX_PHOTOS} صور`, tone: "error" });
     try {
       const photos = await source();
       if (photos.length > 0) onChange((latest) => addPhotos(latest, photos, photoLimit));

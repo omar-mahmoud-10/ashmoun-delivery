@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useState, type PropsWithChildren } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type PropsWithChildren } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, { css, Easing, FadeIn, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
@@ -218,8 +218,16 @@ function PhoneCodeForm({ ordering }: { ordering: boolean }) {
 function StepView({ step, back = false, children }: PropsWithChildren<{ step: number; back?: boolean }>) {
   const reduceMotion = useReducedMotion();
   const slide = back ? FadeInRight : FadeInLeft;
+  const form = useRef<ComponentRef<typeof View>>(null);
+
+  // Reanimated keeps an entering view hidden on web while it mounts, and a browser can't focus a hidden field.
+  useEffect(() => {
+    const element: unknown = form.current;
+    if (Platform.OS === "web" && element instanceof HTMLElement) element.querySelector("input")?.focus();
+  }, [step]);
+
   return (
-    <View style={styles.form}>
+    <View ref={form} style={styles.form}>
       <View accessible accessibilityLabel={`خطوة ${step} من ${STEP_COUNT}`} style={styles.dots}>
         {Array.from({ length: STEP_COUNT }, (_, i) => (
           <View key={i} style={[styles.dot, i + 1 < step && styles.dotDone, i + 1 === step && styles.dotCurrent]} />
