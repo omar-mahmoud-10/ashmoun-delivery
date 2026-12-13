@@ -111,6 +111,7 @@ export function Sheet({ children, footer }: Props) {
           ref={scroll}
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled={!scrolled}
+          showsVerticalScrollIndicator={!android || scrolled}
           onScroll={android ? (e) => setScrolled(e.nativeEvent.contentOffset.y >= 2 * ANDROID_OVERFLOW) : undefined}
           onContentSizeChange={() => {
             if (keyboardHeight > 0) scroll.current?.scrollToEnd();
