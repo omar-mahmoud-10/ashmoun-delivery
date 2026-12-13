@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useConvex } from "convex/react";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
 import { create } from "zustand";
@@ -7,6 +6,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { MAX_PHOTOS, type MessageContent } from "@/convex/lib/specialOrders";
+import { useSendNow } from "@/lib/send-now";
 import { showToast } from "@/lib/toast";
 import { uploadFile, type LocalFile } from "@/lib/upload";
 
@@ -28,9 +28,6 @@ export const useSpecialDraft = create<Draft>()(
     partialize: (draft) => (Platform.OS === "web" ? { ...emptyDraft, text: draft.text } : draft),
   }),
 );
-
-/** Whether the draft is on its way. Kept outside the screen, so leaving it mid-send and coming back can't send twice. */
-export const useSpecialSending = create(() => ({ sending: false }));
 
 export function addDraftText(text: string) {
   useSpecialDraft.setState((draft) => {
@@ -79,9 +76,9 @@ const uploaded = new WeakMap<LocalFile, Id<"_storage">>();
 
 /** Uploads a draft's files, once each however many times sending is tried, and returns the messages to send. */
 export function useDraftUpload() {
-  const convex = useConvex();
+  const sendNow = useSendNow();
   async function upload(file: LocalFile) {
-    const fileId = uploaded.get(file) ?? (await uploadFile(await convex.mutation(api.specialOrders.generateUploadUrl, {}), file));
+    const fileId = uploaded.get(file) ?? (await uploadFile(await sendNow().mutation(api.specialOrders.generateUploadUrl, {}), file));
     uploaded.set(file, fileId);
     return fileId;
   }

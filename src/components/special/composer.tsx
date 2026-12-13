@@ -17,6 +17,8 @@ type Props = {
   onChange: (update: (draft: Draft) => Draft) => void;
   onSend: () => void;
   sending: boolean;
+  /** Keeps the text as it is too, for a send that must empty the draft it came from. */
+  locked?: boolean;
   /** Whether it is still too early to send, for a draft that is ready. */
   loading?: boolean;
   /** How many more photos the draft can hold, counting those already in it. */
@@ -25,7 +27,7 @@ type Props = {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-export function Composer({ draft, onChange, onSend, sending, loading = false, photoLimit, withVoice = false, ref }: Props) {
+export function Composer({ draft, onChange, onSend, sending, locked = false, loading = false, photoLimit, withVoice = false, ref }: Props) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -137,6 +139,7 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
           onChangeText={(text) => onChange((latest) => ({ ...latest, text }))}
           maxLength={MAX_TEXT}
           multiline
+          editable={!locked}
           {...webRows}
           style={[styles.input, webNoOutline, webGrowWithText]}
         />
