@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { setAudioModeAsync, useAudioRecorderState, type AudioRecorder } from "expo-audio";
+import { usePreventRemove } from "expo-router";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { AppState, Platform, Pressable, StyleSheet, View } from "react-native";
 import { MAX_VOICE_SECONDS } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { haptics } from "@/lib/haptics";
@@ -19,7 +20,10 @@ export function clock(seconds: number) {
 
 type Props = { recorder: AudioRecorder; onRecorded: (voice: VoiceFile) => void; onCancel: () => void };
 
-/** The row shown while `recorder` is recording. It stops on its own at the longest length the server takes. */
+/**
+ * The row shown while `recorder` is recording. It stops on its own at the longest length the server takes, and going back
+ * or leaving the app stops it and keeps what was said.
+ */
 export function VoiceRecorder({ recorder, onRecorded, onCancel }: Props) {
   const seconds = useAudioRecorderState(recorder, 200).durationMillis / 1000;
   const full = seconds >= MAX_VOICE_SECONDS;
@@ -39,10 +43,20 @@ export function VoiceRecorder({ recorder, onRecorded, onCancel }: Props) {
     onRecorded({ uri: recorder.uri, seconds: Math.round(length), type: web ? undefined : "audio/mp4" });
   }
 
-  const stopFull = useEffectEvent(() => void stop(true));
+  const keep = useEffectEvent(() => void stop(true));
   useEffect(() => {
-    if (full) stopFull();
+    if (full) keep();
   }, [full]);
+
+  usePreventRemove(true, () => void stop(true));
+
+  useEffect(() => {
+    if (web) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background") keep();
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     // The browser keeps the microphone on until the recorder is stopped.
