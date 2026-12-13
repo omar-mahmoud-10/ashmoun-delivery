@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -165,7 +165,7 @@ export default function AdminOrder() {
   const driverPicker = next.includes("with_driver") ? (
     <View style={styles.card}>
       <AppText variant="subtitle">اختار المندوب</AppText>
-      <DriverPicker choice={driverChoice} />
+      <DriverPicker choice={driverChoice} onManage={() => router.push("/admin/drivers")} />
     </View>
   ) : null;
 
@@ -326,7 +326,7 @@ export default function AdminOrder() {
           <View style={styles.footer}>
             <View style={[styles.footerInner, adminPage, { maxWidth: ADMIN_MAX_WIDTH - space.lg * 2 }]}>
               {error ? <AppText tone="danger">{error}</AppText> : null}
-              {forward.includes("with_driver") && driverChoice.selected === undefined ? (
+              {forward.includes("with_driver") && driverChoice.drivers.length > 0 && driverChoice.selected === undefined ? (
                 <AppText variant="caption" tone="mutedInk" style={wide ? styles.footerHint : undefined}>
                   اختار مندوب الأول
                 </AppText>

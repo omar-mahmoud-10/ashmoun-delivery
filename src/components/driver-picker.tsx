@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { AppText } from "@/components/app-text";
+import { Button } from "@/components/button";
 import { OptionRow } from "@/components/option-row";
 
 /** The drivers who can take an order, with the only one picked already when there is just one. */
@@ -14,10 +15,17 @@ export function useDriverChoice() {
   return { loading: all === undefined, drivers, selected, pick };
 }
 
-type Props = { choice: ReturnType<typeof useDriverChoice>; busyPhones?: string[] };
+type Props = { choice: ReturnType<typeof useDriverChoice>; busyPhones?: string[]; onManage: () => void };
 
-export function DriverPicker({ choice: { loading, drivers, selected, pick }, busyPhones }: Props) {
-  if (!loading && drivers.length === 0) return <AppText tone="muted">مفيش مندوبين متاحين</AppText>;
+export function DriverPicker({ choice: { loading, drivers, selected, pick }, busyPhones, onManage }: Props) {
+  if (!loading && drivers.length === 0) {
+    return (
+      <>
+        <AppText tone="mutedInk">مفيش مندوبين متاحين. شغّل واحد أو ضيف مندوب جديد.</AppText>
+        <Button kind="secondary" label="افتح المندوبين" onPress={onManage} />
+      </>
+    );
+  }
   return drivers.map((driver) => {
     const busy = busyPhones?.includes(driver.phone);
     return (

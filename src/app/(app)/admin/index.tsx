@@ -1,8 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames } from "@/convex/lib/orders";
@@ -26,7 +25,8 @@ const timeFormat = cairoFormat({
   minute: "2-digit",
 });
 
-type ListView = "active" | "special" | "done";
+const listViews = ["active", "special", "done"] as const;
+type ListView = (typeof listViews)[number];
 type NormalOrder = FunctionReturnType<typeof api.admin.orders>[number];
 type Card = { kind: "order"; order: NormalOrder } | { kind: "special"; order: SpecialOrderSummary };
 type Lists = Record<"running" | "finished", SpecialOrderSummary[] | undefined> & { orders: NormalOrder[] | undefined };
@@ -42,7 +42,9 @@ function cardsFor(view: ListView, { orders, running, finished }: Lists): Card[] 
 }
 
 export default function AdminOrders() {
-  const [view, setView] = useState<ListView>("active");
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const view = listViews.find((name) => name === tab) ?? "active";
+  const setView = (next: ListView) => router.setParams({ tab: next });
   const active = useQuery(api.admin.orders, { view: "active" });
   const done = useQuery(api.admin.orders, view === "done" ? { view: "done" } : "skip");
   const running = useQuery(api.adminSpecialOrders.list, { view: "active" });

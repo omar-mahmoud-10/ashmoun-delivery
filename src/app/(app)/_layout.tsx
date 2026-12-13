@@ -1,7 +1,6 @@
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import { Stack } from "expo-router";
 import { Platform } from "react-native";
-import { api } from "@/convex/_generated/api";
 import { sheetOptions } from "@/components/sheet";
 import { stackScreenOptions } from "@/theme";
 
@@ -10,7 +9,6 @@ export const unstable_settings = { anchor: "(tabs)" };
 
 export default function AppLayout() {
   const { isAuthenticated } = useConvexAuth();
-  const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   return (
     <Stack screenOptions={stackScreenOptions}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -21,9 +19,7 @@ export default function AppLayout() {
       <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
       <Stack.Screen name="special/new" options={{ title: "" }} />
       <Stack.Screen name="special/[id]" options={{ title: "" }} />
-      <Stack.Protected guard={me?.isAdmin ?? false}>
-        <Stack.Screen name="admin" options={{ headerShown: false }} />
-      </Stack.Protected>
+      <Stack.Screen name="admin" options={{ headerShown: false }} />
       <Stack.Screen name="product/[id]" options={sheetOptions} />
       <Stack.Screen name="sign-in" options={sheetOptions} />
       <Stack.Screen name="checkout-note" options={sheetOptions} />
