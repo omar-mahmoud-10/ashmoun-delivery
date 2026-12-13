@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { formatMinute, type WeeklyHours } from "@/convex/lib/hours";
+import { settingsPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
@@ -11,6 +12,7 @@ import { weekdays } from "@/components/shop-status";
 import { ToggleRow } from "@/components/toggle-row";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
+import { useLeaveQuestion } from "@/lib/unsaved";
 import { card, colors, fonts, radius, space } from "@/theme";
 
 type DayHours = WeeklyHours[number];
@@ -23,6 +25,7 @@ export default function SpecialOrderHours() {
   const update = useMutation(api.adminSpecialOrders.updateSettings);
   const [edited, setEdited] = useState<WeeklyHours | null>(null);
   const [saving, setSaving] = useState(false);
+  useLeaveQuestion(edited !== null, () => setEdited(null));
 
   if (settings === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
 
@@ -51,8 +54,13 @@ export default function SpecialOrderHours() {
 
   return (
     <FormScreen
+      contentStyle={settingsPage}
       footer={
-        edited !== null || settings === null ? <Button label="حفظ المواعيد" loading={saving} onPress={() => void save()} /> : undefined
+        edited !== null || settings === null ? (
+          <View style={styles.footer}>
+            <Button label="حفظ المواعيد" loading={saving} onPress={() => void save()} />
+          </View>
+        ) : undefined
       }>
       {settings === null ? (
         <View style={styles.warning}>
@@ -188,10 +196,11 @@ function TimePicker({ minute, onChange }: { minute: number; onChange: (minute: n
 }
 
 const styles = StyleSheet.create({
+  footer: { ...settingsPage, maxWidth: settingsPage.maxWidth - space.xl * 2 },
   loading: { marginTop: space.xxl },
   grow: { flex: 1 },
-  card: { ...card, width: "100%", maxWidth: 560, gap: space.md, padding: space.lg },
-  warning: { maxWidth: 560, padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
+  card: { ...card, gap: space.md, padding: space.lg },
+  warning: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
   day: { gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   time: {

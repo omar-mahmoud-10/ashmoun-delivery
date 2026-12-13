@@ -1,15 +1,16 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { MAX_SECTION_TITLE } from "@/convex/lib/home";
 import { BannerEditor } from "@/components/admin-home/banner-editor";
 import { save } from "@/components/admin-home/row-actions";
 import { SectionEditor } from "@/components/admin-home/section-editor";
-import { adminPage } from "@/components/admin-grid";
+import { settingsPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
+import { FormScreen } from "@/components/form-screen";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
@@ -67,7 +68,7 @@ export default function AdminHome() {
   const productsById = new Map<string, (typeof products)[number]>(products.map((p) => [p._id, p]));
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, adminPage, styles.narrow]}>
+    <FormScreen keyboardDismissMode="on-drag" contentStyle={settingsPage}>
       <View>
         <AppText variant="title">البانرات</AppText>
         <AppText variant="caption" tone="muted">
@@ -96,14 +97,12 @@ export default function AdminHome() {
         />
       ))}
       <NewSection />
-    </ScrollView>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
   loading: { marginTop: space.xxl },
-  content: { padding: space.lg, gap: space.md },
-  narrow: { maxWidth: 720 },
   heading: { marginTop: space.lg },
   card: { gap: space.sm, padding: space.md, ...card },
   chips: { flexDirection: "row", gap: space.sm },
