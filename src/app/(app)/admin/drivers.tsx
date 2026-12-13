@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { checkDriver, MAX_DRIVER_NAME } from "@/convex/lib/drivers";
@@ -22,10 +22,12 @@ export default function Drivers() {
   const addDriver = useMutation(api.admin.addDriver);
   const [added, setAdded] = useState(0);
 
+  if (drivers === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+
   return (
     <FormScreen contentStyle={[styles.content, adminPage]}>
       <AdminGrid>
-        {drivers?.map((driver) => (
+        {drivers.map((driver) => (
           <DriverCard key={driver._id} driver={driver} />
         ))}
       </AdminGrid>
@@ -147,7 +149,8 @@ function DriverForm({ driver, saveLabel, onSave }: DriverFormProps) {
 const styles = StyleSheet.create({
   content: { padding: space.lg, gap: space.md },
   form: { gap: space.md, width: "100%", maxWidth: 480 },
-  card: { flexGrow: 1, gap: space.md, padding: space.lg, ...card },
+  loading: { marginTop: space.xxl },
+  card: { gap: space.md, padding: space.lg, ...card },
   row: { flexDirection: "row", alignItems: "center" },
   editing: { borderColor: colors.primary },
   off: { borderStyle: "dashed", backgroundColor: colors.background },

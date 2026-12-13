@@ -6,6 +6,7 @@ import { showToast } from "@/lib/toast";
 import { colors, fonts, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
+import { webNoOutline } from "./text-field";
 
 type Props = {
   label: string;
@@ -27,7 +28,7 @@ export function NumberSetting({ label, saveLabel = `حفظ ${label}`, unit, valu
   const [refusal, setRefusal] = useState<string | null>(null);
   const parsed = Number(draft);
   const valid = draft !== "" && parsed >= min && parsed <= max && (!whole || Number.isInteger(parsed));
-  const problem = draft === undefined ? null : valid ? refusal : `اكتب رقم${whole ? " صحيح" : ""} من ${min} لـ ${max}`;
+  const problem = draft === undefined ? null : valid ? refusal : `اكتب رقم${whole ? " من غير كسور" : ""} من ${min} لـ ${max}`;
 
   async function save() {
     if (draft === undefined || !valid || saving) return;
@@ -62,7 +63,7 @@ export function NumberSetting({ label, saveLabel = `حفظ ${label}`, unit, valu
           }}
           returnKeyType="done"
           onSubmitEditing={() => void save()}
-          style={[styles.input, problem !== null && styles.invalid]}
+          style={[styles.input, problem !== null && [styles.invalid, webNoOutline]]}
         />
         <AppText tone="muted" style={styles.unit}>
           {unit}

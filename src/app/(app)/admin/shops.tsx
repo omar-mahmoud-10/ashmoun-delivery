@@ -32,6 +32,7 @@ export default function AdminShops() {
       const storageId = await uploadPhoto();
       const rejected = storageId === null ? null : await setShopPhoto({ shopId, storageId });
       if (rejected) showToast({ message: rejected, tone: "error" });
+      else if (storageId !== null) showToast({ message: "التعديل اتحفظ", icon: "checkmark-circle" });
     } catch (e) {
       showToast({ message: errorMessage(e, "الصورة ماترفعتش، جرب تاني"), tone: "error" });
     } finally {
