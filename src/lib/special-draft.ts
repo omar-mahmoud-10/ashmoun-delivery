@@ -1,0 +1,97 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useConvex } from "convex/react";
+import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { MAX_PHOTOS, type MessageContent } from "@/convex/lib/specialOrders";
+import { showToast } from "@/lib/toast";
+import { uploadFile, type LocalFile } from "@/lib/upload";
+
+export type VoiceFile = LocalFile & { seconds: number };
+export type Draft = { text: string; photos: LocalFile[]; voice: VoiceFile | null };
+
+export const emptyDraft: Draft = { text: "", photos: [], voice: null };
+
+export function isEmptyDraft({ text, photos, voice }: Draft) {
+  return text.trim() === "" && photos.length === 0 && voice === null;
+}
+
+/** The new request being written. It outlives the screen, so signing in or leaving the app keeps it. */
+export const useSpecialDraft = create<Draft>()(
+  persist(() => emptyDraft, {
+    name: "special-draft",
+    storage: createJSONStorage(() => AsyncStorage),
+    // Browser file URLs stop working after a reload.
+    partialize: (draft) => (Platform.OS === "web" ? { ...emptyDraft, text: draft.text } : draft),
+  }),
+);
+
+/** Whether the draft is on its way. Kept outside the screen, so leaving it mid-send and coming back can't send twice. */
+export const useSpecialSending = create(() => ({ sending: false }));
+
+export function addDraftText(text: string) {
+  useSpecialDraft.setState((draft) => {
+    const kept = draft.text.trim();
+    if (kept.split("\n").includes(text)) return draft;
+    return { text: kept === "" ? text : `${kept}\n${text}` };
+  });
+}
+
+/** Takes `sent` out of a draft, keeping what was added to it since. */
+export function withoutSent({ text, photos, voice }: Draft, sent: Draft): Draft {
+  return {
+    text: text.startsWith(sent.text.trim()) ? text.slice(sent.text.trim().length).trimStart() : text,
+    photos: photos.filter((photo) => !sent.photos.includes(photo)),
+    voice: voice === sent.voice ? null : voice,
+  };
+}
+
+export function addPhotos(draft: Draft, photos: LocalFile[], limit = MAX_PHOTOS): Draft {
+  return { ...draft, photos: [...draft.photos, ...photos].slice(0, limit) };
+}
+
+const localFiles = (assets: ImagePicker.ImagePickerAsset[]): LocalFile[] =>
+  assets.map(({ uri, mimeType }) => ({ uri, type: mimeType }));
+
+export async function takePhoto() {
+  if (Platform.OS !== "web" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    showToast({ message: "اسمح للتطبيق بالكاميرا من إعدادات الموبايل", tone: "error" });
+    return [];
+  }
+  const taken = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6 });
+  return taken.canceled ? [] : localFiles(taken.assets);
+}
+
+export async function pickPhotos(limit: number) {
+  const picked = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    allowsMultipleSelection: limit > 1,
+    selectionLimit: limit,
+    quality: 0.6,
+  });
+  return picked.canceled ? [] : localFiles(picked.assets);
+}
+
+const uploaded = new WeakMap<LocalFile, Id<"_storage">>();
+
+/** Uploads a draft's files, once each however many times sending is tried, and returns the messages to send. */
+export function useDraftUpload() {
+  const convex = useConvex();
+  async function upload(file: LocalFile) {
+    const fileId = uploaded.get(file) ?? (await uploadFile(await convex.mutation(api.specialOrders.generateUploadUrl, {}), file));
+    uploaded.set(file, fileId);
+    return fileId;
+  }
+
+  return async ({ text, photos, voice }: Draft) => {
+    const [photoIds, audioId] = await Promise.all([Promise.all(photos.map(upload)), voice ? upload(voice) : null]);
+    const messages: MessageContent[] = [];
+    if (photoIds.length > 0) messages.push({ kind: "photos", photoIds });
+    if (text.trim() !== "") messages.push({ kind: "text", text });
+    if (voice && audioId) messages.push({ kind: "voice", audioId, seconds: voice.seconds });
+    return messages;
+  };
+}

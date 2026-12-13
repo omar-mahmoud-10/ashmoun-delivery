@@ -46,6 +46,12 @@ export const sectionContent = v.union(
   v.object({ kind: v.literal("shops"), ids: v.array(v.id("shops")) }),
 );
 
+export const messageContent = v.union(
+  v.object({ kind: v.literal("text"), text: v.string() }),
+  v.object({ kind: v.literal("photos"), photoIds: v.array(v.id("_storage")) }),
+  v.object({ kind: v.literal("voice"), audioId: v.id("_storage"), seconds: v.number() }),
+);
+
 export default defineSchema({
   ...authTables,
   users: defineTable({
@@ -59,7 +65,8 @@ export default defineSchema({
     role: v.optional(v.union(v.literal("customer"), v.literal("admin"))),
   })
     .index("email", ["email"])
-    .index("phone", ["phone"]),
+    .index("phone", ["phone"])
+    .index("by_role", ["role"]),
 
   // Sign-in codes sent to each phone in the last hour.
   authCodeSends: defineTable({
@@ -216,4 +223,38 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_status", ["status"])
     .index("by_money_pending", ["moneyPending"]),
+
+  // One row: when customers can ask for something outside the catalog. No row means closed.
+  specialOrderSettings: defineTable({
+    hours: weeklyHours,
+    paused: v.boolean(),
+  }),
+
+  specialOrders: defineTable({
+    userId: v.id("users"),
+    customerName: v.string(),
+    customerPhone: v.string(),
+    address: v.object({ street: v.string(), location: v.optional(geoPoint) }),
+    status: orderStatus,
+    history: v.array(v.object({ status: orderStatus, at: v.number(), by: v.id("users") })),
+    driver: v.optional(v.object({ name: v.string(), phone: v.string() })),
+    price: v.optional(
+      v.object({
+        purchases: v.number(),
+        deliveryFee: v.number(),
+        etaMinutes: v.number(),
+        receiptId: v.optional(v.id("_storage")),
+      }),
+    ),
+    rating: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_status", ["status"]),
+
+  specialOrderMessages: defineTable({
+    orderId: v.id("specialOrders"),
+    from: v.union(v.literal("customer"), v.literal("staff")),
+    by: v.id("users"),
+    content: messageContent,
+  }).index("by_order", ["orderId"]),
 });

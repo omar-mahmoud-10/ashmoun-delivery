@@ -19,6 +19,8 @@ export default function AppLayout() {
       <Stack.Screen name="shop/[id]/search" options={{ presentation: Platform.OS === "web" ? "transparentModal" : "fullScreenModal", headerShown: false }} />
       <Stack.Screen name="home-section/[id]" options={{ title: "" }} />
       <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
+      <Stack.Screen name="special/new" options={{ title: "" }} />
+      <Stack.Screen name="special/[id]" options={{ title: "" }} />
       <Stack.Protected guard={me?.isAdmin ?? false}>
         <Stack.Screen name="admin" options={{ headerShown: false }} />
       </Stack.Protected>

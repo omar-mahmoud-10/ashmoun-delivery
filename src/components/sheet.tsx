@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   panel: { backgroundColor: colors.background },
   webRoot: { flex: 1, justifyContent: "flex-end" },
   scrim: { backgroundColor: colors.scrim },
-  webPanel: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  webPanel: { width: "100%", maxWidth: 640, alignSelf: "center", borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
   webTop: { height: 44, alignItems: "center", justifyContent: "center" },
   grabber: { width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border },
   close: { position: "absolute", start: space.sm, width: 44, height: 44, alignItems: "center", justifyContent: "center" },

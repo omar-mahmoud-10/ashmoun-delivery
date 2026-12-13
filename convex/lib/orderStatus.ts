@@ -20,6 +20,9 @@ export const nextStatuses: Record<OrderStatus, readonly OrderStatus[]> = {
   cancelled: [],
 };
 
+export const activeStatuses = ["created", "confirmed", "with_driver"] as const;
+export const doneStatuses = ["delivered", "returned", "cancelled"] as const;
+
 export function canTransition(from: OrderStatus, to: OrderStatus) {
   return nextStatuses[from].includes(to);
 }

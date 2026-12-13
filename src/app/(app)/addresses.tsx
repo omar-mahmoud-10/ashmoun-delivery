@@ -1,27 +1,38 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { pinnedOutside } from "@/convex/lib/deliveryArea";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Sheet } from "@/components/sheet";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
+import { useSpecialAddress } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors, radius, space } from "@/theme";
 
+type Place = Pick<Doc<"addresses">, "street" | "location">;
+
+function sameAddress(a: Place, b: Place) {
+  return a.street === b.street && a.location?.lat === b.location?.lat && a.location?.lng === b.location?.lng;
+}
+
 export default function Addresses() {
+  const { special } = useLocalSearchParams<{ special?: Id<"specialOrders"> }>();
+  const setSpecialAddress = useSpecialAddress();
   const addresses = useQuery(api.addresses.mine);
   const select = useMutation(api.addresses.select);
-  const selectedId = addresses?.[0]?._id;
+  const order = useQuery(api.specialOrders.get, special ? { orderId: special } : "skip");
+  const selectedId = (special ? addresses?.find((address) => order && sameAddress(address, order.address)) : addresses?.[0])?._id;
 
   async function pick(address: Doc<"addresses">) {
     haptics.tap();
     router.back();
     if (address._id === selectedId) return;
+    if (special) return setSpecialAddress(special, address._id);
     try {
       await select({ addressId: address._id });
       showToast(
@@ -36,7 +47,7 @@ export default function Addresses() {
 
   return (
     <Sheet
-      footer={<Button kind="secondary" label="+ عنوان جديد" onPress={() => router.replace("/address-new")} />}>
+      footer={<Button kind="secondary" label="+ عنوان جديد" onPress={() => router.replace({ pathname: "/address-new", params: { special } })} />}>
       <AppText variant="title">التوصيل إلى فين؟</AppText>
       {addresses === undefined ? <ActivityIndicator color={colors.primary} /> : null}
       {addresses?.length === 0 ? <AppText tone="muted">لسه مفيش عناوين محفوظة</AppText> : null}
@@ -67,7 +78,7 @@ export default function Addresses() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`تعديل ${address.street}`}
-                onPress={() => router.replace({ pathname: "/address/[id]", params: { id: address._id } })}
+                onPress={() => router.replace({ pathname: "/address/[id]", params: { id: address._id, special } })}
                 style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
                 <Ionicons name="pencil" size={18} color={colors.primary} />
               </Pressable>

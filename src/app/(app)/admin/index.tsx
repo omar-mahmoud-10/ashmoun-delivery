@@ -1,16 +1,22 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames } from "@/convex/lib/orders";
+import type { SpecialOrderSummary } from "@/convex/lib/specialOrderThread";
+import { priceTotal } from "@/convex/lib/specialOrders";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { PrepaidPill } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
+import { Button } from "@/components/button";
 import { StatusPill } from "@/components/order-status";
+import { StaffStatusPill } from "@/components/special/special-status";
 import { cairoFormat } from "@/lib/cairo-time";
 import { orderCode } from "@/lib/order-code";
+import { useNow } from "@/lib/use-now";
 import { card, colors, formatPrice, radius, space, type IconName } from "@/theme";
 
 const timeFormat = cairoFormat({
@@ -20,58 +26,136 @@ const timeFormat = cairoFormat({
   minute: "2-digit",
 });
 
+type ListView = "active" | "special" | "done";
+type NormalOrder = FunctionReturnType<typeof api.admin.orders>[number];
+type Card = { kind: "order"; order: NormalOrder } | { kind: "special"; order: SpecialOrderSummary };
+type Lists = Record<"running" | "finished", SpecialOrderSummary[] | undefined> & { orders: NormalOrder[] | undefined };
+
+function cardsFor(view: ListView, { orders, running, finished }: Lists): Card[] | undefined {
+  if (view === "special") return running?.map((order) => ({ kind: "special", order }));
+  if (view === "active") return orders?.map((order) => ({ kind: "order", order }));
+  if (orders === undefined || finished === undefined) return undefined;
+  return [
+    ...orders.map((order) => ({ kind: "order" as const, order })),
+    ...finished.map((order) => ({ kind: "special" as const, order })),
+  ].sort((a, b) => b.order._creationTime - a.order._creationTime);
+}
+
 export default function AdminOrders() {
-  const [view, setView] = useState<"active" | "done">("active");
-  const orders = useQuery(api.admin.orders, { view });
+  const [view, setView] = useState<ListView>("active");
+  const orders = useQuery(api.admin.orders, view === "special" ? "skip" : { view });
+  const running = useQuery(api.adminSpecialOrders.list, { view: "active" });
+  const finished = useQuery(api.adminSpecialOrders.list, view === "done" ? { view: "done" } : "skip");
+  const cards = cardsFor(view, { orders, running, finished });
 
   return (
     <ScrollView contentContainerStyle={[styles.list, adminPage]}>
       <View style={styles.header}>
         <View style={styles.segments}>
           <Segment label="طلبات شغالة" selected={view === "active"} onPress={() => setView("active")} />
+          <Segment
+            label={running?.length ? `طلبات خاصة (${running.length})` : "طلبات خاصة"}
+            selected={view === "special"}
+            onPress={() => setView("special")}
+          />
           <Segment label="خلصت" selected={view === "done"} onPress={() => setView("done")} />
         </View>
         <View style={styles.links}>
           <AdminLink icon="bicycle" label="المندوبين" onPress={() => router.push("/admin/drivers")} />
           <AdminLink icon="location" label="إعدادات التوصيل" onPress={() => router.push("/admin/delivery")} />
+          <AdminLink icon="time" label="مواعيد الطلبات الخاصة" onPress={() => router.push("/admin/special-hours")} />
           <AdminLink icon="card" label="طرق الدفع" onPress={() => router.push("/admin/payments")} />
           <AdminLink icon="storefront" label="المحلات" onPress={() => router.push("/admin/shops")} />
           <AdminLink icon="home" label="الصفحة الرئيسية" onPress={() => router.push("/admin/home")} />
         </View>
       </View>
-      {orders === undefined ? (
+      {cards === undefined ? (
         <ActivityIndicator color={colors.primary} />
-      ) : orders.length === 0 ? (
+      ) : cards.length === 0 ? (
         <AppText tone="muted">مفيش طلبات هنا</AppText>
       ) : (
         <AdminGrid>
-          {orders.map((order) => (
-            <Pressable
-              key={order._id}
-              accessibilityRole="link"
-              onPress={() => router.push({ pathname: "/admin/order/[id]", params: { id: order._id } })}
-              style={styles.card}>
-              <View style={styles.row}>
-                <AppText variant="subtitle">
-                  {orderCode(order._id)} · {shopNames(order.shops)}
-                </AppText>
-                <StatusPill status={order.status} />
-              </View>
-              <PrepaidPill order={order} />
-              <AppText variant="caption" tone="muted">
-                {order.customerName} · {timeFormat(order._creationTime)}
-              </AppText>
-              <AppText variant="caption" tone="muted" numberOfLines={1}>
-                {order.address.street}
-              </AppText>
-              <AppText variant="subtitle" tone="primary">
-                {formatPrice(order.total)}
-              </AppText>
-            </Pressable>
-          ))}
+          {cards.map((item) =>
+            item.kind === "order" ? (
+              <OrderCard key={item.order._id} order={item.order} />
+            ) : (
+              <SpecialCard key={item.order._id} order={item.order} />
+            ),
+          )}
         </AdminGrid>
       )}
     </ScrollView>
+  );
+}
+
+function OrderCard({ order }: { order: NormalOrder }) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.push({ pathname: "/admin/order/[id]", params: { id: order._id } })}
+      style={styles.card}>
+      <View style={styles.row}>
+        <AppText variant="subtitle">
+          {orderCode(order._id)} · {shopNames(order.shops)}
+        </AppText>
+        <StatusPill status={order.status} />
+      </View>
+      <PrepaidPill order={order} />
+      <AppText variant="caption" tone="muted">
+        {order.customerName} · {timeFormat(order._creationTime)}
+      </AppText>
+      <AppText variant="caption" tone="muted" numberOfLines={1}>
+        {order.address.street}
+      </AppText>
+      <AppText variant="subtitle" tone="primary">
+        {formatPrice(order.total)}
+      </AppText>
+    </Pressable>
+  );
+}
+
+function SpecialCard({ order }: { order: SpecialOrderSummary }) {
+  const now = useNow();
+  const params = { id: order._id };
+  const open = () => router.push({ pathname: "/admin/special/[id]", params });
+  return (
+    <Pressable accessibilityRole="link" onPress={open} style={styles.card}>
+      <View style={styles.row}>
+        <AppText variant="subtitle" numberOfLines={1} style={styles.flex}>
+          {order.customerName}
+        </AppText>
+        <StaffStatusPill order={order} now={now} />
+      </View>
+      <AppText numberOfLines={2}>{order.snippet}</AppText>
+      <AppText variant="caption" tone="muted" numberOfLines={1}>
+        طلب خاص {orderCode(order._id)} · {order.address.street}
+      </AppText>
+      {order.driver ? (
+        <AppText variant="caption" tone="muted">
+          المندوب {order.driver.name}
+        </AppText>
+      ) : null}
+      {order.price ? (
+        <AppText variant="subtitle" tone="primary">
+          {formatPrice(priceTotal(order.price))}
+        </AppText>
+      ) : null}
+      {order.status === "created" ? (
+        <View style={styles.actions}>
+          <Button
+            size="compact"
+            label="اقبل واختار مندوب"
+            onPress={() => router.push({ pathname: "/admin/special/[id]/accept", params })}
+          />
+          <Button kind="secondary" size="compact" label="اسأل العميل" onPress={open} />
+        </View>
+      ) : null}
+      {order.status === "confirmed" ? (
+        <View style={styles.actions}>
+          <Button size="compact" label="حط السعر" onPress={() => router.push({ pathname: "/admin/special/[id]/price", params })} />
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -104,7 +188,7 @@ const styles = StyleSheet.create({
   list: { padding: space.lg, gap: space.md },
   header: { gap: space.sm },
   links: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-  segments: { flexDirection: "row", gap: space.sm },
+  segments: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   segment: {
     minHeight: 44,
     justifyContent: "center",
@@ -122,5 +206,7 @@ const styles = StyleSheet.create({
     padding: space.lg,
     ...card,
   },
+  flex: { flex: 1 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: "auto", paddingTop: space.xs },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm },
 });

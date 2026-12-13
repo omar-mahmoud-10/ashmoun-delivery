@@ -293,10 +293,13 @@ async function photo(ctx: MutationCtx, images: Images, image: string | undefined
   return imageUrl === null ? {} : { imageId, imageUrl };
 }
 
-/** Inserts delivery settings and drivers when missing, then the categories, shops and menus. */
+/** Inserts delivery settings, special-order hours and drivers when missing, then the categories, shops and menus. */
 export async function insertCatalog(ctx: MutationCtx, { categories, shops, drivers }: SeedCatalog, images: Images = new Map()) {
   if ((await ctx.db.query("deliverySettings").first()) === null) {
     await ctx.db.insert("deliverySettings", { fee: 10, paused: false, minutes: 15 });
+  }
+  if ((await ctx.db.query("specialOrderSettings").first()) === null) {
+    await ctx.db.insert("specialOrderSettings", { hours: everyDay(h(10), h(0)), paused: false });
   }
   const categoryIds = new Map<string, Id<"categories">>();
   for (const [sortOrder, { key, name, image }] of categories.entries()) {

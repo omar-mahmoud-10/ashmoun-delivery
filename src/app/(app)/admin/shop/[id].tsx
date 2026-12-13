@@ -16,7 +16,7 @@ import { ToggleRow } from "@/components/toggle-row";
 import { Unavailable } from "@/components/unavailable";
 import { errorMessage } from "@/lib/errors";
 import { prepayProblem } from "@/lib/payment";
-import { usePhotoUpload } from "@/lib/upload-photo";
+import { usePhotoUpload } from "@/lib/upload";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
 
 export default function AdminShopMenu() {

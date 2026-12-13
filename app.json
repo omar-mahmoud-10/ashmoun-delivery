@@ -58,9 +58,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "بنستخدم صورك عشان تحط صورة للمحل أو الأكلة.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "photosPermission": "بنستخدم صورك عشان تبعت صورة للحاجة اللي عايزها، أو تحط صورة لمحل أو أكلة.",
+          "cameraPermission": "بنستخدم الكاميرا عشان تصوّر الحاجة اللي عايزها وتبعتها لنا.",
+          "microphonePermission": "بنستخدم المايك عشان تسجل طلبك بصوتك."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "بنستخدم المايك عشان تسجل طلبك بصوتك.",
+          "enableBackgroundPlayback": false
         }
       ],
       [
