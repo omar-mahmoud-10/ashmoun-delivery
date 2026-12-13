@@ -17,7 +17,6 @@ type Props = {
   onChange: (update: (draft: Draft) => Draft) => void;
   onSend: () => void;
   sending: boolean;
-  /** Keeps the text as it is too, for a send that must empty the draft it came from. */
   locked?: boolean;
   /** Whether it is still too early to send, for a draft that is ready. */
   loading?: boolean;
