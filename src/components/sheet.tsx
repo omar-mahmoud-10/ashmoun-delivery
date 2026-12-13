@@ -3,6 +3,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from "react";
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type KeyboardMetrics } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useToastClearance } from "@/lib/toast";
 import { colors, radius, space } from "@/theme";
 
 const web = Platform.OS === "web";
@@ -57,6 +58,8 @@ export function Sheet({ children, footer }: Props) {
   const keyboardInset = androidKeyboard ? height - androidKeyboard.screenY : 0;
   const lift = Math.max(0, Math.min(height - insets.top - panelHeight, keyboardInset) - insets.bottom);
   const footerInset = androidKeyboard ? keyboardInset - lift : insets.bottom;
+  const [footerHeight, setFooterHeight] = useState(0);
+  useToastClearance(footer ? lift + footerHeight - (ios ? 0 : insets.bottom) + space.sm : 0);
 
   useEffect(() => {
     if (keyboardHeight > 0) requestAnimationFrame(() => scroll.current?.scrollToEnd());
@@ -115,7 +118,9 @@ export function Sheet({ children, footer }: Props) {
           {children}
         </ScrollView>
       </Body>
-      <View style={[styles.footer, footer ? styles.footerLine : null, { paddingBottom: (ios ? 0 : footerInset) + space.md }]}>
+      <View
+        onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+        style={[styles.footer, footer ? styles.footerLine : null, { paddingBottom: (ios ? 0 : footerInset) + space.md }]}>
         {footer}
       </View>
     </View>
