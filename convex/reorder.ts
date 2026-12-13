@@ -19,14 +19,14 @@ export const lines = query({
 
     const lines = [];
     const leftOut: string[] = [];
-    const changed: { productId: Id<"products">; name: string }[] = [];
+    const changed: { productId: Id<"products">; shopId: Id<"shops">; name: string }[] = [];
     for (const item of order.items) {
       const [shop, product] = await Promise.all([ctx.db.get(item.shopId), ctx.db.get(item.productId)]);
       const selections = item.selections ?? (item.optionsLabel === "" ? [] : null);
       const priced = product?.available && selections ? priceLine(product, selections) : null;
       if (shop === null || product === null || selections === null || priced?.kind !== "ok") {
         leftOut.push(item.name);
-        if (shop !== null && product?.available) changed.push({ productId: product._id, name: item.name });
+        if (shop !== null && product?.available) changed.push({ productId: product._id, shopId: shop._id, name: item.name });
         continue;
       }
       lines.push({

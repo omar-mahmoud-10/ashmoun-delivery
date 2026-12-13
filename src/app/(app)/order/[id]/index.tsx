@@ -60,15 +60,24 @@ function endedNote(order: Order) {
 
 const SLOW_CONFIRM_MS = 10 * 60_000;
 
+function confirmIsSlow(order: Order, now: number) {
+  return order.status === "created" && order.payment.timing === "door" && now - order._creationTime >= SLOW_CONFIRM_MS;
+}
+
+function arrivalIsLate(order: Order, now: number) {
+  const arrival = expectedArrival(order);
+  return arrival !== null && isLate(arrival, now);
+}
+
 function heroNote(order: Order, now: number) {
   const names = shopNames(order.shops);
   switch (order.status) {
     case "created":
       return order.payment.timing === "prepaid"
         ? `${formatPrice(leftToTransfer(order.payment, order.total))} · ${methodNames[order.payment.method]}`
-        : now - order._creationTime < SLOW_CONFIRM_MS
-          ? "في العادة بياخد دقيقتين"
-          : "التأكيد اتأخر عن العادي، وطلبك لسه معانا";
+        : confirmIsSlow(order, now)
+          ? "التأكيد اتأخر عن العادي، وطلبك لسه معانا"
+          : "في العادة بياخد دقيقتين";
     case "delivered": {
       const at = order.history.findLast((h) => h.status === "delivered")?.at;
       return at === undefined ? names : `${timeFormat(at)} · ${names}`;
@@ -91,13 +100,14 @@ function heroNote(order: Order, now: number) {
   }
 }
 
-function helpTitle(order: Order) {
+function helpTitle(order: Order, now: number) {
   const { status, payment } = order;
   if (payment.timing === "prepaid") {
     const { state } = payment.transfer;
     const short = state === "awaiting" && arrivals(payment).length > 0;
     if (state === "sent" || state === "not_found" || short || refundDue(order) > 0) return "مشكلة في التحويل؟";
   }
+  if (confirmIsSlow(order, now)) return "التأكيد اتأخر؟";
   return status === "confirmed" || status === "with_driver" ? "محتاج تغير حاجة في الطلب؟" : null;
 }
 
@@ -188,7 +198,7 @@ export default function OrderTracking() {
   const driver = order.status === "with_driver" ? order.driver : undefined;
   const reordering = pendingId === order._id;
   const payment = paymentLine(order);
-  const help = helpTitle(order);
+  const help = helpTitle(order, now);
   const doorTransfer =
     order.status === "with_driver" && order.payment.timing === "door" && order.payment.method !== "cash"
       ? order.payment.method
@@ -233,7 +243,7 @@ export default function OrderTracking() {
           <AppText variant="title" tone="onPrimary" accessibilityRole="header">
             {look.title}
           </AppText>
-          <AppText tone="onPrimary" style={styles.heroNote}>
+          <AppText tone="onPrimary" style={[styles.heroNote, arrivalIsLate(order, now) && styles.heroNoteLate]}>
             {heroNote(order, now)}
           </AppText>
         </View>
@@ -256,7 +266,11 @@ export default function OrderTracking() {
                         {shop.name}
                       </AppText>
                     ) : null}
-                    <StarRating rating={shop.rating} onRate={(stars) => rate({ orderId: order._id, shopId: shop.shopId, stars })} />
+                    <StarRating
+                      label={`تقييم ${shop.name}`}
+                      rating={shop.rating}
+                      onRate={(stars) => rate({ orderId: order._id, shopId: shop.shopId, stars })}
+                    />
                   </View>
                 ))}
               </View>
@@ -449,6 +463,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.85)",
   },
   heroNote: { opacity: 0.9, textAlign: "center" },
+  heroNoteLate: { opacity: 1, fontFamily: fonts.bold },
   body: { padding: space.lg, gap: space.md },
   card: { gap: space.sm, padding: space.lg, ...card },
   center: { alignItems: "center" },

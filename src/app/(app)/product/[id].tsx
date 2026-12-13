@@ -22,7 +22,7 @@ import { colors, formatPrice, radius, space } from "@/theme";
 type Selected = Record<string, string[]>;
 
 export default function Product() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const data = useQuery(api.catalog.product, { productId: id });
   const [selected, setSelected] = useState<Selected>({});
   const [quantity, setQuantity] = useState(1);
@@ -79,7 +79,8 @@ export default function Product() {
       unitPrice: priced.unitPrice,
       quantity,
     });
-    if (router.canGoBack()) router.back();
+    if (from === "reorder") router.dismissTo("/cart");
+    else if (router.canGoBack()) router.back();
     else router.replace({ pathname: "/shop/[id]", params: { id: shop._id } });
   }
 

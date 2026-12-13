@@ -19,11 +19,19 @@ function missingNotes(leftOut: string[], changed: Lines["changed"]) {
   for (const { name } of changed) gone.splice(gone.indexOf(name), 1);
   return [
     ...(gone.length > 0 ? [`${gone.join("، ")} ${gone.length === 1 ? "مش متاح" : "مش متاحين"} دلوقتي`] : []),
-    ...(reworded.size > 0 ? [`اختيارات ${[...reworded].join("، ")} اتغيرت، اختار تاني`] : []),
+    ...(reworded.size > 0 ? [`اختيارات ${[...reworded].join("، ")} اتغيرت`] : []),
   ];
 }
 
-const openDish = (id: Id<"products">) => router.push({ pathname: "/product/[id]", params: { id } });
+function chooseAgain(changed: Lines["changed"]) {
+  const [first, ...rest] = changed;
+  if (first === undefined) return undefined;
+  const { productId, shopId } = first;
+  const onPress = rest.every((other) => other.productId === productId)
+    ? () => router.push({ pathname: "/product/[id]", params: { id: productId, from: "reorder" } })
+    : () => router.push({ pathname: "/shop/[id]", params: { id: shopId, dish: productId } });
+  return { label: "اختار", onPress };
+}
 
 export function useOrderAgain() {
   const convex = useConvex();
@@ -35,9 +43,9 @@ export function useOrderAgain() {
     try {
       const { lines, leftOut, changed = [], hadNotes }: Reorder = await convex.query(api.reorder.lines, { orderId });
       const missing = missingNotes(leftOut, changed);
-      const action = changed.length > 0 ? { label: "اختار", onPress: () => openDish(changed[0].productId) } : undefined;
+      const action = chooseAgain(changed);
       if (lines.length === 0) {
-        showToast({ message: changed.length > 0 ? missing.join(" · ") : "مفيش حاجة من الطلب ده متاحة دلوقتي", tone: "error", action });
+        showToast(action ? { message: missing.join(" · "), action } : { message: "مفيش حاجة من الطلب ده متاحة دلوقتي", tone: "error" });
         return;
       }
       haptics.tap();
