@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { useState, type ComponentRef, type Ref } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Order } from "@/convex/lib/orders";
@@ -14,9 +14,9 @@ import { OptionRow } from "./option-row";
 import { ReceivingAccount } from "./receiving-account";
 import { TextField } from "./text-field";
 
-type Props = { order: Order; payment: Prepaid; switchTo: TransferMethod[] };
+type Props = { order: Order; payment: Prepaid; switchTo: TransferMethod[]; formRef: Ref<ComponentRef<typeof View>> };
 
-export function TransferCard({ order, payment, switchTo }: Props) {
+export function TransferCard({ order, payment, switchTo, formRef }: Props) {
   const [editing, setEditing] = useState(false);
   const [switching, setSwitching] = useState(false);
   const { transfer, method } = payment;
@@ -106,6 +106,7 @@ export function TransferCard({ order, payment, switchTo }: Props) {
       )}
       <SenderForm
         key={`${method}-${arrived}`}
+        ref={formRef}
         order={order}
         payment={payment}
         reported={transfer.state === "awaiting" ? arrivals(payment).at(-1)?.sender : transfer.sender}
@@ -158,6 +159,7 @@ function ChangeMethod({ order, method, switchTo, switching, onSwitching }: Chang
 }
 
 type SenderFormProps = {
+  ref: Ref<ComponentRef<typeof View>>;
   order: Order;
   payment: Prepaid;
   reported: string | undefined;
@@ -166,7 +168,7 @@ type SenderFormProps = {
   disabled: boolean;
 };
 
-function SenderForm({ order, payment, reported, onDone, canGoBack, disabled }: SenderFormProps) {
+function SenderForm({ ref, order, payment, reported, onDone, canGoBack, disabled }: SenderFormProps) {
   const reportTransfer = useMutation(api.orders.reportTransfer);
   const ownNumber = payment.method === "wallet" ? order.customerPhone : "";
   const [own, setOwn] = useState(ownNumber !== "" && (reported === undefined || reported === ownNumber));
@@ -191,7 +193,7 @@ function SenderForm({ order, payment, reported, onDone, canGoBack, disabled }: S
   }
 
   return (
-    <View style={styles.card}>
+    <View ref={ref} style={styles.card}>
       <AppText variant="subtitle">حوّلت منين؟</AppText>
       {ownNumber ? (
         <View style={styles.options} accessibilityRole="radiogroup">

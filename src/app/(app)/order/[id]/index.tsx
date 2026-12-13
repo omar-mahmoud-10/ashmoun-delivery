@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
@@ -172,6 +172,17 @@ export default function OrderTracking() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const now = useNow();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const transferForm = useRef<ComponentRef<typeof View>>(null);
+
+  // The system scrolls only the focused field into view, which leaves the form's button behind the keyboard.
+  function showWholeForm({ nativeEvent: { layout } }: LayoutChangeEvent) {
+    const content = scroll.current?.getInnerViewRef();
+    if (!content || !Keyboard.isVisible()) return;
+    transferForm.current?.measureLayout(content, (_x, y, _width, height) => {
+      scroll.current?.scrollTo({ y: y + height + space.md - layout.height });
+    });
+  }
 
   if (!isLoading && !isAuthenticated) {
     return <SignedOut icon="receipt" title="سجل الدخول عشان تشوف طلبك" message="الطلب محفوظ في حسابك، سجل بنفس الرقم." />;
@@ -211,7 +222,11 @@ export default function OrderTracking() {
 
   return (
     <KeyboardFrame>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroll}
+        onLayout={showWholeForm}
+        contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
+        keyboardShouldPersistTaps="handled">
         <Stack.Screen
           options={{
             title: `طلب ${orderCode(order._id)}`,
@@ -242,7 +257,7 @@ export default function OrderTracking() {
           ) : null}
 
           {order.payment.timing === "prepaid" ? (
-            <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} />
+            <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} formRef={transferForm} />
           ) : null}
 
           {order.status === "delivered" ? (
