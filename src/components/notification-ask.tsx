@@ -11,7 +11,7 @@ export function NotificationAsk() {
   return (
     <View style={styles.card}>
       <Ionicons name="notifications" size={22} color={colors.primary} />
-      <AppText style={styles.text}>فعّل الإشعارات عشان نعرّفك أول ما طلبك يتأكد ويطلع مع المندوب.</AppText>
+      <AppText style={styles.text}>فعّل الإشعارات عشان نعرّفك بكل جديد في طلبك.</AppText>
       <Button size="compact" label="فعّل" accessibilityLabel="فعّل الإشعارات" onPress={ask} />
     </View>
   );

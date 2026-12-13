@@ -20,10 +20,7 @@ export function clock(seconds: number) {
 
 type Props = { recorder: AudioRecorder; onRecorded: (voice: VoiceFile) => void; onCancel: () => void };
 
-/**
- * The row shown while `recorder` is recording. It stops on its own at the longest length the server takes, and going back
- * or leaving the app stops it and keeps what was said.
- */
+/** The row shown while `recorder` is recording. It stops on its own at the longest length the server takes. */
 export function VoiceRecorder({ recorder, onRecorded, onCancel }: Props) {
   const seconds = useAudioRecorderState(recorder, 200).durationMillis / 1000;
   const full = seconds >= MAX_VOICE_SECONDS;

@@ -6,9 +6,10 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { offerSettings } from "@/lib/permissions";
 
 let deviceToken: string | null = null;
 
@@ -46,9 +47,8 @@ function useRegisterDevice() {
 }
 
 /**
- * Registers a device that already allows notifications for order-status pushes, under whoever is signed in, and opens the
- * order when a push is tapped, including the tap that launched a closed app. Customers are asked on their order's page
- * ({@link useNotificationAsk}); admins don't get there, so they are asked here.
+ * Registers a device that already allows notifications for order-status pushes, and opens the order when a push is tapped,
+ * including the tap that launched a closed app. Only admins are asked to allow them here; see {@link useNotificationAsk}.
  */
 export function usePushNotifications(userId: Id<"users"> | undefined, isAdmin: boolean) {
   const register = useRegisterDevice();
@@ -69,7 +69,6 @@ export function usePushNotifications(userId: Id<"users"> | undefined, isAdmin: b
   }, [userId, lastResponse]);
 }
 
-/** Whether the phone can still be asked to allow notifications, and the call that asks. */
 export function useNotificationAsk() {
   const register = useRegisterDevice();
   const [needed, setNeeded] = useState(false);
@@ -77,17 +76,26 @@ export function useNotificationAsk() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     Notifications.getPermissionsAsync()
-      .then(({ granted, canAskAgain }) => setNeeded(!granted && canAskAgain))
+      .then(({ granted }) => setNeeded(!granted))
       .catch(() => {});
   }, []);
 
-  function ask() {
-    register({ ask: true })
-      .catch(() => {})
-      .finally(() => setNeeded(false));
+  async function ask() {
+    setNeeded(false);
+    const before = await Notifications.getPermissionsAsync();
+    await register({ ask: true });
+    const after = await Notifications.getPermissionsAsync();
+    // Android also reports "can't ask again" after Back on its question, so only a second such answer means it is blocked.
+    if (after.granted || after.canAskAgain || before.canAskAgain) return;
+    offerSettings({ title: "الإشعارات مقفولة", message: "افتحها للتطبيق من إعدادات الموبايل عشان نعرّفك بكل جديد في طلبك." });
+    const returning = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      returning.remove();
+      register({ ask: false }).catch(() => {});
+    });
   }
 
-  return { needed, ask };
+  return { needed, ask: () => void ask().catch(() => {}) };
 }
 
 export function useSignOut() {

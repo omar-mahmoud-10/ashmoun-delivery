@@ -3,7 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { ActivityIndicator, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
@@ -174,13 +174,14 @@ export default function OrderTracking() {
   const now = useNow();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const transferForm = useRef<ComponentRef<typeof View>>(null);
+  const viewportHeight = useRef(0);
 
   // The system scrolls only the focused field into view, which leaves the form's button behind the keyboard.
-  function showWholeForm({ nativeEvent: { layout } }: LayoutChangeEvent) {
+  function showWholeForm() {
     const content = scroll.current?.getInnerViewRef();
     if (!content || !Keyboard.isVisible()) return;
     transferForm.current?.measureLayout(content, (_x, y, _width, height) => {
-      scroll.current?.scrollTo({ y: y + height + space.md - layout.height });
+      scroll.current?.scrollTo({ y: y + height + space.md - viewportHeight.current });
     });
   }
 
@@ -224,7 +225,11 @@ export default function OrderTracking() {
     <KeyboardFrame>
       <ScrollView
         ref={scroll}
-        onLayout={showWholeForm}
+        onLayout={({ nativeEvent: { layout } }) => {
+          viewportHeight.current = layout.height;
+          showWholeForm();
+        }}
+        onContentSizeChange={showWholeForm}
         contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
         keyboardShouldPersistTaps="handled">
         <Stack.Screen
@@ -249,16 +254,13 @@ export default function OrderTracking() {
         </View>
 
         <View style={styles.body}>
-          {isActive(order.status) ? (
-            <>
-              <OrderSteps status={order.status} steps={orderSteps} />
-              <NotificationAsk />
-            </>
-          ) : null}
+          {isActive(order.status) ? <OrderSteps status={order.status} steps={orderSteps} /> : null}
 
           {order.payment.timing === "prepaid" ? (
             <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} formRef={transferForm} />
           ) : null}
+
+          {isActive(order.status) ? <NotificationAsk /> : null}
 
           {order.status === "delivered" ? (
             <>
