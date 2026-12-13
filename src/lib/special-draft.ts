@@ -44,8 +44,8 @@ export function addDraftText(text: string) {
 export function withoutSent({ text, photos, voice }: Draft, sent: Draft): Draft {
   return {
     text: text.startsWith(sent.text.trim()) ? text.slice(sent.text.trim().length).trimStart() : text,
-    photos: photos.filter((photo) => !sent.photos.includes(photo)),
-    voice: voice === sent.voice ? null : voice,
+    photos: photos.filter(({ uri }) => !sent.photos.some((photo) => photo.uri === uri)),
+    voice: voice?.uri === sent.voice?.uri ? null : voice,
   };
 }
 

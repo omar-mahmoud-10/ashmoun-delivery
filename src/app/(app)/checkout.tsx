@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { Redirect, router, Stack, useIsFocused } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
+import { Redirect, router, Stack, useFocusEffect, useIsFocused, useNavigation } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
@@ -16,19 +17,24 @@ import { PaymentPicker } from "@/components/payment-picker";
 import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
-import { haptics } from "@/lib/haptics";
+import { useOffline } from "@/lib/offline";
+import { isPending, sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { paymentFor } from "@/lib/payment";
+import { cartPlaced } from "@/lib/placed-order";
+import { useSendNow } from "@/lib/send-now";
 import { showToast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { card, colors, formatPrice, space } from "@/theme";
+
+const DOUBLE_TAP_MS = 700;
 
 export default function Checkout() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const lines = useCart((s) => s.lines);
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
-  const [placed, setPlaced] = useState(false);
   const hasCart = lines.length > 0;
+  const [openedEmpty] = useState(!hasCart);
   const needsSignIn = hasCart && !isLoading && (!isAuthenticated || (me !== undefined && !me?.name));
   const signInOpened = useRef(false);
   const focused = useIsFocused();
@@ -48,11 +54,11 @@ export default function Checkout() {
     openAddress();
   }, [focused, needsAddress, addresses?.length]);
 
-  if (!placed && !hasCart) return <Redirect href="/cart" />;
-  if (isLoading || (isAuthenticated && me === undefined)) return <Loading />;
+  if (openedEmpty) return <Redirect href="/cart" />;
+  if (!hasCart || isLoading || (isAuthenticated && me === undefined)) return <Loading />;
   if (!isAuthenticated || !me?.name) return <SignInStep />;
   if (addresses === undefined) return <Loading />;
-  return <Review address={addresses[0]} onPlaced={() => setPlaced(true)} />;
+  return <Review address={addresses[0]} />;
 }
 
 function Loading() {
@@ -124,43 +130,48 @@ function SignInStep() {
   );
 }
 
-function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; onPlaced: () => void }) {
-  const { lines, note, clear } = useCart();
-  const place = useMutation(api.orders.place);
+function Review({ address }: { address: Doc<"addresses"> | undefined }) {
+  const { lines, note } = useCart();
+  const sendNow = useSendNow();
+  const offline = useOffline();
+  const attempt = useOrderAttempts((s) => s.cart);
+  const pending = isPending(attempt);
+  const navigation = useNavigation();
   const quote = useCartQuote();
   const priced = quote?.kind === "ok" ? quote : undefined;
   const outside = address !== undefined && pinnedOutside(address);
   const problem = cartProblem(quote, useNow()) ?? (outside ? "عنوانك بره منطقة التوصيل، اختار عنوان تاني" : null);
   const [error, setError] = useState<string | null>(null);
-  const [placing, setPlacing] = useState(false);
   const total = priced?.total;
   const [picked, setPicked] = useState<PaymentMethod | null>(null);
   const payment = priced ? paymentFor(priced.payment, picked) : null;
   const notedLines = lines.filter((l) => l.note);
 
+  const appearedAt = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      appearedAt.current = Date.now();
+    }, []),
+  );
+
   async function submit() {
-    if (address === undefined || total === undefined || payment === null || placing) return;
+    if (Date.now() - appearedAt.current < DOUBLE_TAP_MS) return;
+    if (address === undefined || priced === undefined || payment === null || pending) return;
+    if (offline) return setError("مفيش إنترنت، طلبك لسه ماتبعتش. أكده لما النت يرجع");
     setError(null);
-    setPlacing(true);
+    const items = lines.map((l) => ({ productId: l.productId, quantity: l.quantity, selections: l.selections, note: l.note }));
+    const order = { addressId: address._id, note, items, expectedTotal: priced.total, payment };
     try {
-      const orderId = await place({
-        addressId: address._id,
-        note,
-        items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, selections: l.selections, note: l.note })),
-        expectedTotal: total,
-        payment,
+      const orderId = await sendOrder("cart", JSON.stringify({ items, note }), (key) =>
+        sendNow().mutation(api.orders.place, { ...order, key }),
+      );
+      const shops = priced.shops.length > 1 ? "للمحلات" : "للمحل";
+      cartPlaced(orderId, {
+        atCheckout: navigation.isFocused(),
+        message: payment.timing === "door" ? `طلبك وصل ${shops}` : undefined,
       });
-      onPlaced();
-      haptics.success();
-      clear();
-      router.dismissAll();
-      router.push({ pathname: "/order/[id]", params: { id: orderId } });
-      if (payment.timing === "door") {
-        showToast({ message: (priced?.shops.length ?? 0) > 1 ? "طلبك وصل للمحلات" : "طلبك وصل للمحل", icon: "checkmark-circle" });
-      }
     } catch (e) {
-      setError(errorMessage(e));
-      setPlacing(false);
+      if (e instanceof ConvexError) setError(errorMessage(e));
     }
   }
 
@@ -168,7 +179,11 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
     <FormScreen
       footer={
         <>
-          {problem ?? error ? <AppText tone="danger">{problem ?? error}</AppText> : null}
+          {attempt?.state === "unconfirmed" ? (
+            <AppText tone="mutedInk">{STILL_CHECKING}</AppText>
+          ) : problem ?? error ? (
+            <AppText tone="danger">{problem ?? error}</AppText>
+          ) : null}
           {address ? (
             <Button
               label={
@@ -178,7 +193,7 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
                     ? `اطلب وحوّل ${formatPrice(total)}`
                     : `تأكيد الطلب · ${formatPrice(total)}`
               }
-              loading={placing}
+              loading={pending}
               disabled={total === undefined || payment === null || problem !== null}
               onPress={submit}
             />
@@ -197,7 +212,7 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
             </AppText>
             <AppText variant="subtitle">{address.street}</AppText>
           </View>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/addresses")} hitSlop={8} style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" disabled={pending} onPress={() => router.push("/addresses")} hitSlop={8} style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
             <AppText variant="subtitle" tone="primaryInk">
               تغيير
             </AppText>
@@ -240,7 +255,7 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
         </View>
       )}
 
-      <NoteCard />
+      <NoteCard disabled={pending} />
 
       {notedLines.length > 0 ? (
         <View style={styles.card}>
@@ -281,12 +296,12 @@ function clearNote() {
   });
 }
 
-function NoteCard() {
+function NoteCard({ disabled }: { disabled: boolean }) {
   const note = useCart((s) => s.note).replace(/\s+/g, " ").trim();
 
   return (
     <View style={[styles.card, styles.noteCard]}>
-      <Pressable accessibilityRole="button" onPress={openNote} style={({ pressed }) => [styles.note, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="button" disabled={disabled} onPress={openNote} style={({ pressed }) => [styles.note, pressed && styles.pressed]}>
         <Ionicons name="chatbox-ellipses" size={22} color={colors.primary} />
         {note ? (
           <View style={styles.flex}>
@@ -310,6 +325,7 @@ function NoteCard() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="امسح الملاحظة"
+          disabled={disabled}
           onPress={clearNote}
           style={({ pressed }) => [styles.removeNote, pressed && styles.pressed]}>
           <Ionicons name="close" size={22} color={colors.mutedInk} />

@@ -20,6 +20,7 @@ import { OfflineBar } from "@/components/offline-bar";
 import { ToastHost } from "@/components/toast-host";
 import { useCart } from "@/lib/cart";
 import { useOffline } from "@/lib/offline";
+import { useOrderAttempts } from "@/lib/order-attempt";
 import { usePushNotifications } from "@/lib/push";
 import { useSpecialDraft } from "@/lib/special-draft";
 import { colors, stackScreenOptions } from "@/theme";
@@ -43,7 +44,7 @@ const secureStorage = {
   removeItem: SecureStore.deleteItemAsync,
 };
 
-const savedStores = [useCart, useSpecialDraft];
+const savedStores = [useCart, useSpecialDraft, useOrderAttempts];
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

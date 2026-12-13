@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useCart } from "./cart";
+import { cartIsWaiting, useCart } from "./cart";
 import { errorMessage } from "./errors";
 import { haptics } from "./haptics";
 import { showToast } from "./toast";
@@ -18,7 +18,7 @@ export function useOrderAgain() {
   const [pendingId, setPendingId] = useState<Id<"orders"> | null>(null);
 
   async function orderAgain(orderId: Id<"orders">) {
-    if (pendingId !== null) return;
+    if (pendingId !== null || cartIsWaiting()) return;
     setPendingId(orderId);
     try {
       const { lines, leftOut, hadNotes } = await convex.query(api.reorder.lines, { orderId });

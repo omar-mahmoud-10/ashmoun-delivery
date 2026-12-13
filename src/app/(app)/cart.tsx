@@ -14,6 +14,7 @@ import { DishNote } from "@/components/dish-note";
 import { PhotoBox } from "@/components/photo-box";
 import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, shopUnavailable, useCart, useCartQuote, type CartShop } from "@/lib/cart";
+import { isPending, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { useToastClearance } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { colors, fonts, formatPrice, space } from "@/theme";
@@ -23,6 +24,7 @@ const UPSELL_COUNT = 6;
 export default function Cart() {
   const lines = useCart((s) => s.lines);
   const quote = useCartQuote();
+  const pending = useOrderAttempts((s) => isPending(s.cart));
   const now = useNow();
   const [footerHeight, setFooterHeight] = useState(0);
   const [inCartOnOpen] = useState(() => new Set(lines.map((l) => l.productId)));
@@ -61,10 +63,14 @@ export default function Cart() {
         />
       </ScrollView>
       <View style={styles.footer} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
-        {problem ? <AppText tone="danger">{problem}</AppText> : null}
+        {pending ? (
+          <AppText tone="mutedInk">{STILL_CHECKING}</AppText>
+        ) : problem ? (
+          <AppText tone="danger">{problem}</AppText>
+        ) : null}
         <Button
           label={priced ? `إتمام الطلب · ${formatPrice(priced.total)}` : "إتمام الطلب"}
-          disabled={!priced || problem !== null}
+          disabled={!priced || problem !== null || pending}
           onPress={() => router.push("/checkout")}
         />
       </View>
