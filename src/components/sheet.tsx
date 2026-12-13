@@ -49,6 +49,7 @@ export function Sheet({ children, footer }: Props) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const keyboardHeight = keyboard?.height ?? 0;
   const [panelHeight, setPanelHeight] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
   const [opener] = useState(() => (web && document.activeElement instanceof HTMLElement ? document.activeElement : null));
   const androidKeyboard = android && panelHeight > 0 ? keyboard : null;
   // react-native-screens lifts an Android sheet by min(room above it, keyboard) minus the nav bar, and doesn't lift it
@@ -100,18 +101,20 @@ export function Sheet({ children, footer }: Props) {
           </>
         ) : null}
       </View>
-      <View collapsable={false} style={styles.body}>
+      <Body>
         <ScrollView
           ref={scroll}
           keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={!scrolled}
+          onScroll={android ? (e) => setScrolled(e.nativeEvent.contentOffset.y >= 2 * ANDROID_OVERFLOW) : undefined}
           onContentSizeChange={() => {
             if (keyboardHeight > 0) scroll.current?.scrollToEnd();
           }}
           style={{ flexGrow: 0, maxHeight: height * 0.7 - (ios ? keyboardHeight : 0) }}
-          contentContainerStyle={styles.content}>
+          contentContainerStyle={[styles.content, android && styles.androidContent]}>
           {children}
         </ScrollView>
-      </View>
+      </Body>
       <View style={[styles.footer, footer ? styles.footerLine : null, { paddingBottom: (ios ? 0 : footerInset) + space.md }]}>
         {footer}
       </View>
@@ -129,6 +132,29 @@ export function Sheet({ children, footer }: Props) {
       />
       {panel}
     </View>
+  );
+}
+
+// An Android ScrollView with nothing to scroll ignores drags, so a short sheet couldn't be pulled closed by its content.
+const ANDROID_OVERFLOW = 1;
+
+/**
+ * Android's bottom sheet takes any drag that starts outside a nested-scrolling view, and a drag handed up by one moves the
+ * sheet as soon as the content reaches its top. So this still outer view keeps the drags inside, and the sheet's own
+ * ScrollView hands a drag up only when it starts at the top: scrolling back never closes the sheet, pulling down does.
+ */
+function Body({ children }: PropsWithChildren) {
+  if (!android) {
+    return (
+      <View collapsable={false} style={styles.body}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <ScrollView nestedScrollEnabled scrollEnabled={false} style={styles.androidBody} contentContainerStyle={styles.body}>
+      {children}
+    </ScrollView>
   );
 }
 
@@ -163,7 +189,9 @@ const styles = StyleSheet.create({
   close: { position: "absolute", start: space.sm, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.6 },
   body: { flexShrink: 1 },
+  androidBody: { flexGrow: 0, flexShrink: 1 },
   content: { padding: space.xl, paddingTop: space.lg, gap: space.xl },
+  androidContent: { marginBottom: -ANDROID_OVERFLOW },
   footer: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.sm },
   footerLine: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
 });
