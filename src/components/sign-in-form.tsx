@@ -43,7 +43,14 @@ type Step = { kind: "phone"; sent?: Sent } | ({ kind: "code"; resent: boolean } 
 
 const SENT_KEY = "sign-in-sent";
 // A phone browser can reload the page while the customer is away reading the message.
-let lastSent: Sent | null = Platform.OS === "web" ? JSON.parse(sessionStorage.getItem(SENT_KEY) ?? "null") : null;
+let lastSent = Platform.OS === "web" ? storedSent() : null;
+
+function storedSent(): Sent | null {
+  const stored: unknown = JSON.parse(sessionStorage.getItem(SENT_KEY) ?? "null");
+  if (typeof stored !== "object" || stored === null || !("phone" in stored) || !("sentAt" in stored)) return null;
+  const { phone, sentAt } = stored;
+  return typeof phone === "string" && typeof sentAt === "number" ? { phone, sentAt } : null;
+}
 
 function rememberSent(sent: Sent | null) {
   lastSent = sent;
