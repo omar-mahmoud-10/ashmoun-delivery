@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Redirect, router, Stack, useFocusEffect, useIsFocused, useNavigation } from "expo-router";
+import { router, Stack, useFocusEffect, useIsFocused, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
@@ -18,7 +18,7 @@ import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
 import { useOffline } from "@/lib/offline";
-import { isPending, sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { paymentFor } from "@/lib/payment";
 import { cartPlaced } from "@/lib/placed-order";
 import { useSendNow } from "@/lib/send-now";
@@ -34,12 +34,17 @@ export default function Checkout() {
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
   const hasCart = lines.length > 0;
-  const [openedEmpty] = useState(!hasCart);
   const needsSignIn = hasCart && !isLoading && (!isAuthenticated || (me !== undefined && !me?.name));
   const signInOpened = useRef(false);
   const focused = useIsFocused();
   const needsAddress = hasCart && isAuthenticated && Boolean(me?.name) && addresses?.length === 0;
   const addressOpened = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (useCart.getState().lines.length === 0) router.dismissTo("/cart");
+    }, []),
+  );
 
   useEffect(() => {
     if (!needsSignIn || signInOpened.current) return;
@@ -54,7 +59,6 @@ export default function Checkout() {
     openAddress();
   }, [focused, needsAddress, addresses?.length]);
 
-  if (openedEmpty) return <Redirect href="/cart" />;
   if (!hasCart || isLoading || (isAuthenticated && me === undefined)) return <Loading />;
   if (!isAuthenticated || !me?.name) return <SignInStep />;
   if (addresses === undefined) return <Loading />;
@@ -135,7 +139,7 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
   const sendNow = useSendNow();
   const offline = useOffline();
   const attempt = useOrderAttempts((s) => s.cart);
-  const pending = isPending(attempt);
+  const pending = attempt !== null;
   const navigation = useNavigation();
   const quote = useCartQuote();
   const priced = quote?.kind === "ok" ? quote : undefined;
@@ -162,7 +166,7 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
     const items = lines.map((l) => ({ productId: l.productId, quantity: l.quantity, selections: l.selections, note: l.note }));
     const order = { addressId: address._id, note, items, expectedTotal: priced.total, payment };
     try {
-      const orderId = await sendOrder("cart", JSON.stringify({ items, note }), (key) =>
+      const orderId = await sendOrder("cart", (key) =>
         sendNow().mutation(api.orders.place, { ...order, key }),
       );
       const shops = priced.shops.length > 1 ? "للمحلات" : "للمحل";
