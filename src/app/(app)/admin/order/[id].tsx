@@ -325,22 +325,22 @@ export default function AdminOrder() {
         </ScrollView>
         {forward.length > 0 || error ? (
           <Footer>
-              {error ? <AppText tone="danger">{error}</AppText> : null}
-              {forward.includes("with_driver") && driverChoice.drivers.length > 0 && driverChoice.selected === undefined ? (
-                <AppText variant="caption" tone="mutedInk" style={wide ? styles.footerHint : undefined}>
-                  اختار مندوب الأول
-                </AppText>
-              ) : null}
-              {forward.map((status) => (
-                <Button
-                  key={status}
-                  style={wide ? styles.footerButton : undefined}
-                  label={status === "delivered" && asksHowPaid ? "استلمت الفلوس وسلّمت الطلب" : actionLabels[status]}
-                  loading={busy === status}
-                  disabled={busy !== null || (status === "with_driver" && driverChoice.selected === undefined)}
-                  onPress={() => void move(status)}
-                />
-              ))}
+            {error ? <AppText tone="danger">{error}</AppText> : null}
+            {forward.includes("with_driver") && driverChoice.drivers.length > 0 && driverChoice.selected === undefined ? (
+              <AppText variant="caption" tone="mutedInk" style={wide ? styles.footerHint : undefined}>
+                اختار مندوب الأول
+              </AppText>
+            ) : null}
+            {forward.map((status) => (
+              <Button
+                key={status}
+                style={wide ? styles.footerButton : undefined}
+                label={status === "delivered" && asksHowPaid ? "استلمت الفلوس وسلّمت الطلب" : actionLabels[status]}
+                loading={busy === status}
+                disabled={busy !== null || (status === "with_driver" && driverChoice.selected === undefined)}
+                onPress={() => void move(status)}
+              />
+            ))}
           </Footer>
         ) : null}
       </KeyboardFrame>
