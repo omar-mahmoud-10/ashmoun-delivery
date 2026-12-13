@@ -220,10 +220,15 @@ function StepView({ step, back = false, children }: PropsWithChildren<{ step: nu
   const slide = back ? FadeInRight : FadeInLeft;
   const form = useRef<ComponentRef<typeof View>>(null);
 
-  // Reanimated keeps an entering view hidden on web while it mounts, and a browser can't focus a hidden field.
+  // On web, Reanimated hides an entering view until its animation starts, and a browser can't focus a hidden field.
   useEffect(() => {
     const element: unknown = form.current;
-    if (Platform.OS === "web" && element instanceof HTMLElement) element.querySelector("input")?.focus();
+    if (Platform.OS !== "web" || !(element instanceof HTMLElement)) return;
+    const focusField = () => element.querySelector("input")?.focus();
+    focusField();
+    if (element.contains(document.activeElement)) return;
+    element.addEventListener("animationstart", focusField, { once: true });
+    return () => element.removeEventListener("animationstart", focusField);
   }, [step]);
 
   return (
