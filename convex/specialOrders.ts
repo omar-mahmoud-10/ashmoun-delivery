@@ -5,6 +5,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import { readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { isShopOpen } from "./lib/hours";
+import { closeOrderKey, requireOpenKey } from "./lib/orderKeys";
 import { canCustomerCancel } from "./lib/orderStatus";
 import { requireUser } from "./lib/session";
 import {
@@ -57,13 +58,14 @@ function placedWith(ctx: QueryCtx, userId: Id<"users">, key: string) {
     .first();
 }
 
-/** Whether the request sent with `key` arrived, for an app that never got the answer. Null when signed out. */
-export const placed = query({
+/** The request sent with `key`, for an app that never got the answer. Null means it never arrived, and is refused if it still does. */
+export const settle = mutation({
   args: { key: v.string() },
   handler: async (ctx, { key }) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
-    return { orderId: (await placedWith(ctx, userId, key))?._id ?? null };
+    const user = await requireUser(ctx);
+    const order = await placedWith(ctx, user._id, key);
+    if (order === null) await closeOrderKey(ctx, user._id, key);
+    return order?._id ?? null;
   },
 });
 
@@ -76,8 +78,11 @@ export const place = mutation({
   },
   handler: async (ctx, { addressId, messages, key }) => {
     const user = await requireUser(ctx);
-    const existing = key === undefined ? null : await placedWith(ctx, user._id, key);
-    if (existing !== null) return existing._id;
+    if (key !== undefined) {
+      const existing = await placedWith(ctx, user._id, key);
+      if (existing !== null) return existing._id;
+      await requireOpenKey(ctx, user._id, key);
+    }
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await deliveryAddress(ctx, user._id, addressId);
     if ((await readDelivery(ctx)).paused) throw new ConvexError("التوصيل واقف دلوقتي");

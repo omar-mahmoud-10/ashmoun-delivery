@@ -255,6 +255,11 @@ export default defineSchema({
     .index("by_user_place_key", ["userId", "placeKey"])
     .index("by_status", ["status"]),
 
+  closedOrderKeys: defineTable({
+    userId: v.id("users"),
+    key: v.string(),
+  }).index("by_user_key", ["userId", "key"]),
+
   specialOrderMessages: defineTable({
     orderId: v.id("specialOrders"),
     from: v.union(v.literal("customer"), v.literal("staff")),

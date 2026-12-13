@@ -1,26 +1,29 @@
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useMutation } from "convex/react";
 import { router, usePathname } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { orderMissing, useOrderAttempts, type OrderKind } from "@/lib/order-attempt";
+import { useOrderAttempts, type OrderKind } from "@/lib/order-attempt";
 import { cartPlaced, specialPlaced } from "@/lib/placed-order";
+import { emptyDraft } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
 
 const screens = { cart: "/checkout", special: "/special/new" } as const;
 
-/** Asks the server about orders sent without hearing back, from any screen and after a restart. */
+const useUnconfirmedKey = (kind: OrderKind) =>
+  useOrderAttempts((s) => (s[kind]?.state === "unconfirmed" ? s[kind].key : null));
+
 export function OrderCheck() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const signedOut = !isLoading && !isAuthenticated;
-  const cart = useOrderAttempts((s) => (s.cart?.state === "unconfirmed" ? s.cart : null));
-  const special = useOrderAttempts((s) => (s.special?.state === "unconfirmed" ? s.special : null));
-  const cartAnswer = useQuery(api.orders.placed, cart && isAuthenticated ? { key: cart.key } : "skip");
-  const specialAnswer = useQuery(api.specialOrders.placed, special && isAuthenticated ? { key: special.key } : "skip");
+  const cartKey = useUnconfirmedKey("cart");
+  const specialKey = useUnconfirmedKey("special");
+  const settleCart = useMutation(api.orders.settle);
+  const settleSpecial = useMutation(api.specialOrders.settle);
   const path = usePathname();
 
   const sayMissing = useEffectEvent((kind: OrderKind) => {
-    orderMissing(kind);
+    useOrderAttempts.setState({ [kind]: null });
     const screen = screens[kind];
     showToast({
       message: "طلبك ماوصلش، ابعته تاني",
@@ -28,30 +31,30 @@ export function OrderCheck() {
       action: path === screen ? undefined : { label: "كمل", onPress: () => router.push(screen) },
     });
   });
-  const openCartOrder = useEffectEvent((orderId: Id<"orders">) =>
-    cartPlaced(orderId, { atCheckout: path === screens.cart, message: "طلبك وصل" }),
-  );
-  const openSpecialOrder = useEffectEvent((orderId: Id<"specialOrders">) => {
-    if (special) specialPlaced(orderId, JSON.parse(special.contents), { atRequest: path === screens.special });
+  const cartSettled = useEffectEvent((key: string, orderId: Id<"orders"> | null) => {
+    if (useOrderAttempts.getState().cart?.key !== key) return;
+    if (orderId) cartPlaced(orderId, { atCheckout: path === screens.cart, message: "طلبك وصل" });
+    else sayMissing("cart");
+  });
+  const specialSettled = useEffectEvent((key: string, orderId: Id<"specialOrders"> | null) => {
+    const attempt = useOrderAttempts.getState().special;
+    if (attempt?.key !== key) return;
+    if (orderId) specialPlaced(orderId, attempt.draft ?? emptyDraft, { atRequest: path === screens.special });
+    else sayMissing("special");
   });
 
   useEffect(() => {
-    if (!cartAnswer) return;
-    if (cartAnswer.orderId) openCartOrder(cartAnswer.orderId);
-    else sayMissing("cart");
-  }, [cartAnswer]);
+    if (cartKey && isAuthenticated) void settleCart({ key: cartKey }).then((orderId) => cartSettled(cartKey, orderId));
+  }, [cartKey, isAuthenticated, settleCart]);
 
   useEffect(() => {
-    if (!specialAnswer) return;
-    if (specialAnswer.orderId) openSpecialOrder(specialAnswer.orderId);
-    else sayMissing("special");
-  }, [specialAnswer]);
+    if (specialKey && isAuthenticated) void settleSpecial({ key: specialKey }).then((orderId) => specialSettled(specialKey, orderId));
+  }, [specialKey, isAuthenticated, settleSpecial]);
 
   useEffect(() => {
-    if (!signedOut) return;
-    if (cart) orderMissing("cart");
-    if (special) orderMissing("special");
-  }, [signedOut, cart, special]);
+    if (signedOut && cartKey) useOrderAttempts.setState({ cart: null });
+    if (signedOut && specialKey) useOrderAttempts.setState({ special: null });
+  }, [signedOut, cartKey, specialKey]);
 
   return null;
 }

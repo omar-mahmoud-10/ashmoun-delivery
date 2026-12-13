@@ -94,7 +94,7 @@ describe("orders.place", () => {
     await expect(asUser.mutation(api.orders.place, { ...args, expectedTotal: 104 })).rejects.toThrow("الإجمالي اتغير");
   });
 
-  test("places one order per key for the customer who sent it, even when the retry would be refused", async () => {
+  test("places one order per key for the customer who sent it, and none once it has said the order never arrived", async () => {
     const { t, asUser, otherId, addressId, otherAddressId, milk } = await setup();
     const args = { addressId, note: "", items: [line(milk)], key: "k1" };
     const orderId = await place(asUser, args);
@@ -103,9 +103,12 @@ describe("orders.place", () => {
     await t.run((ctx) => ctx.db.patch(milk, { available: true }));
     expect(await place(asUser, { ...args, key: "k2" })).not.toBe(orderId);
 
+    expect(await asUser.mutation(api.orders.settle, { key: "late" })).toBeNull();
+    await expect(place(asUser, { ...args, key: "late" })).rejects.toThrow("ماتسجلش");
+
     const asOther = t.withIdentity({ subject: `${otherId}|session` });
-    expect(await asOther.query(api.orders.placed, { key: "k1" })).toEqual({ orderId: null });
     expect(await place(asOther, { ...args, addressId: otherAddressId })).not.toBe(orderId);
+    expect(await asUser.mutation(api.orders.settle, { key: "k1" })).toBe(orderId);
     expect(await asUser.query(api.orders.mine, {})).toHaveLength(2);
   });
 

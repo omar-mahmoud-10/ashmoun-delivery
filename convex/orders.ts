@@ -5,6 +5,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { normalizeOrder, updateOrder, type Order } from "./lib/orders";
+import { closeOrderKey, requireOpenKey } from "./lib/orderKeys";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
 import {
@@ -190,13 +191,14 @@ function placedWith(ctx: QueryCtx, userId: Id<"users">, key: string) {
     .first();
 }
 
-/** Whether the order sent with `key` arrived, for an app that never got the answer. Null when signed out. */
-export const placed = query({
+/** The order sent with `key`, for an app that never got the answer. Null means it never arrived, and is refused if it still does. */
+export const settle = mutation({
   args: { key: v.string() },
   handler: async (ctx, { key }) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
-    return { orderId: (await placedWith(ctx, userId, key))?._id ?? null };
+    const user = await requireUser(ctx);
+    const order = await placedWith(ctx, user._id, key);
+    if (order === null) await closeOrderKey(ctx, user._id, key);
+    return order?._id ?? null;
   },
 });
 
@@ -215,8 +217,11 @@ export const place = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    const existing = args.key === undefined ? null : await placedWith(ctx, user._id, args.key);
-    if (existing !== null) return existing._id;
+    if (args.key !== undefined) {
+      const existing = await placedWith(ctx, user._id, args.key);
+      if (existing !== null) return existing._id;
+      await requireOpenKey(ctx, user._id, args.key);
+    }
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await ctx.db.get(args.addressId);
     if (address === null || address.userId !== user._id) throw new ConvexError("العنوان غير موجود");

@@ -14,7 +14,7 @@ import { DishNote } from "@/components/dish-note";
 import { PhotoBox } from "@/components/photo-box";
 import { PriceSummary } from "@/components/price-summary";
 import { cartProblem, cartShops, pricedLines, shopUnavailable, useCart, useCartQuote, type CartShop } from "@/lib/cart";
-import { isPending, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { useToastClearance } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { colors, fonts, formatPrice, space } from "@/theme";
@@ -24,7 +24,7 @@ const UPSELL_COUNT = 6;
 export default function Cart() {
   const lines = useCart((s) => s.lines);
   const quote = useCartQuote();
-  const pending = useOrderAttempts((s) => isPending(s.cart));
+  const pending = useOrderAttempts((s) => s.cart !== null);
   const now = useNow();
   const [footerHeight, setFooterHeight] = useState(0);
   const [inCartOnOpen] = useState(() => new Set(lines.map((l) => l.productId)));
@@ -83,7 +83,6 @@ type ShopGroup = ReturnType<typeof cartShops>[number];
 
 type ShopLinesProps = ShopGroup & {
   priced: ReturnType<typeof pricedLines>;
-  /** Why each line that can't be ordered can't be, by its place in the quote. */
   badLines: Map<number, string>;
   now: number;
 };

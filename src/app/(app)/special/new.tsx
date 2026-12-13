@@ -15,7 +15,7 @@ import { Composer } from "@/components/special/composer";
 import { Bubble, SystemLine } from "@/components/special/thread";
 import { errorMessage } from "@/lib/errors";
 import { useOffline } from "@/lib/offline";
-import { isPending, sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { specialPlaced } from "@/lib/placed-order";
 import { useSendNow } from "@/lib/send-now";
 import { isEmptyDraft, useDraftUpload, useSpecialDraft } from "@/lib/special-draft";
@@ -42,7 +42,7 @@ export default function NewSpecialOrder() {
   const offline = useOffline();
   const upload = useDraftUpload();
   const attempt = useOrderAttempts((s) => s.special);
-  const pending = isPending(attempt);
+  const pending = attempt !== null;
   const navigation = useNavigation();
   const signingIn = useRef(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -71,8 +71,10 @@ export default function NewSpecialOrder() {
     if (pending) return;
     if (offline) return showToast({ message: "مفيش إنترنت، طلبك لسه ماتبعتش. ابعته لما النت يرجع", tone: "error" });
     try {
-      const orderId = await sendOrder("special", JSON.stringify(draft), async (key) =>
-        sendNow().mutation(api.specialOrders.place, { addressId: address._id, messages: await upload(draft), key }),
+      const orderId = await sendOrder(
+        "special",
+        async (key) => sendNow().mutation(api.specialOrders.place, { addressId: address._id, messages: await upload(draft), key }),
+        draft,
       );
       specialPlaced(orderId, draft, { atRequest: navigation.isFocused() });
     } catch (e) {
@@ -113,7 +115,7 @@ export default function NewSpecialOrder() {
         )
       }>
       <Stack.Screen options={{ title: "اطلب أي حاجة" }} />
-      {address ? <AddressLine address={address} onChange={() => router.push("/addresses")} /> : null}
+      {address ? <AddressLine address={address} onChange={pending ? undefined : () => router.push("/addresses")} /> : null}
       <Bubble own={false}>
         <AppText>أهلًا! قول لنا محتاج إيه، ومنين لو عايزه من محل معين. اكتب أو صوّر أو سجل بصوتك، وإحنا نشتريه ونجيبه لك.</AppText>
       </Bubble>
