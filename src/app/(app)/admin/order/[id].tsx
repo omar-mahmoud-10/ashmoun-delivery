@@ -106,12 +106,13 @@ export default function AdminOrder() {
   async function move(status: OrderStatus) {
     if (!order) return;
     if (status === "cancelled" || status === "returned") {
+      const due = refundDue({ ...order, status });
       const sure = await confirm({
         title: `${statusLabels[status]}؟`,
         message: [
           `الطلب ${orderCode(order._id)} من ${shopNames(order.shops)}.`,
-          order.payment.timing === "prepaid" && order.payment.transfer.state === "received"
-            ? `العميل دافع، وهتلاقي هنا ${formatPrice(refundDue({ ...order, status }))} لازم ترجعهم.`
+          due > 0
+            ? `العميل دافع، وهتلاقي هنا ${formatPrice(due)} لازم ترجعهم.`
             : "",
         ]
           .filter(Boolean)

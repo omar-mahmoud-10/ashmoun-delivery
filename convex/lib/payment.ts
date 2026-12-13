@@ -24,6 +24,8 @@ export const paymentChoice = v.union(
   v.object({ timing: v.literal("prepaid"), method: transferMethod }),
 );
 
+const arrivedMoney = v.object({ sender: v.string(), amount: v.number() });
+
 const transfer = v.union(
   v.object({ state: v.literal("awaiting") }),
   v.object({ state: v.literal("sent"), sender: v.string(), at: v.number() }),
@@ -33,11 +35,22 @@ const transfer = v.union(
 
 export const orderPayment = v.union(
   v.object({ timing: v.literal("door"), method: paymentMethod, paidBy: v.optional(paymentMethod) }),
-  v.object({ timing: v.literal("prepaid"), method: transferMethod, transfer, refunded: v.number() }),
+  v.object({
+    timing: v.literal("prepaid"),
+    method: transferMethod,
+    transfer,
+    /** Transfers that arrived before the one `transfer` is about. The amount in `received` counts them too. */
+    earlier: v.optional(v.array(arrivedMoney)),
+    refunded: v.number(),
+    /** Who each part of `refunded` went back to. */
+    refunds: v.optional(v.array(arrivedMoney)),
+  }),
 );
 
 export type PaymentChoice = Infer<typeof paymentChoice>;
 export type OrderPayment = Infer<typeof orderPayment>;
+export type Prepaid = Extract<OrderPayment, { timing: "prepaid" }>;
+export type ArrivedMoney = Infer<typeof arrivedMoney>;
 
 export const receivingAccount = v.object({ on: v.boolean(), account: v.string() });
 export const shopTransfers = v.object({ wallet: v.boolean(), instapay: v.boolean() });
@@ -47,6 +60,11 @@ type ShopTransferChoice = { transfers?: Infer<typeof shopTransfers> };
 export function acceptedTransfers(shop: ShopTransferChoice) {
   return shop.transfers ?? { wallet: true, instapay: true };
 }
+
+export const badSender: Record<TransferMethod, string> = {
+  wallet: "رقم الموبايل غير صحيح",
+  instapay: "عنوان إنستاباي غير صحيح",
+};
 
 export const MAX_PREPAY_LIMIT = 100_000;
 export const MAX_TRANSFER = 1_000_000;
@@ -85,14 +103,50 @@ export function paymentOptions(
 
 export type PaymentOptions = ReturnType<typeof paymentOptions>;
 
+export function offeredTransfers({ transfers }: Pick<PaymentOptions, "transfers">) {
+  return transfers.filter((t) => t.refusedBy.length === 0).map((t) => t.method);
+}
+
 export function roundMoney(amount: number) {
   return Math.round(amount * 100) / 100;
 }
 
+export function arrivals({ transfer, earlier = [] }: Prepaid): ArrivedMoney[] {
+  if (transfer.state !== "received") return [...earlier];
+  return [...earlier, { sender: transfer.sender, amount: roundMoney(transfer.amount - sumMoney(earlier)) }];
+}
+
+export function arrivedTotal({ transfer, earlier = [] }: Prepaid) {
+  return transfer.state === "received" ? transfer.amount : sumMoney(earlier);
+}
+
+function sumMoney(money: ArrivedMoney[]) {
+  return roundMoney(money.reduce((sum, { amount }) => sum + amount, 0));
+}
+
+export function leftToTransfer(payment: Prepaid, total: number) {
+  return roundMoney(total - arrivedTotal(payment));
+}
+
 export function refundDue({ payment, status, total }: { payment: OrderPayment; status: OrderStatus; total: number }) {
-  if (payment.timing !== "prepaid" || payment.transfer.state !== "received") return 0;
+  if (payment.timing !== "prepaid") return 0;
   const owed = status === "cancelled" || status === "returned" ? 0 : total;
-  return Math.max(0, roundMoney(payment.transfer.amount - payment.refunded - owed));
+  return Math.max(0, roundMoney(arrivedTotal(payment) - payment.refunded - owed));
+}
+
+/** Who gets the money back, starting from whoever sent last. */
+export function refundTargets(order: { payment: Prepaid; status: OrderStatus; total: number }): ArrivedMoney[] {
+  const held = new Map<string, number>();
+  for (const { sender, amount } of arrivals(order.payment).reverse()) held.set(sender, (held.get(sender) ?? 0) + amount);
+  for (const { sender, amount } of order.payment.refunds ?? []) held.set(sender, (held.get(sender) ?? 0) - amount);
+  let due = refundDue(order);
+  return [...held]
+    .map(([sender, amount]) => {
+      const back = roundMoney(Math.min(due, amount));
+      due -= back;
+      return { sender, amount: back };
+    })
+    .filter(({ amount }) => amount > 0);
 }
 
 export function isMoneyPending(order: { payment: OrderPayment; status: OrderStatus; total: number }) {

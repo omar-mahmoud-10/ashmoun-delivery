@@ -1,5 +1,6 @@
 import {
   methodNames,
+  offeredTransfers,
   type PaymentChoice,
   type PaymentMethod,
   type PaymentOptions,
@@ -17,10 +18,6 @@ export const accountLabels: Record<TransferMethod, string> = {
   wallet: "رقم المحفظة",
   instapay: "عنوان إنستاباي",
 };
-
-export function offeredTransfers({ transfers }: PaymentOptions) {
-  return transfers.filter((t) => t.refusedBy.length === 0).map((t) => t.method);
-}
 
 export function paymentFor(options: PaymentOptions, picked: PaymentMethod | null): PaymentChoice | null {
   const transfers = offeredTransfers(options);

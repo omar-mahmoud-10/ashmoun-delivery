@@ -4,15 +4,20 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
-import { normalizeOrder, updateOrder } from "./lib/orders";
+import { normalizeOrder, updateOrder, type Order } from "./lib/orders";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
 import {
+  arrivals,
+  arrivedTotal,
+  badSender,
   methodNames,
   normalizeAccount,
+  offeredTransfers,
   paymentChoice,
   paymentOptions,
   readPayments,
+  transferMethod,
   type OrderPayment,
   type PaymentChoice,
   type PaymentOptions,
@@ -178,6 +183,14 @@ export const place = mutation({
   },
 });
 
+async function switchableMethods(ctx: QueryCtx, { payment, status, shops, total }: Order) {
+  if (status !== "created" || payment.timing !== "prepaid") return [];
+  if (payment.transfer.state !== "awaiting" || arrivals(payment).length > 0) return [];
+  const current = await Promise.all(shops.map((s) => ctx.db.get(s.shopId)));
+  const options = paymentOptions(await readPayments(ctx), current.filter((s) => s !== null), total);
+  return offeredTransfers(options).filter((method) => method !== payment.method);
+}
+
 export const get = query({
   args: { orderId: v.string() },
   handler: async (ctx, args) => {
@@ -185,7 +198,8 @@ export const get = query({
     const orderId = ctx.db.normalizeId("orders", args.orderId);
     const order = userId === null || orderId === null ? null : await ctx.db.get(orderId);
     if (order === null || order.userId !== userId) return null;
-    return normalizeOrder(order);
+    const current = normalizeOrder(order);
+    return { ...current, switchableMethods: await switchableMethods(ctx, current) };
   },
 });
 
@@ -204,7 +218,12 @@ export const mine = query({
 });
 
 export const reportTransfer = mutation({
-  args: { orderId: v.id("orders"), sender: v.string() },
+  args: {
+    orderId: v.id("orders"),
+    sender: v.string(),
+    /** The money the customer saw recorded, so a report that crosses an admin's record never asks to count it again. */
+    arrivedBefore: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const order = await ctx.db.get(args.orderId);
@@ -212,11 +231,27 @@ export const reportTransfer = mutation({
     const { payment } = normalizeOrder(order);
     if (payment.timing !== "prepaid") throw new ConvexError("الطلب ده بيتدفع لما المندوب يوصل");
     if (payment.transfer.state === "received") throw new ConvexError("تحويلك وصل واتأكد خلاص");
-    const sender = normalizeAccount(payment.method, args.sender);
-    if (sender === null) {
-      throw new ConvexError(payment.method === "wallet" ? "رقم الموبايل غير صحيح" : "عنوان إنستاباي غير صحيح");
+    const arrived = arrivedTotal(payment);
+    if (arrived !== (args.arrivedBefore ?? 0)) {
+      throw new ConvexError(`وصل ${arrived} ج.م من تحويلك خلاص، راجع الباقي. لو مش ظاهر حدّث التطبيق`);
     }
+    const sender = normalizeAccount(payment.method, args.sender);
+    if (sender === null) throw new ConvexError(badSender[payment.method]);
     await updateOrder(ctx, order, { payment: { ...payment, transfer: { state: "sent", sender, at: Date.now() } } });
+  },
+});
+
+export const changeTransferMethod = mutation({
+  args: { orderId: v.id("orders"), method: transferMethod },
+  handler: async (ctx, { orderId, method }) => {
+    const user = await requireUser(ctx);
+    const doc = await ctx.db.get(orderId);
+    if (doc === null || doc.userId !== user._id) throw new ConvexError("الطلب غير موجود");
+    const order = normalizeOrder(doc);
+    if (order.payment.timing !== "prepaid" || !(await switchableMethods(ctx, order)).includes(method)) {
+      throw new ConvexError("مينفعش تغير طريقة التحويل دلوقتي");
+    }
+    await updateOrder(ctx, doc, { payment: { ...order.payment, method } });
   },
 });
 

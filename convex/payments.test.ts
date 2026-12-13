@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { refundDue, type PaymentChoice } from "./lib/payment";
+import { refundDue, refundTargets, type PaymentChoice } from "./lib/payment";
 import schema from "./schema";
 import { seedTestCatalog } from "./test.catalog";
 import { modules } from "./test.setup";
@@ -97,11 +97,8 @@ test("a prepaid order starts only after its money arrives, and what is owed back
   const shrunkId = await place([milk, rings], 82, prepaid);
   await asAdmin.mutation(api.admin.removeShop, { orderId: shrunkId, shopId: burger });
   const lateReport = await report(shrunkId);
-  const review = (arrived: number | null) =>
-    asAdmin.mutation(api.admin.reviewTransfer, { orderId: shrunkId, arrived, reportedAt: lateReport });
-  await expect(review(30)).rejects.toThrow("52");
-  await review(null);
-  await review(82);
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: shrunkId, arrived: null, reportedAt: lateReport });
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId: shrunkId, arrived: 82, reportedAt: lateReport });
   expect(refundDue(await read(shrunkId))).toBe(30);
 
   const cancelledId = await place([milk, rings], 82, prepaid);
@@ -110,6 +107,68 @@ test("a prepaid order starts only after its money arrives, and what is owed back
   await asAdmin.mutation(api.admin.reviewTransfer, { orderId: cancelledId, arrived: 50, reportedAt });
   const cancelled = await read(cancelledId);
   expect([cancelled.status, refundDue(cancelled)]).toEqual(["cancelled", 50]);
+});
+
+test("money that arrives short or unreported is kept, counted once, and goes back to whoever sent it", async () => {
+  const { asAdmin, asCustomer, place, read, report, milk, rings, burger } = await setup();
+  await asAdmin.mutation(api.payments.update, { limit: 60, wallet: { on: true, account: WALLET } });
+  const placeShort = async () => {
+    const orderId = await place([milk, rings], 82, prepaid);
+    await asAdmin.mutation(api.admin.reviewTransfer, { orderId, arrived: 60.5, reportedAt: await report(orderId) });
+    return orderId;
+  };
+  const record = (orderId: Id<"orders">, arrived: number, arrivedBefore: number) =>
+    asAdmin.mutation(api.admin.recordTransfer, { orderId, method: "wallet", sender: "01212345678", arrived, arrivedBefore });
+
+  const targets = async (id: Id<"orders">) => {
+    const { payment, ...order } = await read(id);
+    return payment.timing === "prepaid" ? refundTargets({ ...order, payment }) : [];
+  };
+
+  const orderId = await placeShort();
+  expect(await read(orderId)).toMatchObject({ status: "created", payment: { transfer: { state: "awaiting" } } });
+  await expect(report(orderId)).rejects.toThrow("60.5");
+  await expect(record(orderId, 21.5, 0)).rejects.toThrow("اتغيرت");
+  await record(orderId, 21.5, 60.5);
+  expect(await read(orderId)).toMatchObject({ status: "confirmed", payment: { transfer: { amount: 82 } } });
+  await asAdmin.mutation(api.admin.setStatus, { orderId, status: "cancelled" });
+  expect(await targets(orderId)).toEqual([
+    { sender: "01212345678", amount: 21.5 },
+    { sender: "01012345678", amount: 60.5 },
+  ]);
+
+  const coveredId = await placeShort();
+  await asAdmin.mutation(api.admin.removeShop, { orderId: coveredId, shopId: burger });
+  const covered = await read(coveredId);
+  expect([covered.status, refundDue(covered)]).toEqual(["confirmed", 8.5]);
+  await asAdmin.mutation(api.admin.recordRefund, { orderId: coveredId, amount: 8.5 });
+  await record(coveredId, 21.5, 60.5);
+  expect(await targets(coveredId)).toEqual([{ sender: "01212345678", amount: 21.5 }]);
+
+  const reportedId = await placeShort();
+  await asCustomer.mutation(api.orders.reportTransfer, { orderId: reportedId, sender: "01012345678", arrivedBefore: 60.5 });
+  const reported = await read(reportedId);
+  if (reported.payment.timing !== "prepaid" || reported.payment.transfer.state !== "sent") throw new Error("not reported");
+  const review = { orderId: reportedId, arrived: 82, reportedAt: reported.payment.transfer.at };
+  await expect(asAdmin.mutation(api.admin.reviewTransfer, review)).rejects.toThrow("اتغيرت");
+  await asCustomer.mutation(api.orders.cancel, { orderId: reportedId });
+  expect(refundDue(await read(reportedId))).toBe(60.5);
+});
+
+test("the customer switches the transfer method only before any money, and only to one every shop takes", async () => {
+  const { asAdmin, asCustomer, place, read, report, milk, rings, burger } = await setup();
+  const instapay = { on: true, account: "hatly@instapay" };
+  await asAdmin.mutation(api.payments.update, { limit: 60, wallet: { on: true, account: WALLET }, instapay });
+  const orderId = await place([milk, rings], 82, prepaid);
+  const change = (method: "wallet" | "instapay") => asCustomer.mutation(api.orders.changeTransferMethod, { orderId, method });
+
+  await asAdmin.mutation(api.adminCatalog.setShopTransfer, { shopId: burger, method: "instapay", accepts: false });
+  await expect(change("instapay")).rejects.toThrow("مينفعش");
+  await asAdmin.mutation(api.adminCatalog.setShopTransfer, { shopId: burger, method: "instapay", accepts: true });
+  await change("instapay");
+  expect((await read(orderId)).payment).toMatchObject({ method: "instapay" });
+  await report(orderId, "sara@instapay");
+  await expect(change("wallet")).rejects.toThrow("مينفعش");
 });
 
 test("an order that chose a transfer at the door can't be delivered without saying how it was paid", async () => {

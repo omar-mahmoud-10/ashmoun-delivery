@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Order } from "@/convex/lib/orders";
-import type { OrderPayment } from "@/convex/lib/payment";
+import { arrivals, arrivedTotal, leftToTransfer, methodNames, type Prepaid, type TransferMethod } from "@/convex/lib/payment";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -14,12 +14,15 @@ import { OptionRow } from "./option-row";
 import { ReceivingAccount } from "./receiving-account";
 import { TextField } from "./text-field";
 
-type Prepaid = Extract<OrderPayment, { timing: "prepaid" }>;
+type Props = { order: Order; payment: Prepaid; switchTo: TransferMethod[] };
 
-export function TransferCard({ order, payment }: { order: Order; payment: Prepaid }) {
+export function TransferCard({ order, payment, switchTo }: Props) {
   const [editing, setEditing] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const { transfer, method } = payment;
+  const arrived = arrivedTotal(payment);
   const cancelled = order.status === "cancelled";
+  const left = formatPrice(leftToTransfer(payment, order.total));
 
   if (transfer.state === "received") return null;
 
@@ -29,8 +32,9 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
         <View style={styles.row}>
           <Ionicons name="hourglass" size={22} color={colors.warningInk} />
           <View style={styles.flex}>
-            <AppText variant="subtitle">بنتأكد إن {formatPrice(order.total)} وصلت</AppText>
+            <AppText variant="subtitle">بنتأكد إن {left} وصلت</AppText>
             <AppText variant="caption" tone="mutedInk">
+              {arrived > 0 ? `وصل ${formatPrice(arrived)} قبل كده. ` : ""}
               {cancelled ? "لو وصلت هنرجعهالك على نفس الحساب" : "هنبعتلك إشعار أول ما الطلب يتأكد"}
             </AppText>
           </View>
@@ -52,7 +56,7 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
   if (cancelled && !editing) {
     return (
       <View style={styles.card}>
-        <AppText variant="subtitle">حوّلت فلوس للطلب ده؟</AppText>
+        <AppText variant="subtitle">{arrived > 0 ? "حوّلت الباقي كمان؟" : "حوّلت فلوس للطلب ده؟"}</AppText>
         <AppText variant="caption" tone="mutedInk">
           {transfer.state === "not_found"
             ? `ملقيناش تحويل من ${transfer.sender}. لو الرقم غلط، صلحه وهنراجع تاني.`
@@ -70,29 +74,99 @@ export function TransferCard({ order, payment }: { order: Order; payment: Prepai
       {transfer.state === "not_found" && !cancelled ? (
         <View style={styles.notFound} accessibilityRole="alert">
           <AppText tone="dangerInk">
-            ملقيناش تحويل بـ{formatPrice(order.total)} من {transfer.sender}. راجع الرقم أو المبلغ وابعت تاني.
+            ملقيناش تحويل بـ{left} من {transfer.sender}. راجع الرقم أو المبلغ وابعت تاني.
+            {arrived > 0 ? ` الـ${formatPrice(arrived)} اللي وصلت قبل كده متسجلة.` : ""}
           </AppText>
+        </View>
+      ) : null}
+      {arrived > 0 && transfer.state === "awaiting" && !cancelled ? (
+        <View style={[styles.short, styles.row]}>
+          <Ionicons name="alert-circle" size={22} color={colors.warningInk} />
+          <View style={styles.flex}>
+            <AppText variant="subtitle" tone="warningInk">
+              وصل {formatPrice(arrived)}، ناقص {left}
+            </AppText>
+            <AppText variant="caption" tone="warningInk">
+              حوّل الباقي بس، وهنأكد طلبك أول ما يوصل
+            </AppText>
+          </View>
         </View>
       ) : null}
       {reopened ? null : (
         <View style={styles.card}>
-          <ReceivingAccount title="حوّل المبلغ ده" method={method} amount={order.total} />
+          <ReceivingAccount
+            title={arrived > 0 ? "حوّل الباقي" : "حوّل المبلغ ده"}
+            method={method}
+            amount={leftToTransfer(payment, order.total)}
+          />
+          {switchTo.length > 0 ? (
+            <ChangeMethod order={order} method={method} switchTo={switchTo} switching={switching} onSwitching={setSwitching} />
+          ) : null}
         </View>
       )}
       <SenderForm
+        key={`${method}-${arrived}`}
         order={order}
         payment={payment}
-        reported={transfer.state === "awaiting" ? undefined : transfer.sender}
+        reported={transfer.state === "awaiting" ? arrivals(payment).at(-1)?.sender : transfer.sender}
         onDone={() => setEditing(false)}
         canGoBack={reopened}
+        disabled={switching}
       />
     </>
   );
 }
 
-type SenderFormProps = { order: Order; payment: Prepaid; reported: string | undefined; onDone: () => void; canGoBack: boolean };
+type ChangeMethodProps = {
+  order: Order;
+  method: TransferMethod;
+  switchTo: TransferMethod[];
+  switching: boolean;
+  onSwitching: (switching: boolean) => void;
+};
 
-function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormProps) {
+function ChangeMethod({ order, method, switchTo, switching, onSwitching }: ChangeMethodProps) {
+  const changeTransferMethod = useMutation(api.orders.changeTransferMethod);
+  const [error, setError] = useState<string | null>(null);
+
+  async function change(next: TransferMethod) {
+    setError(null);
+    onSwitching(true);
+    try {
+      await changeTransferMethod({ orderId: order._id, method: next });
+      haptics.tap();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      onSwitching(false);
+    }
+  }
+
+  return (
+    <>
+      {switchTo.map((other) => (
+        <TextButton
+          key={other}
+          label={`حوّل على ${methodNames[other]} بدل ${methodNames[method]}`}
+          disabled={switching}
+          onPress={() => void change(other)}
+        />
+      ))}
+      {error ? <AppText tone="danger">{error}</AppText> : null}
+    </>
+  );
+}
+
+type SenderFormProps = {
+  order: Order;
+  payment: Prepaid;
+  reported: string | undefined;
+  onDone: () => void;
+  canGoBack: boolean;
+  disabled: boolean;
+};
+
+function SenderForm({ order, payment, reported, onDone, canGoBack, disabled }: SenderFormProps) {
   const reportTransfer = useMutation(api.orders.reportTransfer);
   const ownNumber = payment.method === "wallet" ? order.customerPhone : "";
   const [own, setOwn] = useState(ownNumber !== "" && (reported === undefined || reported === ownNumber));
@@ -102,11 +176,11 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
   const sender = own ? ownNumber : other;
 
   async function submit() {
-    if (sending || sender.trim() === "") return;
+    if (disabled || sending || sender.trim() === "") return;
     setError(null);
     setSending(true);
     try {
-      await reportTransfer({ orderId: order._id, sender });
+      await reportTransfer({ orderId: order._id, sender, arrivedBefore: arrivedTotal(payment) });
       haptics.success();
       onDone();
     } catch (e) {
@@ -141,9 +215,9 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
       )}
       {error ? <AppText tone="danger">{error}</AppText> : null}
       <Button
-        label={payment.transfer.state === "sent" ? "احفظ التعديل" : "حوّلت الفلوس"}
+        label={payment.transfer.state === "sent" ? "احفظ التعديل" : arrivedTotal(payment) > 0 ? "حوّلت الباقي" : "حوّلت الفلوس"}
         loading={sending}
-        disabled={sender.trim() === ""}
+        disabled={disabled || sender.trim() === ""}
         onPress={() => void submit()}
       />
       {canGoBack ? <Button kind="secondary" label="رجوع" disabled={sending} onPress={onDone} /> : null}
@@ -151,9 +225,14 @@ function SenderForm({ order, payment, reported, onDone, canGoBack }: SenderFormP
   );
 }
 
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+function TextButton({ label, disabled, onPress }: { label: string; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.textButton, (pressed || disabled) && styles.dimmed]}>
       <AppText variant="subtitle" tone="primaryInk" style={styles.bold}>
         {label}
       </AppText>
@@ -167,8 +246,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   options: { gap: space.sm },
   divider: { height: 1, backgroundColor: colors.border },
+  short: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
   notFound: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.dangerSoft },
   textButton: { minHeight: 44, justifyContent: "center" },
   bold: { fontFamily: fonts.bold },
-  pressed: { opacity: 0.6 },
+  dimmed: { opacity: 0.6 },
 });
