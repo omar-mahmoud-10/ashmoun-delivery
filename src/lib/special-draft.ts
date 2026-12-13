@@ -7,6 +7,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { MAX_PHOTOS, type MessageContent } from "@/convex/lib/specialOrders";
+import { offerSettings } from "@/lib/permissions";
 import { showToast } from "@/lib/toast";
 import { uploadFile, type LocalFile } from "@/lib/upload";
 
@@ -57,9 +58,13 @@ const localFiles = (assets: ImagePicker.ImagePickerAsset[]): LocalFile[] =>
   assets.map(({ uri, mimeType }) => ({ uri, type: mimeType }));
 
 export async function takePhoto() {
-  if (Platform.OS !== "web" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-    showToast({ message: "اسمح للتطبيق بالكاميرا من إعدادات الموبايل", tone: "error" });
-    return [];
+  if (Platform.OS !== "web") {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      if (permission.canAskAgain) showToast({ message: "اسمح بالكاميرا عشان تصوّر طلبك", tone: "error" });
+      else offerSettings({ title: "الكاميرا مقفولة", message: "افتحها للتطبيق من إعدادات الموبايل عشان تصوّر طلبك." });
+      return [];
+    }
   }
   const taken = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6 });
   return taken.canceled ? [] : localFiles(taken.assets);

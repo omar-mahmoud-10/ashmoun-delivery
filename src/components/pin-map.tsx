@@ -2,10 +2,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps, type CameraMoveEvent } from "expo-maps";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Modal, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Modal, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DELIVERY_AREA } from "@/constants";
 import { DELIVERY_BOUNDARY, inDeliveryArea, type Point } from "@/convex/lib/deliveryArea";
+import { offerSettings } from "@/lib/permissions";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
@@ -88,7 +89,9 @@ export function PinPicker({ initial, onClose, onConfirm }: PickerProps) {
 
   async function locate() {
     const current = await getPermission();
-    if (!current.granted && !current.canAskAgain) return void Linking.openSettings();
+    if (!current.granted && !current.canAskAgain) {
+      return offerSettings({ title: "الموقع مقفول", message: "افتحه للتطبيق من إعدادات الموبايل عشان نروح لمكانك على الخريطة." });
+    }
     const answer = current.granted ? current : await requestPermission();
     if (!answer.granted) return;
     setAutoLocate(false);
