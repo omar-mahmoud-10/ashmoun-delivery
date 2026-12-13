@@ -1,4 +1,5 @@
 import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
 import { MAX_FILE_BYTES } from "@/convex/lib/files";
@@ -14,10 +15,11 @@ function storageIdFrom(json: unknown) {
   throw new Error("upload response has no storageId");
 }
 
-// The web picker ignores `quality` and hands over the camera's original file.
-async function shrinkPhoto(photo: Blob) {
+// The web picker hands over whatever file was picked: it may not open, and it ignores `quality`.
+async function webPhoto(photo: Blob) {
   const bitmap = await createImageBitmap(photo).catch(() => null);
-  if (bitmap === null) return photo;
+  if (bitmap === null) throw new ConvexError("الصورة دي مش بتفتح، اختار صورة تانية");
+  if (photo.size <= MAX_FILE_BYTES) return photo;
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
   const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
@@ -26,7 +28,7 @@ async function shrinkPhoto(photo: Blob) {
 
 export async function uploadFile(uploadUrl: string, file: LocalFile) {
   const original = await (await fetch(file.uri)).blob();
-  const body = Platform.OS === "web" && file.type?.startsWith("image/") && original.size > MAX_FILE_BYTES ? await shrinkPhoto(original) : original;
+  const body = Platform.OS === "web" && file.type?.startsWith("image/") ? await webPhoto(original) : original;
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: { "Content-Type": body === original ? (file.type ?? (body.type || "image/jpeg")) : body.type },
