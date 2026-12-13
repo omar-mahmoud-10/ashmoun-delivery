@@ -210,11 +210,15 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
           style={[styles.input, problem !== null && [styles.invalid, webNoOutline]]}
         />
         <AppText tone="muted">ج.م</AppText>
-        {changed ? (
-          <Button kind="secondary" label="حفظ" disabled={problem !== null} loading={saving} onPress={() => void save({ price: typed })} />
+        {problem !== null ? (
+          <AppText tone="danger" style={styles.name}>
+            {problem}
+          </AppText>
+        ) : changed ? (
+          <Button kind="secondary" label="حفظ" loading={saving} onPress={() => void save({ price: typed })} />
         ) : null}
       </View>
-      {(problem ?? error) ? <AppText tone="danger">{problem ?? error}</AppText> : null}
+      {error ? <AppText tone="danger">{error}</AppText> : null}
     </View>
   );
 }
