@@ -5,13 +5,14 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { MAX_PURCHASES, priceTotal } from "@/convex/lib/specialOrders";
+import { MAX_PURCHASES, MIN_PURCHASES, priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Sheet } from "@/components/sheet";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { cleanNumber } from "@/lib/number-input";
+import { sendRequestToDriver } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { usePhotoUpload } from "@/lib/upload";
 import { colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -31,8 +32,9 @@ export default function SpecialOrderPrice() {
   const outdated = typed !== null && typed.replaces !== old?.purchases && busy !== "price";
   const purchases = typed !== null && !outdated ? typed.purchases : String(old?.purchases ?? "");
   const cost = Number(purchases);
-  const valid = cost > 0 && cost <= MAX_PURCHASES;
-  const unchanged = cost === old?.purchases && receiptId === undefined;
+  const valid = cost >= MIN_PURCHASES && cost <= MAX_PURCHASES;
+  const sameCost = cost === old?.purchases;
+  const unchanged = sameCost && receiptId === undefined;
   const hasReceipt = (receiptId ?? old?.receiptId) !== undefined;
   const deliveryFee = old?.deliveryFee ?? delivery?.fee;
 
@@ -55,7 +57,14 @@ export default function SpecialOrderPrice() {
     setBusy("price");
     try {
       await setPrice({ orderId: order._id, purchases: cost, receiptId, replaces: old?.purchases });
-      if (old) showToast({ message: "السعر اتعدل", icon: "checkmark-circle" });
+      if (old) {
+        const corrected = { ...order, price: { ...old, purchases: cost } };
+        showToast({
+          message: "السعر اتعدل",
+          icon: "checkmark-circle",
+          action: sameCost ? undefined : { label: "ابعت للمندوب", onPress: () => void sendRequestToDriver(corrected, order.driver?.phone) },
+        });
+      }
       setTyped(null);
       setReceiptId(undefined);
       if (navigation.isFocused()) router.back();
@@ -74,6 +83,10 @@ export default function SpecialOrderPrice() {
             <AppText tone="danger">السعر اتغير وانت بتكتب. ده السعر دلوقتي، عدّله لو غلط.</AppText>
           ) : error ? (
             <AppText tone="danger">{error}</AppText>
+          ) : purchases !== "" && !valid ? (
+            <AppText tone="danger">
+              اكتب رقم من {MIN_PURCHASES} لـ {MAX_PURCHASES}
+            </AppText>
           ) : null}
           <Button
             label={old ? "احفظ السعر الجديد" : "خرج للتوصيل · ابعت السعر"}
@@ -125,7 +138,8 @@ export default function SpecialOrderPrice() {
           </View>
           {old ? (
             <AppText variant="caption" tone="mutedInk">
-              الإجمالي اللي عند العميل دلوقتي {formatPrice(priceTotal(old))}. لما تحفظ، هيوصله إشعار بالجديد. بلّغ المندوب كمان.
+              الإجمالي اللي عند العميل دلوقتي {formatPrice(priceTotal(old))}.
+              {sameCost ? "" : " لما تحفظ، هيوصله إشعار بالجديد. بلّغ المندوب كمان."}
             </AppText>
           ) : null}
         </View>

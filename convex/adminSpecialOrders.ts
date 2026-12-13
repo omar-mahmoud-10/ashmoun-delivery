@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { readDelivery } from "./lib/delivery";
-import { activeStatuses, doneStatuses, staleStatusMessage } from "./lib/orderStatus";
+import { activeStatuses, doneStatuses, newThenOldest, staleStatusMessage } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
 import {
   addMessages,
@@ -14,7 +14,7 @@ import {
   withSnippet,
   withThread,
 } from "./lib/specialOrderThread";
-import { MAX_PURCHASES, priceTotal } from "./lib/specialOrders";
+import { MAX_PURCHASES, MIN_PURCHASES, priceTotal } from "./lib/specialOrders";
 import { messageContent, weeklyHours } from "./schema";
 
 const PRICE_CHANGED = "أدمن تاني عدّل السعر، راجعه تاني";
@@ -36,9 +36,10 @@ export const list = query({
         return view === "active" ? orders.collect() : orders.order("desc").take(50);
       }),
     );
-    const direction = view === "active" ? 1 : -1;
-    const orders = groups.flat().sort((a, b) => direction * (a._creationTime - b._creationTime));
-    return await Promise.all((view === "active" ? orders : orders.slice(0, 50)).map((order) => withSnippet(ctx, order)));
+    const orders = groups.flat();
+    const listed =
+      view === "active" ? orders.sort(newThenOldest) : orders.sort((a, b) => b._creationTime - a._creationTime).slice(0, 50);
+    return await Promise.all(listed.map((order) => withSnippet(ctx, order)));
   },
 });
 
@@ -86,7 +87,7 @@ export const setPrice = mutation({
   },
   handler: async (ctx, { orderId, purchases, receiptId, replaces }) => {
     const { admin, order } = await requireOrder(ctx, orderId);
-    if (!Number.isFinite(purchases) || purchases <= 0 || purchases > MAX_PURCHASES) throw new ConvexError("سعر غير صحيح");
+    if (!(purchases >= MIN_PURCHASES && purchases <= MAX_PURCHASES)) throw new ConvexError("سعر غير صحيح");
     if (receiptId !== undefined) await checkPhotoFile(ctx, receiptId);
     const paid = Math.round(purchases * 100) / 100;
     if (replaces !== undefined) {

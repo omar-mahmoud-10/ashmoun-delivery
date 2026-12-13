@@ -63,10 +63,19 @@ function StaffBar({ order }: { order: SpecialOrderThread }) {
         <StaffStatusPill order={order} now={now} />
       </View>
       {order.price ? (
-        <AppText variant="caption">
-          {isActive(order.status) ? "المطلوب كاش" : "الإجمالي"} {formatPrice(priceTotal(order.price))}
-          {arrival === null ? "" : ` · ${arrivalLabel(arrival, now)}`}
-        </AppText>
+        <View style={styles.row}>
+          <AppText variant="caption" style={styles.grow}>
+            {isActive(order.status) ? "المطلوب كاش" : "الإجمالي"} {formatPrice(priceTotal(order.price))}
+            {arrival === null ? "" : ` · ${arrivalLabel(arrival, now)}`}
+          </AppText>
+          {order.status === "with_driver" ? (
+            <DetailLink
+              icon="pencil"
+              label="عدّل السعر"
+              onPress={() => router.push({ pathname: "/admin/special/[id]/price", params: { id: order._id } })}
+            />
+          ) : null}
+        </View>
       ) : null}
       <Actions order={order} />
     </>
@@ -145,12 +154,6 @@ function Actions({ order }: { order: SpecialOrderThread }) {
       return (
         <View style={styles.actions}>
           {ending("delivered", "تم التسليم")}
-          <Button
-            kind="secondary"
-            size="compact"
-            label="عدّل السعر"
-            onPress={() => router.push({ pathname: "/admin/special/[id]/price", params })}
-          />
           {ending("returned", "مرتجع")}
           {sendAgain}
         </View>

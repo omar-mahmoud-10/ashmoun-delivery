@@ -23,7 +23,7 @@ import {
 } from "./lib/payment";
 import { checkDriver } from "./lib/drivers";
 import { normalizePhone } from "./lib/phone";
-import { activeStatuses, canTransition, doneStatuses, orderStatus, staleStatusMessage, statusLabels, type OrderStatus } from "./lib/orderStatus";
+import { activeStatuses, canTransition, doneStatuses, newThenOldest, orderStatus, staleStatusMessage, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
 
 export const orders = query({
@@ -44,10 +44,7 @@ export const orders = query({
         .withIndex("by_money_pending", (q) => q.eq("moneyPending", true))
         .collect();
       const ended = moneyPending.filter((o) => doneStatuses.some((status) => status === o.status));
-      const isNew = (o: Doc<"orders">) => Number(o.status === "created");
-      return [...groups.flat(), ...ended]
-        .sort((a, b) => isNew(b) - isNew(a) || a._creationTime - b._creationTime)
-        .map(normalizeOrder);
+      return [...groups.flat(), ...ended].sort(newThenOldest).map(normalizeOrder);
     }
     const groups = await Promise.all(
       doneStatuses.map((status) =>

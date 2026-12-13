@@ -22,7 +22,7 @@ const pillTone = {
 } as const satisfies Record<OrderStatus, PillTone>;
 
 export function StatusPill({ status }: { status: OrderStatus }) {
-  return <Pill label={statusLabels[status]} tone={pillTone[status]} />;
+  return <Pill label={status === "created" ? "جديد" : statusLabels[status]} tone={pillTone[status]} />;
 }
 
 export type ActiveStatus = Extract<OrderStatus, "created" | "confirmed" | "with_driver">;
