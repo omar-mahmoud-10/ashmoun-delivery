@@ -56,11 +56,23 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   const sectionTops = useRef(new Map<string, number>());
   const dishRowTops = useRef(new Map<string, number>());
   const tabsHeight = useRef(0);
+  const scrolled = useRef({ y: 0, atEnd: false });
+  const tappedSection = useRef<string | null>(null);
   const [activeSection, setActiveSection] = useState(sections[0]?._id);
   const [highlightedDish, setHighlightedDish] = useState(focusDish);
   const state = shopState(shop, now);
   const statusBarOverlay = pastCover ? "backdrop" : shop.imageUrl ? "scrim" : null;
   const openSearch = () => router.push({ pathname: "/shop/[id]/search", params: { id: shop._id } });
+
+  function showActiveSection() {
+    const { y, atEnd } = scrolled.current;
+    const topOf = (section: Menu["sections"][number]) => sectionTops.current.get(section._id) ?? Infinity;
+    // The last sections can be too short to reach the tabs, so at the end the one tapped counts while it is on screen.
+    const current = atEnd
+      ? (sections.find((s) => s._id === tappedSection.current && topOf(s) > y) ?? sections.at(-1))
+      : sections.filter((s) => topOf(s) <= y + tabsHeight.current + space.lg).at(-1);
+    setActiveSection(current?._id ?? sections[0]?._id);
+  }
 
   function scrollToFocusedDish() {
     if (focusDish === undefined) return;
@@ -90,10 +102,11 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
           const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
           setPastCover(contentOffset.y > COVER_HEIGHT - INFO_OVERLAP);
           setPastTopBar(contentOffset.y > space.md + BUTTON_SIZE);
-          const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - space.sm;
-          const y = contentOffset.y + tabsHeight.current + space.lg;
-          const current = atEnd ? sections.at(-1) : sections.filter((s) => (sectionTops.current.get(s._id) ?? Infinity) <= y).at(-1);
-          setActiveSection(current?._id ?? sections[0]?._id);
+          scrolled.current = {
+            y: contentOffset.y,
+            atEnd: contentOffset.y + layoutMeasurement.height >= contentSize.height - space.sm,
+          };
+          showActiveSection();
         }}>
         <View>
           <PhotoBox
@@ -101,13 +114,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             style={[styles.cover, { height: COVER_HEIGHT + insets.top }]}
           />
           <View style={[styles.topBar, { top: insets.top + space.md }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="رجوع"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-              style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-              <Ionicons name="chevron-forward" size={22} color={colors.ink} />
-            </Pressable>
+            <BackButton style={styles.round} />
             <SearchButton onPress={openSearch} style={styles.round} />
           </View>
           <View style={styles.info}>
@@ -146,6 +153,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             scrollToFocusedDish();
           }}>
           <View style={styles.tabsBar}>
+            {pastTopBar ? <BackButton /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -157,8 +165,10 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
                   <Pressable
                     key={section._id}
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
+                    aria-selected={active}
                     onPress={() => {
+                      tappedSection.current = section._id;
+                      showActiveSection();
                       const top = sectionTops.current.get(section._id);
                       if (top !== undefined) scroll.current?.scrollTo({ y: top - tabsHeight.current, animated: true });
                     }}
@@ -223,13 +233,25 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   );
 }
 
+function BackButton({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="رجوع"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      style={({ pressed }) => [styles.barButton, style, pressed && styles.pressed]}>
+      <Ionicons name="chevron-forward" size={22} color={colors.ink} />
+    </Pressable>
+  );
+}
+
 function SearchButton({ onPress, style }: { onPress: () => void; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="دور في المنيو"
       onPress={onPress}
-      style={({ pressed }) => [styles.searchButton, style, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.barButton, style, pressed && styles.pressed]}>
       <Ionicons name="search" size={20} color={colors.ink} />
     </Pressable>
   );
@@ -281,7 +303,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surface,
   },
-  searchButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  barButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   info: { marginTop: -INFO_OVERLAP, marginBottom: space.md, marginHorizontal: space.lg, padding: space.lg, gap: space.sm, ...card },
   titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { flex: 1 },

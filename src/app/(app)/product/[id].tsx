@@ -142,13 +142,15 @@ export default function Product() {
             </View>
             {group.options.map((option) => {
               const isOn = (selected[group.key] ?? []).includes(option.key);
+              const full = !single && !isOn && picked >= group.max;
               return (
                 <Pressable
                   key={option.key}
                   accessibilityRole={single ? "radio" : "checkbox"}
-                  accessibilityState={{ checked: isOn }}
+                  aria-checked={isOn}
+                  disabled={full}
                   onPress={() => toggle(group, option.key)}
-                  style={({ pressed }) => [styles.option, isOn && styles.optionOn, pressed && styles.pressed]}>
+                  style={({ pressed }) => [styles.option, isOn && styles.optionOn, full && styles.optionOff, pressed && styles.pressed]}>
                   <View style={[styles.mark, single && styles.markRound, isOn && styles.markOn]}>
                     {isOn ? (
                       single ? (
@@ -222,6 +224,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   optionOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionOff: { opacity: 0.45 },
   optionName: { flex: 1 },
   mark: {
     width: 22,

@@ -26,14 +26,13 @@ const BAR_HEIGHT = 56;
 const SEARCH_OVERLAP = 24;
 const PINS_AT = HERO_HEIGHT - BAR_HEIGHT - SEARCH_OVERLAP;
 
-const SORT_KEYS = ["fastest", "rating", "minOrder"] as const;
+const SORT_KEYS = ["fastest", "rating"] as const;
 
 type Sort = (typeof SORT_KEYS)[number];
 
 const sorts = {
   fastest: { label: "الأسرع", compare: (a, b) => a.prepMinutes - b.prepMinutes },
   rating: { label: "الأعلى تقييم", compare: (a, b) => b.rating - a.rating },
-  minOrder: { label: "أقل طلب", compare: (a, b) => (a.minOrder ?? 0) - (b.minOrder ?? 0) },
 } satisfies Record<Sort, { label: string; compare: (a: Doc<"shops">, b: Doc<"shops">) => number }>;
 
 function previewDishes(products: Doc<"products">[]) {
@@ -175,7 +174,7 @@ export default function CategoryShops() {
               {openResults.length > 0 && closedResults.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: showClosed || searching, disabled: searching }}
+                  aria-expanded={showClosed || searching}
                   disabled={searching}
                   onPress={() => setShowClosed(!showClosed)}
                   style={({ pressed }) => [styles.fold, pressed && styles.pressed]}>

@@ -58,7 +58,7 @@ export default function Addresses() {
             <View key={address._id} style={[styles.row, selected && styles.rowOn]}>
               <Pressable
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                aria-checked={selected}
                 onPress={() => void pick(address)}
                 style={({ pressed }) => [styles.pick, pressed && styles.pressed]}>
                 <View style={[styles.radio, selected && styles.radioOn]}>

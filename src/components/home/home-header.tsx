@@ -25,6 +25,7 @@ export function HomeStatusBar() {
 export function HomeHeader() {
   const focused = useIsFocused();
   const { isAuthenticated } = useConvexAuth();
+  const categories = useQuery(api.catalog.categories);
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
   const address = addresses?.[0];
 
@@ -56,15 +57,13 @@ export function HomeHeader() {
           onPress={() => router.navigate({ pathname: "/search", params: { focus: String(Date.now()) } })}
           style={({ pressed }) => [styles.search, pressed && styles.pressed]}>
           <Ionicons name="search" size={20} color={colors.muted} />
-          <SearchHint running={focused} />
+          <SearchHint running={focused} words={categories?.map(({ name }) => name) ?? []} />
         </Pressable>
       </View>
       <Wave />
     </View>
   );
 }
-
-const WORDS = ["أكلة", "قهوة", "بيتزا", "حلويات", "صيدلية", "عيش"] as const;
 
 function useReduceMotion() {
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -76,30 +75,32 @@ function useReduceMotion() {
   return reduceMotion;
 }
 
-function SearchHint({ running }: { running: boolean }) {
+function SearchHint({ running, words }: { running: boolean; words: string[] }) {
   const reduceMotion = useReduceMotion();
   const { fontScale } = useWindowDimensions();
   const [typed, setTyped] = useState({ word: 0, length: 0, deleting: false });
-  const holding = !typed.deleting && typed.length === WORDS[typed.word].length;
+  const word = words[typed.word % words.length] ?? "";
+  const holding = !typed.deleting && typed.length >= word.length;
+  const still = reduceMotion || word === "";
 
   useEffect(() => {
-    if (!running || reduceMotion) return;
+    if (!running || still) return;
     const empty = typed.deleting && typed.length === 0;
     const next = holding
       ? { ...typed, deleting: true }
       : empty
-        ? { word: (typed.word + 1) % WORDS.length, length: 0, deleting: false }
+        ? { word: (typed.word + 1) % words.length, length: 0, deleting: false }
         : { ...typed, length: typed.length + (typed.deleting ? -1 : 1) };
     const delay = holding ? 1400 : empty ? 250 : typed.deleting ? 55 : 110;
     const timer = setTimeout(() => setTyped(next), delay);
     return () => clearTimeout(timer);
-  }, [running, reduceMotion, typed, holding]);
+  }, [running, still, typed, holding, words.length]);
 
-  if (reduceMotion) return <AppText tone="muted">دور على أكلة أو محل</AppText>;
+  if (still) return <AppText tone="muted">دور على أكلة أو محل</AppText>;
   return (
     <View style={styles.hint} aria-hidden>
       <AppText tone="muted">
-        دور على <AppText style={styles.word}>{WORDS[typed.word].slice(0, typed.length)}</AppText>
+        دور على <AppText style={styles.word}>{word.slice(0, typed.length)}</AppText>
       </AppText>
       <Animated.View
         style={[caret.bar, { height: 18 * fontScale }, holding && caret.blink, { animationPlayState: running ? "running" : "paused" }]}

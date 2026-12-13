@@ -32,13 +32,13 @@ export function StarRating({ rating, onRate, size = 32 }: Props) {
   }
 
   return (
-    <View style={styles.row}>
+    <View role="radiogroup" style={styles.row}>
       {STARS.map((stars) => (
         <Pressable
           key={stars}
-          accessibilityRole="button"
+          accessibilityRole="radio"
           accessibilityLabel={`${stars} من 5 نجوم`}
-          accessibilityState={{ selected: stars <= shown, disabled: locked }}
+          aria-checked={stars === shown}
           disabled={locked}
           hitSlop={4}
           onPress={() => void send(stars)}
