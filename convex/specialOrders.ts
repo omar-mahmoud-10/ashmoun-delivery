@@ -1,7 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { isShopOpen } from "./lib/hours";
@@ -50,10 +50,34 @@ export const generateUploadUrl = mutation({
   },
 });
 
+function placedWith(ctx: QueryCtx, userId: Id<"users">, key: string) {
+  return ctx.db
+    .query("specialOrders")
+    .withIndex("by_user_place_key", (q) => q.eq("userId", userId).eq("placeKey", key))
+    .first();
+}
+
+/** Whether the request sent with `key` arrived, for an app that never got the answer. Null when signed out. */
+export const placed = query({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+    return { orderId: (await placedWith(ctx, userId, key))?._id ?? null };
+  },
+});
+
 export const place = mutation({
-  args: { addressId: v.id("addresses"), messages: v.array(messageContent) },
-  handler: async (ctx, { addressId, messages }) => {
+  args: {
+    addressId: v.id("addresses"),
+    messages: v.array(messageContent),
+    /** One per request the customer means to send: sending it again returns the order it already placed. Missing from older app builds. */
+    key: v.optional(v.string()),
+  },
+  handler: async (ctx, { addressId, messages, key }) => {
     const user = await requireUser(ctx);
+    const existing = key === undefined ? null : await placedWith(ctx, user._id, key);
+    if (existing !== null) return existing._id;
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await deliveryAddress(ctx, user._id, addressId);
     if ((await readDelivery(ctx)).paused) throw new ConvexError("التوصيل واقف دلوقتي");
@@ -69,6 +93,7 @@ export const place = mutation({
       address,
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
+      placeKey: key,
     });
     await addMessages(ctx, { _id: orderId, status: "created" }, { from: "customer", by: user._id }, messages);
     await notify(ctx, orderId, "staff", `طلب خاص جديد: ${messagesSnippet(messages)}`);

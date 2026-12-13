@@ -129,6 +129,23 @@ export const quote = query({
   },
 });
 
+function placedWith(ctx: QueryCtx, userId: Id<"users">, key: string) {
+  return ctx.db
+    .query("orders")
+    .withIndex("by_user_place_key", (q) => q.eq("userId", userId).eq("placeKey", key))
+    .first();
+}
+
+/** Whether the order sent with `key` arrived, for an app that never got the answer. Null when signed out. */
+export const placed = query({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+    return { orderId: (await placedWith(ctx, userId, key))?._id ?? null };
+  },
+});
+
 export const place = mutation({
   args: {
     addressId: v.id("addresses"),
@@ -139,9 +156,13 @@ export const place = mutation({
     payment: v.optional(paymentChoice),
     /** Sent by app builds from before carts could mix shops; each item's product names its shop. */
     shopId: v.optional(v.id("shops")),
+    /** One per order the customer means to place: sending it again returns the order it already placed. Missing from older app builds. */
+    key: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    const existing = args.key === undefined ? null : await placedWith(ctx, user._id, args.key);
+    if (existing !== null) return existing._id;
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await ctx.db.get(args.addressId);
     if (address === null || address.userId !== user._id) throw new ConvexError("العنوان غير موجود");
@@ -179,6 +200,7 @@ export const place = mutation({
       payment,
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
+      placeKey: args.key,
     });
   },
 });
