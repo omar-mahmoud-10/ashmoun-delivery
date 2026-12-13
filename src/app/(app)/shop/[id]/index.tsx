@@ -56,7 +56,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   const sectionTops = useRef(new Map<string, number>());
   const dishRowTops = useRef(new Map<string, number>());
   const tabsHeight = useRef(0);
-  const scrolled = useRef({ y: 0, atEnd: false });
+  const scrolled = useRef({ y: 0, atEnd: true });
   const tappedSection = useRef<string | null>(null);
   const [activeSection, setActiveSection] = useState(sections[0]?._id);
   const [highlightedDish, setHighlightedDish] = useState(focusDish);
@@ -67,9 +67,9 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   function showActiveSection() {
     const { y, atEnd } = scrolled.current;
     const topOf = (section: Menu["sections"][number]) => sectionTops.current.get(section._id) ?? Infinity;
-    // The last sections can be too short to reach the tabs, so at the end the one tapped counts while it is on screen.
+    const tappedOnScreen = sections.find((s) => s._id === tappedSection.current && topOf(s) > y);
     const current = atEnd
-      ? (sections.find((s) => s._id === tappedSection.current && topOf(s) > y) ?? sections.at(-1))
+      ? (tappedOnScreen ?? sections.at(-1))
       : sections.filter((s) => topOf(s) <= y + tabsHeight.current + space.lg).at(-1);
     setActiveSection(current?._id ?? sections[0]?._id);
   }
