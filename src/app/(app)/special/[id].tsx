@@ -9,6 +9,7 @@ import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { MAX_PHOTOS, priceTotal, specialOrderArrival } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { NotificationAsk } from "@/components/notification-ask";
 import { isActive, OrderSteps } from "@/components/order-status";
 import { SignedOut } from "@/components/signed-out";
 import { AddressLine } from "@/components/special/address-line";
@@ -63,6 +64,7 @@ export default function SpecialOrder() {
         }
       />
       <Thread order={order} viewer="customer" />
+      {isActive(order.status) ? <NotificationAsk /> : null}
     </ChatScreen>
   );
 }

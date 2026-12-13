@@ -90,8 +90,7 @@ function RootStack() {
     if (staleSession) void signOut();
   }, [staleSession, signOut]);
 
-  const signedIn = isAuthenticated && me != null;
-  usePushNotifications(signedIn);
+  usePushNotifications(me?._id, me?.isAdmin === true);
 
   const [started, setStarted] = useState(false);
   if (!started && !loading) setStarted(true);

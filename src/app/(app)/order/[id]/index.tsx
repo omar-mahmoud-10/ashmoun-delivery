@@ -25,6 +25,7 @@ import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
 import { isActive, orderLook, OrderSteps, orderSteps } from "@/components/order-status";
 import { KeyboardFrame } from "@/components/keyboard-frame";
+import { NotificationAsk } from "@/components/notification-ask";
 import { ReceivingAccount } from "@/components/receiving-account";
 import { SignedOut } from "@/components/signed-out";
 import { StarRating } from "@/components/star-rating";
@@ -233,7 +234,12 @@ export default function OrderTracking() {
         </View>
 
         <View style={styles.body}>
-          {isActive(order.status) ? <OrderSteps status={order.status} steps={orderSteps} /> : null}
+          {isActive(order.status) ? (
+            <>
+              <OrderSteps status={order.status} steps={orderSteps} />
+              <NotificationAsk />
+            </>
+          ) : null}
 
           {order.payment.timing === "prepaid" ? (
             <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} />
