@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { normalizeOrder, updateOrder } from "./lib/orders";
 import {
@@ -21,6 +21,7 @@ import {
   type PaymentMethod,
   type Prepaid,
 } from "./lib/payment";
+import { checkDriver } from "./lib/drivers";
 import { normalizePhone } from "./lib/phone";
 import { activeStatuses, canTransition, doneStatuses, orderStatus, staleStatusMessage, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
@@ -310,31 +311,52 @@ export const drivers = query({
   },
 });
 
+async function runningOrders(ctx: QueryCtx) {
+  const groups = await Promise.all(
+    (["orders", "specialOrders"] as const).flatMap((table) =>
+      activeStatuses.map((status) => ctx.db.query(table).withIndex("by_status", (q) => q.eq("status", status)).collect()),
+    ),
+  );
+  return groups.flat();
+}
+
 /** The phones of the drivers who are on a running order of either kind. */
 export const busyDriverPhones = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    const groups = await Promise.all(
-      (["orders", "specialOrders"] as const).flatMap((table) =>
-        activeStatuses.map((status) => ctx.db.query(table).withIndex("by_status", (q) => q.eq("status", status)).collect()),
-      ),
-    );
-    return [...new Set(groups.flat().flatMap(({ driver }) => driver?.phone ?? []))];
+    return [...new Set((await runningOrders(ctx)).flatMap(({ driver }) => driver?.phone ?? []))];
   },
 });
+
+async function driverDetails(ctx: QueryCtx, typed: { name: string; phone: string }, driverId?: Id<"drivers">) {
+  const checked = checkDriver(typed);
+  if (checked.kind === "bad") throw new ConvexError(checked.message);
+  const { name, phone } = checked;
+  const drivers = await ctx.db.query("drivers").collect();
+  if (drivers.some((d) => d.phone === phone && d._id !== driverId)) throw new ConvexError("فيه مندوب بالرقم ده قبل كده");
+  return { name, phone };
+}
 
 export const addDriver = mutation({
   args: { name: v.string(), phone: v.string() },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    const name = args.name.trim();
-    const phone = normalizePhone(args.phone);
-    if (name.length < 2) throw new ConvexError("اكتب اسم المندوب");
-    if (!phone) throw new ConvexError("رقم الموبايل غير صحيح");
-    const drivers = await ctx.db.query("drivers").collect();
-    if (drivers.some((d) => d.phone === phone)) throw new ConvexError("فيه مندوب بالرقم ده قبل كده");
-    return await ctx.db.insert("drivers", { name, phone, active: true });
+    return await ctx.db.insert("drivers", { ...(await driverDetails(ctx, args)), active: true });
+  },
+});
+
+export const updateDriver = mutation({
+  args: { driverId: v.id("drivers"), name: v.string(), phone: v.string() },
+  handler: async (ctx, { driverId, ...args }) => {
+    await requireAdmin(ctx);
+    const old = await ctx.db.get(driverId);
+    if (old === null) throw new ConvexError("المندوب غير موجود");
+    const driver = await driverDetails(ctx, args, driverId);
+    await ctx.db.patch(driverId, driver);
+    for (const order of await runningOrders(ctx)) {
+      if (order.driver?.phone === old.phone) await ctx.db.patch(order._id, { driver });
+    }
   },
 });
 

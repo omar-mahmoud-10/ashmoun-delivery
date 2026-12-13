@@ -165,3 +165,14 @@ test("a driver phone can only be added once", async () => {
   await asAdmin.mutation(api.admin.addDriver, { name: "كريم", phone: "01234567890" });
   await expect(asAdmin.mutation(api.admin.addDriver, { name: "كريم تاني", phone: "+20 123 456 7890" })).rejects.toThrow("قبل كده");
 });
+
+test("correcting a driver's number reaches the order being delivered, and can't take another driver's number", async () => {
+  const { t, asAdmin, asCustomer, orderId, driverId } = await setup();
+  const otherPhone = await t.run(async (ctx) => (await ctx.db.query("drivers").collect()).find((d) => d._id !== driverId)!.phone);
+  await asAdmin.mutation(api.admin.setStatus, { orderId, status: "confirmed" });
+  await asAdmin.mutation(api.admin.setStatus, { orderId, status: "with_driver", driverId });
+  await asAdmin.mutation(api.admin.updateDriver, { driverId, name: "محمود حسن علي", phone: "01200000000" });
+  const order = await asCustomer.query(api.orders.get, { orderId });
+  expect(order?.driver).toEqual({ name: "محمود حسن علي", phone: "01200000000" });
+  await expect(asAdmin.mutation(api.admin.updateDriver, { driverId, name: "محمود", phone: otherPhone })).rejects.toThrow("فيه مندوب بالرقم ده");
+});
