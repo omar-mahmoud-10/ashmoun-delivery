@@ -35,6 +35,8 @@ export const sheetOptions = web
   : ({
       presentation: "formSheet",
       sheetAllowedDetents: "fitToContents",
+      // On Android a resize that starts during the last one's animation leaves the sheet shifted down, its button off screen.
+      sheetResizeAnimationEnabled: false,
       sheetGrabberVisible: true,
       sheetCornerRadius: radius.xl,
       headerShown: false,
