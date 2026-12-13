@@ -4,6 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
+import type { OrderStatus } from "@/convex/lib/orderStatus";
 import { shopNames } from "@/convex/lib/orders";
 import type { SpecialOrderSummary } from "@/convex/lib/specialOrderThread";
 import { priceTotal } from "@/convex/lib/specialOrders";
@@ -41,6 +42,11 @@ function cardsFor(view: ListView, { orders, running, finished }: Lists): Card[] 
   ].sort((a, b) => b.order._creationTime - a.order._creationTime);
 }
 
+function withNewCount(label: string, orders: { status: OrderStatus }[] | undefined) {
+  const count = orders?.filter(({ status }) => status === "created").length;
+  return count ? `${label} (${count} جديد)` : label;
+}
+
 export default function AdminOrders() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const view = listViews.find((name) => name === tab) ?? "active";
@@ -50,15 +56,14 @@ export default function AdminOrders() {
   const running = useQuery(api.adminSpecialOrders.list, { view: "active" });
   const finished = useQuery(api.adminSpecialOrders.list, view === "done" ? { view: "done" } : "skip");
   const cards = cardsFor(view, { orders: view === "done" ? done : active, running, finished });
-  const fresh = active?.filter((order) => order.status === "created").length;
 
   return (
     <ScrollView contentContainerStyle={[styles.list, adminPage]}>
       <View style={styles.header}>
         <View style={styles.segments}>
-          <Segment label={fresh ? `طلبات شغالة (${fresh} جديد)` : "طلبات شغالة"} selected={view === "active"} onPress={() => setView("active")} />
+          <Segment label={withNewCount("شغالة", active)} selected={view === "active"} onPress={() => setView("active")} />
           <Segment
-            label={running?.length ? `طلبات خاصة (${running.length})` : "طلبات خاصة"}
+            label={withNewCount(running?.length ? `خاصة ${running.length}` : "خاصة", running)}
             selected={view === "special"}
             onPress={() => setView("special")}
           />

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useState, type PropsWithChildren } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
@@ -25,6 +25,7 @@ import { errorMessage } from "@/lib/errors";
 import { cairoFormat } from "@/lib/cairo-time";
 import { arrivalLabel } from "@/lib/eta";
 import { callPhone, mapLink, sendToDriver } from "@/lib/links";
+import { useToastClearance } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
 import { orderCode } from "@/lib/order-code";
 import { methodIcons } from "@/lib/payment";
@@ -323,8 +324,7 @@ export default function AdminOrder() {
           </View>
         </ScrollView>
         {forward.length > 0 || error ? (
-          <View style={styles.footer}>
-            <View style={[styles.footerInner, adminPage, { maxWidth: ADMIN_MAX_WIDTH - space.lg * 2 }]}>
+          <Footer>
               {error ? <AppText tone="danger">{error}</AppText> : null}
               {forward.includes("with_driver") && driverChoice.drivers.length > 0 && driverChoice.selected === undefined ? (
                 <AppText variant="caption" tone="mutedInk" style={wide ? styles.footerHint : undefined}>
@@ -341,11 +341,20 @@ export default function AdminOrder() {
                   onPress={() => void move(status)}
                 />
               ))}
-            </View>
-          </View>
+          </Footer>
         ) : null}
       </KeyboardFrame>
     </SafeAreaView>
+  );
+}
+
+function Footer({ children }: PropsWithChildren) {
+  const [height, setHeight] = useState(0);
+  useToastClearance(height);
+  return (
+    <View style={styles.footer} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <View style={[styles.footerInner, adminPage, { maxWidth: ADMIN_MAX_WIDTH - space.lg * 2 }]}>{children}</View>
+    </View>
   );
 }
 
