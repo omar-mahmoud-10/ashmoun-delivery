@@ -42,6 +42,10 @@ export function expectedArrival(order: {
   return confirmedAt === undefined ? null : confirmedAt + order.etaMinutes * 60_000;
 }
 
+export function staleStatusMessage(status: OrderStatus) {
+  return `الطلب بقى ${statusLabels[status]}، مينفعش تعمل كده دلوقتي`;
+}
+
 export const statusLabels: Record<OrderStatus, string> = {
   created: "تم الإنشاء",
   confirmed: "مؤكد",

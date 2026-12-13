@@ -76,7 +76,7 @@ function StaffBar({ order }: { order: SpecialOrderThread }) {
 type Ending = "delivered" | "returned" | "cancelled";
 
 const endings = {
-  delivered: { title: "الطلب اتسلم؟", message: "المندوب سلم الطلب وقبض الكاش.", confirmLabel: "تم التسليم" },
+  delivered: { title: "الطلب اتسلم؟", message: "المندوب سلم الطلب.", confirmLabel: "تم التسليم" },
   returned: { title: "الطلب رجع؟", message: "العميل ماستلمش الطلب.", confirmLabel: "مرتجع" },
   cancelled: { title: "تلغي الطلب؟", message: "العميل هيوصله إشعار بالإلغاء.", confirmLabel: "إلغاء الطلب" },
 } as const;
@@ -85,12 +85,15 @@ function Actions({ order }: { order: SpecialOrderThread }) {
   const finish = useMutation(api.adminSpecialOrders.finish);
   const [busy, setBusy] = useState<Ending | null>(null);
   const params = { id: order._id };
+  const total = order.price && priceTotal(order.price);
 
   async function end(status: Ending) {
-    if (!(await confirm(endings[status]))) return;
+    const question = endings[status];
+    const message = status === "delivered" && total !== undefined ? `المندوب سلم الطلب وقبض ${formatPrice(total)} كاش.` : question.message;
+    if (!(await confirm({ ...question, message }))) return;
     setBusy(status);
     try {
-      await finish({ orderId: order._id, status });
+      await finish({ orderId: order._id, status, total });
     } catch (e) {
       showToast({ message: errorMessage(e), tone: "error" });
     } finally {
@@ -142,6 +145,12 @@ function Actions({ order }: { order: SpecialOrderThread }) {
       return (
         <View style={styles.actions}>
           {ending("delivered", "تم التسليم")}
+          <Button
+            kind="secondary"
+            size="compact"
+            label="عدّل السعر"
+            onPress={() => router.push({ pathname: "/admin/special/[id]/price", params })}
+          />
           {ending("returned", "مرتجع")}
           {sendAgain}
         </View>

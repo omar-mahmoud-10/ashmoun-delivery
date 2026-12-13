@@ -22,7 +22,7 @@ import {
   type Prepaid,
 } from "./lib/payment";
 import { normalizePhone } from "./lib/phone";
-import { activeStatuses, canTransition, doneStatuses, orderStatus, statusLabels, type OrderStatus } from "./lib/orderStatus";
+import { activeStatuses, canTransition, doneStatuses, orderStatus, staleStatusMessage, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
 
 export const orders = query({
@@ -99,7 +99,7 @@ export const setStatus = mutation({
     const admin = await requireAdmin(ctx);
     const order = await ctx.db.get(orderId);
     if (order === null) throw new ConvexError("الطلب غير موجود");
-    if (!canTransition(order.status, status)) throw new ConvexError("مينفعش تنقل الطلب للحالة دي");
+    if (!canTransition(order.status, status)) throw new ConvexError(staleStatusMessage(order.status));
     const payment = settlePayment(normalizeOrder(order).payment, status, paidBy);
 
     let driver = order.driver;
