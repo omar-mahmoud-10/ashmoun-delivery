@@ -7,7 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { isOpenAt } from "@/convex/lib/hours";
 import { MAX_QUANTITY } from "@/convex/lib/pricing";
 import { haptics } from "@/lib/haptics";
-import { isPending, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { prepayProblem } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
 
@@ -69,9 +69,8 @@ function isSingleShopCart(state: unknown): state is SingleShopCart {
   );
 }
 
-/** Whether the cart's order may be on its way, telling the customer so. Until that is known the cart can't change. */
 export function cartIsWaiting() {
-  if (!isPending(useOrderAttempts.getState().cart)) return false;
+  if (useOrderAttempts.getState().cart === null) return false;
   showToast({ message: STILL_CHECKING, icon: "time" });
   return true;
 }
@@ -165,7 +164,6 @@ export function shopUnavailable(shop: QuotedShop, now: number) {
   return null;
 }
 
-/** The prices of the lines that can be ordered, or undefined while nothing can be priced. */
 export function pricedLines(quote: ReturnType<typeof useCartQuote>) {
   return quote?.kind === "invalid" ? quote.rest : quote;
 }
@@ -181,13 +179,21 @@ export function cartProblem(quote: ReturnType<typeof useCartQuote>, now: number)
   return prepayProblem(quote.payment, quote.shops);
 }
 
-export function addToCart(line: Omit<CartLine, "key">) {
-  if (cartIsWaiting()) return;
-  haptics.tap();
+export const OVER_LIMIT = `أقصى كمية من الصنف ${MAX_QUANTITY}`;
+
+export function goesOverLimit(line: Omit<CartLine, "key">) {
   const key = lineKey(line.productId, line.selections, line.note);
   const inCart = useCart.getState().lines.find((l) => l.key === key)?.quantity ?? 0;
+  return inCart + line.quantity > MAX_QUANTITY;
+}
+
+export function addToCart(line: Omit<CartLine, "key">) {
+  if (cartIsWaiting()) return false;
+  haptics.tap();
+  const overLimit = goesOverLimit(line);
   useCart.getState().add(line);
-  if (inCart + line.quantity > MAX_QUANTITY) showToast({ message: `أقصى كمية من الصنف ${MAX_QUANTITY}`, icon: "alert-circle" });
+  if (overLimit) showToast({ message: OVER_LIMIT, icon: "alert-circle" });
+  return true;
 }
 
 export function usePlainLine(productId: Id<"products">) {

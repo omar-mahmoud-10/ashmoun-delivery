@@ -69,7 +69,7 @@ export default function Product() {
 
   function add() {
     if (priced.kind !== "ok") return;
-    addToCart({
+    const added = addToCart({
       shop: { id: shop._id, name: shop.name },
       productId: product._id,
       name: product.name,
@@ -79,6 +79,7 @@ export default function Product() {
       unitPrice: priced.unitPrice,
       quantity,
     });
+    if (!added) return;
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: "/shop/[id]", params: { id: shop._id } });
   }
