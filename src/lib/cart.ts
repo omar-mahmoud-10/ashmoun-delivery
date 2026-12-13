@@ -165,6 +165,11 @@ export function shopUnavailable(shop: QuotedShop, now: number) {
   return null;
 }
 
+/** The prices of the lines that can be ordered, or undefined while nothing can be priced. */
+export function pricedLines(quote: ReturnType<typeof useCartQuote>) {
+  return quote?.kind === "invalid" ? quote.rest : quote;
+}
+
 export function cartProblem(quote: ReturnType<typeof useCartQuote>, now: number) {
   if (quote === undefined) return null;
   if (quote.kind === "invalid") return quote.message;
@@ -177,8 +182,12 @@ export function cartProblem(quote: ReturnType<typeof useCartQuote>, now: number)
 }
 
 export function addToCart(line: Omit<CartLine, "key">) {
+  if (cartIsWaiting()) return;
   haptics.tap();
+  const key = lineKey(line.productId, line.selections, line.note);
+  const inCart = useCart.getState().lines.find((l) => l.key === key)?.quantity ?? 0;
   useCart.getState().add(line);
+  if (inCart + line.quantity > MAX_QUANTITY) showToast({ message: `أقصى كمية من الصنف ${MAX_QUANTITY}`, icon: "alert-circle" });
 }
 
 export function usePlainLine(productId: Id<"products">) {

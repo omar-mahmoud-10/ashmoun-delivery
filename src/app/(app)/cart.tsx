@@ -13,7 +13,7 @@ import { DishCard } from "@/components/dish-card";
 import { DishNote } from "@/components/dish-note";
 import { PhotoBox } from "@/components/photo-box";
 import { PriceSummary } from "@/components/price-summary";
-import { cartProblem, cartShops, shopUnavailable, useCart, useCartQuote, type CartShop } from "@/lib/cart";
+import { cartProblem, cartShops, pricedLines, shopUnavailable, useCart, useCartQuote, type CartShop } from "@/lib/cart";
 import { isPending, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
 import { useToastClearance } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
@@ -45,7 +45,8 @@ export default function Cart() {
     );
   }
 
-  const priced = quote?.kind === "ok" ? quote : undefined;
+  const priced = pricedLines(quote);
+  const badLines = new Map(quote?.kind === "invalid" ? quote.badLines?.map((l) => [l.index, l.label]) : []);
   const problem = cartProblem(quote, now);
 
   return (
@@ -53,7 +54,7 @@ export default function Cart() {
       <Stack.Screen options={{ title: "السلة" }} />
       <ScrollView contentContainerStyle={styles.content}>
         {cartShops(lines).map((group) => (
-          <ShopLines key={group.shop.id} {...group} priced={priced} now={now} />
+          <ShopLines key={group.shop.id} {...group} priced={priced} badLines={badLines} now={now} />
         ))}
         <Upsell shop={lastShop} now={now} inCartOnOpen={inCartOnOpen} />
         <PriceSummary
@@ -80,9 +81,14 @@ export default function Cart() {
 
 type ShopGroup = ReturnType<typeof cartShops>[number];
 
-type Priced = Extract<ReturnType<typeof useCartQuote>, { kind: "ok" }>;
+type ShopLinesProps = ShopGroup & {
+  priced: ReturnType<typeof pricedLines>;
+  /** Why each line that can't be ordered can't be, by its place in the quote. */
+  badLines: Map<number, string>;
+  now: number;
+};
 
-function ShopLines({ shop, lines, priced, now }: ShopGroup & { priced: Priced | undefined; now: number }) {
+function ShopLines({ shop, lines, priced, badLines, now }: ShopLinesProps) {
   const setQuantity = useCart((s) => s.setQuantity);
   const openShop = () => router.dismissTo({ pathname: "/shop/[id]", params: { id: shop.id } });
   const quoted = priced?.shops.find((s) => s.id === shop.id);
@@ -119,26 +125,33 @@ function ShopLines({ shop, lines, priced, now }: ShopGroup & { priced: Priced | 
           </Pressable>
         )}
       </View>
-      {lines.map(({ line, quoteIndex }, index) => (
-        <View key={line.key} style={[styles.line, index > 0 && styles.lineDivider]}>
-          <PhotoBox imageUrl={priced?.imageUrls[quoteIndex] ?? undefined} size={64} />
-          <View style={styles.lineBody}>
-            <AppText variant="subtitle" numberOfLines={2}>
-              {line.name}
-            </AppText>
-            {line.optionsLabel ? (
-              <AppText variant="caption" tone="muted">
-                {line.optionsLabel}
+      {lines.map(({ line, quoteIndex }, index) => {
+        const bad = badLines.get(quoteIndex);
+        return (
+          <View key={line.key} style={[styles.line, index > 0 && styles.lineDivider]}>
+            <PhotoBox imageUrl={priced?.imageUrls[quoteIndex] ?? undefined} size={64} style={bad && styles.dimmed} />
+            <View style={styles.lineBody}>
+              <AppText variant="subtitle" tone={bad ? "muted" : "ink"} numberOfLines={2}>
+                {line.name}
               </AppText>
-            ) : null}
-            <DishNote note={line.note} />
-            <AppText variant="caption" tone="primaryInk" style={styles.bold}>
-              {formatPrice((priced?.unitPrices[quoteIndex] ?? line.unitPrice) * line.quantity)}
-            </AppText>
+              {line.optionsLabel ? (
+                <AppText variant="caption" tone="muted">
+                  {line.optionsLabel}
+                </AppText>
+              ) : null}
+              <DishNote note={line.note} />
+              <AppText variant="caption" tone={bad ? "danger" : "primaryInk"} style={styles.bold}>
+                {bad ?? formatPrice((priced?.unitPrices[quoteIndex] ?? line.unitPrice) * line.quantity)}
+              </AppText>
+            </View>
+            {bad ? (
+              <Button kind="danger" size="compact" label="شيله" accessibilityLabel={`شيل ${line.name}`} onPress={() => setQuantity(line.key, 0)} />
+            ) : (
+              <Counter value={line.quantity} max={MAX_QUANTITY} removable onChange={(next) => setQuantity(line.key, next)} />
+            )}
           </View>
-          <Counter value={line.quantity} max={MAX_QUANTITY} removable onChange={(next) => setQuantity(line.key, next)} />
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -188,6 +201,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md },
   lineDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   lineBody: { flex: 1, gap: 2 },
+  dimmed: { opacity: 0.45 },
   upsell: { gap: space.md },
   bleed: { marginHorizontal: -space.lg },
   upsellRow: { gap: space.md, paddingHorizontal: space.lg },

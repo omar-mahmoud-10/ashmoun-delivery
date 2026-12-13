@@ -184,7 +184,9 @@ function Review({ address }: { address: Doc<"addresses"> | undefined }) {
           ) : problem ?? error ? (
             <AppText tone="danger">{problem ?? error}</AppText>
           ) : null}
-          {address ? (
+          {quote?.kind === "invalid" && !pending ? (
+            <Button label="عدل السلة" onPress={() => router.dismissTo("/cart")} />
+          ) : address ? (
             <Button
               label={
                 total === undefined
