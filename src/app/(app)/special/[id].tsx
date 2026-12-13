@@ -50,7 +50,12 @@ export default function SpecialOrder() {
       bar={<StatusBar order={order} />}
       footer={
         isActive(order.status) ? (
-          <ReplyComposer send={(messages) => send({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS - sentPhotos} withVoice />
+          <ReplyComposer
+            orderId={order._id}
+            send={(messages) => send({ orderId: order._id, messages })}
+            photoLimit={MAX_PHOTOS - sentPhotos}
+            withVoice
+          />
         ) : (
           <Ended order={order} />
         )

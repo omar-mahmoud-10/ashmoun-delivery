@@ -25,7 +25,7 @@ const examples = [
   { label: "من محل معين", start: "محتاج من محل " },
 ] as const;
 
-const openSignIn = () => router.push({ pathname: "/sign-in", params: { from: "checkout" } });
+const openSignIn = () => router.push({ pathname: "/sign-in", params: { from: "special" } });
 const openNewAddress = () => router.push({ pathname: "/address-new", params: { from: "checkout" } });
 
 export default function NewSpecialOrder() {

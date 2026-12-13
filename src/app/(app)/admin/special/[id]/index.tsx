@@ -39,7 +39,7 @@ export default function AdminSpecialOrder() {
       bar={<StaffBar order={order} />}
       footer={
         isActive(order.status) ? (
-          <ReplyComposer send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
+          <ReplyComposer orderId={order._id} send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
         ) : (
           <Rating rating={order.rating} status={order.status} />
         )
