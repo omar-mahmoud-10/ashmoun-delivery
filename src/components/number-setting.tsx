@@ -45,7 +45,7 @@ export function NumberSetting({ label, saveLabel = `حفظ ${label}`, unit, valu
           {unit}
         </AppText>
       </View>
-      {changed ? <Button kind="secondary" label={saveLabel} loading={saving} onPress={() => void save()} /> : null}
+      {changed ? <Button kind="secondary" label={saveLabel} busy={saving && "بنحفظ"} onPress={() => void save()} /> : null}
     </>
   );
 }

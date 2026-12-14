@@ -12,11 +12,13 @@ import { LocaleProvider, Stack, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState, type PropsWithChildren } from "react";
-import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useEffect, type PropsWithChildren } from "react";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@/convex/_generated/api";
+import { StartScene } from "@/components/start/start-scene";
 import { ToastHost } from "@/components/toast-host";
 import { usePushNotifications } from "@/lib/push";
+import { ArrivingContext, useStartPhase } from "@/lib/start";
 import { colors, stackScreenOptions } from "@/theme";
 
 export { ErrorBoundary } from "expo-router";
@@ -31,6 +33,8 @@ if (Platform.OS === "web") {
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 if (!convexUrl) throw new Error("EXPO_PUBLIC_CONVEX_URL is not set; run `pnpm exec convex dev`.");
 const convex = new ConvexReactClient(convexUrl, { unsavedChangesWarning: false });
+
+const HOME_READY_FOR = 30_000;
 
 const secureStorage = {
   getItem: SecureStore.getItemAsync,
@@ -47,13 +51,13 @@ export default function RootLayout() {
     Cairo_900Black,
   });
 
-  const fontsReady = fontsLoaded || fontError !== null;
-
   useEffect(() => {
-    if (fontsReady) SplashScreen.hideAsync();
-  }, [fontsReady]);
+    for (const query of [api.home.home, api.catalog.categories, api.delivery.get, api.specialOrders.service]) {
+      convex.prewarmQuery({ query, args: {}, extendSubscriptionFor: HOME_READY_FOR });
+    }
+  }, []);
 
-  if (!fontsReady) return null;
+  if (!fontsLoaded && fontError === null) return null;
 
   return (
     <ConvexAuthProvider client={convex} storage={Platform.OS === "web" ? undefined : secureStorage}>
@@ -93,16 +97,22 @@ function RootStack() {
   const signedIn = isAuthenticated && me != null;
   usePushNotifications(signedIn);
 
-  const [started, setStarted] = useState(false);
-  if (!started && !loading) setStarted(true);
-  if (!started) return <ActivityIndicator style={styles.root} color={colors.primary} />;
+  const phase = useStartPhase(!loading);
+  const leaving = phase === "leaving";
 
   return (
-    <LocaleProvider direction="rtl">
-      <Stack screenOptions={stackScreenOptions}>
-        <Stack.Screen name="(app)" options={{ headerShown: false }} />
-      </Stack>
-    </LocaleProvider>
+    <>
+      {leaving || phase === "done" ? (
+        <ArrivingContext value={leaving}>
+          <LocaleProvider direction="rtl">
+            <Stack screenOptions={stackScreenOptions}>
+              <Stack.Screen name="(app)" options={{ headerShown: false }} />
+            </Stack>
+          </LocaleProvider>
+        </ArrivingContext>
+      ) : null}
+      {leaving || phase === "riding" ? <StartScene leaving={leaving} /> : null}
+    </>
   );
 }
 

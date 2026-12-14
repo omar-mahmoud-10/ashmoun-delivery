@@ -1,8 +1,9 @@
 import { useConvexAuth, useQuery } from "convex/react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
 import { AppText } from "@/components/app-text";
+import { Dots } from "@/components/dots";
 import { ShopPhoto } from "@/components/order-status";
 import { useOrderAgain } from "@/lib/order-again";
 import { useNow } from "@/lib/use-now";
@@ -69,7 +70,7 @@ export function OrderAgainStrip() {
               </AppText>
               <View style={styles.pill}>
                 {pendingId === order._id ? (
-                  <ActivityIndicator size="small" color={colors.primaryInk} />
+                  <Dots color={colors.primaryInk} />
                 ) : (
                   <AppText variant="caption" tone="primaryInk" style={styles.pillLabel}>
                     اطلب تاني

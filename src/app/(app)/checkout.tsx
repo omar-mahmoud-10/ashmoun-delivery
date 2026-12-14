@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Redirect, router, Stack, useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { pinnedOutside } from "@/convex/lib/deliveryArea";
@@ -14,13 +14,14 @@ import { DishNote } from "@/components/dish-note";
 import { FormScreen } from "@/components/form-screen";
 import { PaymentPicker } from "@/components/payment-picker";
 import { PriceSummary } from "@/components/price-summary";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonLine, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
 import { paymentFor } from "@/lib/payment";
 import { showToast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
-import { card, colors, formatPrice, space } from "@/theme";
+import { card, colors, formatPrice, radius, space } from "@/theme";
 
 export default function Checkout() {
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -28,6 +29,7 @@ export default function Checkout() {
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
   const [placed, setPlaced] = useState(false);
+  const waited = useWaited(isLoading || (isAuthenticated && (me === undefined || addresses === undefined)));
   const hasCart = lines.length > 0;
   const needsSignIn = hasCart && !isLoading && (!isAuthenticated || (me !== undefined && !me?.name));
   const signInOpened = useRef(false);
@@ -50,13 +52,42 @@ export default function Checkout() {
 
   if (!placed && !hasCart) return <Redirect href="/cart" />;
   if (isLoading || (isAuthenticated && me === undefined)) return <Loading />;
-  if (!isAuthenticated || !me?.name) return <SignInStep />;
-  if (addresses === undefined) return <Loading />;
-  return <Review address={addresses[0]} onPlaced={() => setPlaced(true)} />;
+  const signedIn = isAuthenticated && Boolean(me?.name);
+  if (signedIn && addresses === undefined) return <Loading />;
+  return (
+    <FadeInView when={waited}>
+      {signedIn ? <Review address={addresses?.[0]} onPlaced={() => setPlaced(true)} /> : <SignInStep />}
+    </FadeInView>
+  );
 }
 
 function Loading() {
-  return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  return (
+    <FormScreen footer={<Placeholder><Skeleton height={50} radius={radius.md} /></Placeholder>}>
+      <Stack.Screen options={{ title: "إتمام الطلب" }} />
+      <Placeholder style={styles.loading}>
+        <SkeletonCard>
+          <SkeletonRow mark={24} />
+        </SkeletonCard>
+        <SkeletonCard>
+          <SkeletonRow mark={24} />
+        </SkeletonCard>
+        <SkeletonCard>
+          <SkeletonLine variant="subtitle" width="60%" />
+          <Skeleton height={72} radius={radius.md} />
+          <Skeleton height={72} radius={radius.md} />
+        </SkeletonCard>
+        <SkeletonCard>
+          <SkeletonLine variant="subtitle" width="45%" />
+        </SkeletonCard>
+        <SkeletonCard style={styles.summarySkeleton}>
+          <SkeletonPair />
+          <SkeletonPair />
+          <SkeletonPair end={88} endHeight={24} />
+        </SkeletonCard>
+      </Placeholder>
+    </FormScreen>
+  );
 }
 
 const openSignIn = () => router.push({ pathname: "/sign-in", params: { from: "checkout" } });
@@ -178,7 +209,7 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
                     ? `اطلب وحوّل ${formatPrice(total)}`
                     : `تأكيد الطلب · ${formatPrice(total)}`
               }
-              loading={placing}
+              busy={placing && "بنبعت طلبك"}
               disabled={total === undefined || payment === null || problem !== null}
               onPress={submit}
             />
@@ -320,7 +351,8 @@ function NoteCard() {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
+  loading: { gap: space.lg },
+  summarySkeleton: { gap: space.sm },
   flex: { flex: 1 },
   card: { ...card, gap: space.md, padding: space.lg },
   addressCard: { flexDirection: "row", alignItems: "flex-start", borderColor: colors.primary },
