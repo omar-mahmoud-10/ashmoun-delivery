@@ -3,9 +3,9 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
-import { DishCard, pairs } from "@/components/dish-card";
+import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import type { HomeSection } from "@/components/home/section-rail";
-import { ShopCard, ShopCardSkeleton } from "@/components/shop-card";
+import { ShopCard } from "@/components/shop-card";
 import { FadeInView, Placeholder, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { useNow } from "@/lib/use-now";
@@ -46,9 +46,12 @@ export default function HomeSectionScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         {section === undefined ? (
           <Placeholder style={styles.entries}>
-            <ShopCardSkeleton />
-            <ShopCardSkeleton />
-            <ShopCardSkeleton />
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={styles.row}>
+                <DishCardSkeleton style={styles.cell} />
+                <DishCardSkeleton style={styles.cell} />
+              </View>
+            ))}
           </Placeholder>
         ) : (
           <FadeInView when={waited} style={styles.entries}>

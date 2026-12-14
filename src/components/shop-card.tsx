@@ -8,7 +8,7 @@ import { AppText } from "./app-text";
 import { DishCard, DishCardSkeleton } from "./dish-card";
 import { PhotoBox } from "./photo-box";
 import { ShopStatusPill, shopState } from "./shop-status";
-import { Skeleton } from "./skeleton";
+import { Skeleton, SkeletonLine } from "./skeleton";
 
 const MAX_DISHES = 6;
 
@@ -80,14 +80,13 @@ export function ShopCard({ shop, now, dishes = [] }: Props) {
   );
 }
 
-/** The shape of a `ShopCard` while it loads, with its row of dishes when `dishes` is set. */
 export function ShopCardSkeleton({ dishes = false, style }: { dishes?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.card, styles.clipped, style]}>
       <Skeleton height={dishes ? 100 : 150} radius={0} />
-      <View style={[styles.body, styles.bodySkeleton]}>
-        <Skeleton width="50%" height={18} />
-        <Skeleton width="75%" height={14} />
+      <View style={styles.body}>
+        <SkeletonLine variant="subtitle" width="50%" />
+        <SkeletonLine variant="caption" width="75%" />
       </View>
       {dishes ? (
         <View style={styles.dishes}>
@@ -131,7 +130,6 @@ const styles = StyleSheet.create({
   },
   timeText: { fontVariant: ["tabular-nums"] },
   body: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.md, gap: 2 },
-  bodySkeleton: { gap: space.sm },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   name: { flex: 1 },
   rating: { fontVariant: ["tabular-nums"] },

@@ -14,7 +14,7 @@ import { DishNote } from "@/components/dish-note";
 import { FormScreen } from "@/components/form-screen";
 import { PaymentPicker } from "@/components/payment-picker";
 import { PriceSummary } from "@/components/price-summary";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonRow, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonLine, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { cartProblem, cartShops, useCart, useCartQuote } from "@/lib/cart";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
@@ -73,12 +73,17 @@ function Loading() {
           <SkeletonRow mark={24} />
         </SkeletonCard>
         <SkeletonCard>
-          <Skeleton width="60%" height={18} />
-          <Skeleton height={56} radius={radius.md} />
-          <Skeleton height={56} radius={radius.md} />
+          <SkeletonLine variant="subtitle" width="60%" />
+          <Skeleton height={72} radius={radius.md} />
+          <Skeleton height={72} radius={radius.md} />
         </SkeletonCard>
         <SkeletonCard>
-          <Skeleton width="45%" height={18} />
+          <SkeletonLine variant="subtitle" width="45%" />
+        </SkeletonCard>
+        <SkeletonCard style={styles.summarySkeleton}>
+          <SkeletonPair />
+          <SkeletonPair />
+          <SkeletonPair end={88} endHeight={24} />
         </SkeletonCard>
       </Placeholder>
     </FormScreen>
@@ -347,6 +352,7 @@ function NoteCard() {
 
 const styles = StyleSheet.create({
   loading: { gap: space.lg },
+  summarySkeleton: { gap: space.sm },
   flex: { flex: 1 },
   card: { ...card, gap: space.md, padding: space.lg },
   addressCard: { flexDirection: "row", alignItems: "flex-start", borderColor: colors.primary },

@@ -19,7 +19,7 @@ import { KeyboardFrame } from "@/components/keyboard-frame";
 import { OptionRow } from "@/components/option-row";
 import { OrderTimeline, StatusPill } from "@/components/order-status";
 import { PriceSummary } from "@/components/price-summary";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
@@ -349,19 +349,25 @@ export default function AdminOrder() {
 }
 
 function OrderSkeleton({ orderId, wide }: { orderId: string; wide: boolean }) {
+  const payment = (
+    <SkeletonCard>
+      <SkeletonRow mark={22} />
+    </SkeletonCard>
+  );
   return (
     <Placeholder style={[styles.content, adminPage]}>
       <Stack.Screen options={{ title: orderCode(orderId) }} />
       <View style={wide ? styles.columns : styles.stack}>
         <View style={wide ? styles.column : styles.stack}>
+          {wide ? null : payment}
           <SkeletonCard>
             <SkeletonPair end={84} endHeight={24} />
             <SkeletonPair end={80} endHeight={50} />
-            <Skeleton width="75%" height={18} />
+            <SkeletonLine variant="subtitle" width="75%" />
             <Skeleton height={50} radius={radius.md} />
           </SkeletonCard>
           <SkeletonCard>
-            <Skeleton width="40%" height={18} />
+            <SkeletonLine variant="subtitle" width="40%" />
             <SkeletonPair />
             <SkeletonPair />
           </SkeletonCard>
@@ -372,6 +378,7 @@ function OrderSkeleton({ orderId, wide }: { orderId: string; wide: boolean }) {
           </SkeletonCard>
         </View>
         <View style={wide ? styles.column : styles.stack}>
+          {wide ? payment : null}
           <SkeletonCard>
             {[0, 1, 2, 3].map((i) => (
               <SkeletonRow key={i} mark={16} markRadius={8} />

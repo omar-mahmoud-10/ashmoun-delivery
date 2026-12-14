@@ -14,7 +14,7 @@ import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import { matchesAllTerms, searchTerms, searchText } from "@/convex/lib/search";
 import { PhotoBox } from "@/components/photo-box";
 import { ShopStatusPill, shopState } from "@/components/shop-status";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { useEtaMinutes } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
@@ -104,13 +104,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             style={[styles.cover, { height: COVER_HEIGHT + insets.top }]}
           />
           <View style={[styles.topBar, { top: insets.top + space.md }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="رجوع"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-              style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-              <Ionicons name="chevron-forward" size={22} color={colors.ink} />
-            </Pressable>
+            <BackButton />
             <SearchButton onPress={openSearch} style={styles.round} />
           </View>
           <View style={styles.info}>
@@ -226,6 +220,18 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   );
 }
 
+function BackButton() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="رجوع"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
+      <Ionicons name="chevron-forward" size={22} color={colors.ink} />
+    </Pressable>
+  );
+}
+
 function SearchButton({ onPress, style }: { onPress: () => void; style?: StyleProp<ViewStyle> }) {
   return (
     <Pressable
@@ -257,35 +263,40 @@ function Stat({ icon, value, label }: { icon?: IconName; value: string; label: s
 function MenuSkeleton() {
   const insets = useSafeAreaInsets();
   return (
-    <Placeholder style={styles.skeleton}>
-      <Skeleton height={COVER_HEIGHT + insets.top} radius={0} />
-      <SkeletonCard style={styles.info}>
-        <Skeleton width="60%" height={24} />
-        <Skeleton width="80%" height={14} />
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Skeleton width={56} height={36} />
+    <View style={styles.skeleton}>
+      <Placeholder>
+        <Skeleton height={COVER_HEIGHT + insets.top} radius={0} />
+        <SkeletonCard style={styles.info}>
+          <SkeletonLine variant="title" width="60%" />
+          <SkeletonLine variant="caption" width="80%" />
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Skeleton width={56} height={46} />
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.stat}>
+              <Skeleton width={56} height={46} />
+            </View>
           </View>
-          <View style={styles.divider} />
-          <View style={styles.stat}>
-            <Skeleton width={56} height={36} />
-          </View>
+        </SkeletonCard>
+        <View style={[styles.tabsBar, styles.tabs, styles.tabsSkeleton]}>
+          {[72, 56, 64].map((width) => (
+            <Skeleton key={width} width={width} height={20} />
+          ))}
         </View>
-      </SkeletonCard>
-      <View style={[styles.tabsBar, styles.tabs, styles.tabsSkeleton]}>
-        {[72, 56, 64].map((width) => (
-          <Skeleton key={width} width={width} height={20} />
-        ))}
+        <View style={styles.section}>
+          {[0, 1].map((i) => (
+            <View key={i} style={styles.row}>
+              <DishCardSkeleton style={styles.cell} />
+              <DishCardSkeleton style={styles.cell} />
+            </View>
+          ))}
+        </View>
+      </Placeholder>
+      <View style={[styles.topBar, { top: insets.top + space.md }]}>
+        <BackButton />
       </View>
-      <View style={styles.section}>
-        {[0, 1].map((i) => (
-          <View key={i} style={styles.row}>
-            <DishCardSkeleton style={styles.cell} />
-            <DishCardSkeleton style={styles.cell} />
-          </View>
-        ))}
-      </View>
-    </Placeholder>
+    </View>
   );
 }
 

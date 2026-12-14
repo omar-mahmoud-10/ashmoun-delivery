@@ -16,7 +16,7 @@ import { SectionRail } from "@/components/home/section-rail";
 import { SpecialOrderCard } from "@/components/home/special-order-card";
 import { PhotoBox } from "@/components/photo-box";
 import { ShopCardSkeleton } from "@/components/shop-card";
-import { FadeInView, Placeholder, Skeleton, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, useWaited } from "@/components/skeleton";
 import { ArrivingContext } from "@/lib/start";
 import { useNow } from "@/lib/use-now";
 import { radius, space } from "@/theme";
@@ -89,15 +89,15 @@ function HomeSkeleton() {
         {[0, 1, 2, 3, 4].map((i) => (
           <View key={i} style={styles.category}>
             <Skeleton width={64} height={64} radius={32} />
-            <Skeleton width={48} height={12} />
+            <SkeletonLine variant="caption" width={48} />
           </View>
         ))}
       </View>
       {(["dish", "shop", "dish"] as const).map((kind, i) => (
         <View key={i} style={styles.railSkeleton}>
           <View style={styles.railHeaderSkeleton}>
-            <Skeleton width={140} height={24} />
-            <Skeleton width={40} height={14} />
+            <SkeletonLine variant="title" width={140} />
+            <SkeletonLine variant="caption" width={40} />
           </View>
           <View style={[styles.circles, styles.bleed]}>
             {[0, 1, 2].map((j) =>

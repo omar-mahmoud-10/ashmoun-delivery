@@ -15,7 +15,7 @@ import { DishAction, priceLabel } from "@/components/dish-card";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
 import { ShopStatusPill } from "@/components/shop-status";
-import { FadeInView, Placeholder, Skeleton, SkeletonRow, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonRow, useWaited } from "@/components/skeleton";
 import { useEtaMinutes } from "@/lib/eta";
 import { addDraftText } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
@@ -278,7 +278,7 @@ function CategoryGrid() {
               {[0, 1].map((j) => (
                 <View key={j} style={styles.tile}>
                   <Skeleton height={110} radius={radius.lg} />
-                  <Skeleton width="55%" height={18} style={styles.tileName} />
+                  <SkeletonLine variant="subtitle" width="55%" />
                 </View>
               ))}
             </View>
@@ -320,7 +320,6 @@ const styles = StyleSheet.create({
   list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.md },
   row: { flexDirection: "row", gap: space.md },
   tiles: { gap: space.md },
-  tileName: { marginVertical: 4 },
   skeletonRow: { padding: space.md },
   dishLine: { borderTopWidth: 1, borderTopColor: colors.border },
   tile: { flex: 1, gap: space.xs },

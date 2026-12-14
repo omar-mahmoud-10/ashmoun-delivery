@@ -11,7 +11,7 @@ import { Button } from "@/components/button";
 import { PhotoBox } from "@/components/photo-box";
 import { Pill } from "@/components/pill";
 import { Sheet } from "@/components/sheet";
-import { FadeInView, Placeholder, Skeleton, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, useWaited } from "@/components/skeleton";
 import { Counter } from "@/components/counter";
 import { todayHoursLabel } from "@/components/shop-status";
 import { TextField } from "@/components/text-field";
@@ -43,22 +43,33 @@ function ProductSheet({ id }: { id: string }) {
 
   if (data === undefined) {
     return (
-      <Sheet footer={<Placeholder><Skeleton height={50} radius={radius.md} /></Placeholder>}>
+      <Sheet
+        footer={
+          <Placeholder style={[styles.footer, narrow && styles.footerNarrow]}>
+            <Skeleton width={112} height={44} radius={radius.pill} />
+            <Skeleton height={50} radius={radius.md} style={styles.addButton} />
+          </Placeholder>
+        }>
         <Placeholder style={styles.content}>
           <View style={styles.header}>
             <Skeleton height={180} radius={radius.lg} />
             <View style={styles.titleRow}>
-              <Skeleton width="60%" height={24} />
-              <View style={styles.name} />
-              <Skeleton width={64} height={24} />
+              <View style={styles.name}>
+                <SkeletonLine variant="title" width="80%" />
+              </View>
+              <SkeletonLine variant="title" width={64} />
             </View>
-            <Skeleton width="85%" height={16} />
+            <SkeletonLine variant="body" width="85%" />
           </View>
           <View style={styles.group}>
-            <Skeleton width="40%" height={20} />
+            <SkeletonLine variant="subtitle" width="40%" />
             {[0, 1].map((i) => (
               <Skeleton key={i} height={50} radius={radius.md} />
             ))}
+          </View>
+          <View style={styles.group}>
+            <SkeletonLine variant="caption" width="45%" />
+            <Skeleton height={50} radius={radius.md} />
           </View>
         </Placeholder>
       </Sheet>

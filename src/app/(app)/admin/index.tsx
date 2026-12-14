@@ -13,7 +13,7 @@ import { PrepaidPill } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { StatusPill } from "@/components/order-status";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, SkeletonLine, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { StaffStatusPill } from "@/components/special/special-status";
 import { cairoFormat } from "@/lib/cairo-time";
 import { orderCode } from "@/lib/order-code";
@@ -77,9 +77,9 @@ export default function AdminOrders() {
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <SkeletonCard key={i} style={styles.card}>
                 <SkeletonPair end={84} endHeight={24} />
-                <Skeleton width="55%" height={14} />
-                <Skeleton width="80%" height={14} />
-                <Skeleton width={72} height={20} />
+                <SkeletonLine variant="caption" width="55%" />
+                <SkeletonLine variant="caption" width="80%" />
+                <SkeletonLine variant="subtitle" width={72} />
               </SkeletonCard>
             ))}
           </AdminGrid>

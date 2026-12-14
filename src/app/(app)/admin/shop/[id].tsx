@@ -12,7 +12,7 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Dots } from "@/components/dots";
 import { PhotoBox } from "@/components/photo-box";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { Unavailable } from "@/components/unavailable";
@@ -53,16 +53,16 @@ function MenuSkeleton() {
   return (
     <Placeholder style={[styles.content, adminPage]}>
       <SkeletonCard style={styles.card}>
-        <Skeleton width={80} height={18} />
+        <SkeletonLine variant="subtitle" width={80} />
         <Skeleton height={50} radius={radius.md} />
       </SkeletonCard>
       <SkeletonCard style={[styles.card, styles.payments]}>
-        <Skeleton width="50%" height={18} />
+        <SkeletonLine variant="subtitle" width="50%" />
         <SkeletonPair end={52} endHeight={44} />
         <SkeletonPair end={52} endHeight={44} />
       </SkeletonCard>
       <View style={styles.section}>
-        <Skeleton width={110} height={18} />
+        <SkeletonLine variant="subtitle" width={110} />
         <AdminGrid>
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <SkeletonCard key={i} style={styles.card}>

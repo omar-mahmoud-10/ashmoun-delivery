@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { AddressForm } from "@/components/address-form";
 import { AppText } from "@/components/app-text";
 import { Sheet } from "@/components/sheet";
-import { Placeholder, Skeleton } from "@/components/skeleton";
+import { Placeholder, Skeleton, SkeletonLine } from "@/components/skeleton";
+import { DELIVERY_AREA } from "@/constants";
 import { errorMessage } from "@/lib/errors";
 import { useSpecialAddress } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
@@ -39,11 +41,25 @@ export default function EditAddress() {
 
   if (addresses === undefined) {
     return (
-      <Sheet footer={<Placeholder><Skeleton height={50} radius={radius.md} /></Placeholder>}>
-        <AppText variant="title">تعديل العنوان</AppText>
-        <Placeholder style={{ gap: space.xl }}>
-          <Skeleton height={120} radius={radius.md} />
-          <Skeleton height={78} radius={radius.md} />
+      <Sheet
+        footer={
+          <Placeholder style={styles.footer}>
+            <Skeleton height={50} radius={radius.md} />
+            <View style={styles.delete}>
+              <SkeletonLine variant="caption" width={80} />
+            </View>
+          </Placeholder>
+        }>
+        <View>
+          <AppText variant="title">تعديل العنوان</AppText>
+          <AppText tone="muted">{DELIVERY_AREA}</AppText>
+        </View>
+        <Placeholder style={styles.form}>
+          <View style={styles.field}>
+            <SkeletonLine variant="caption" width={64} />
+            <Skeleton height={86} radius={radius.md} />
+          </View>
+          <Skeleton height={81} radius={radius.md} />
         </Placeholder>
       </Sheet>
     );
@@ -70,3 +86,10 @@ export default function EditAddress() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  footer: { gap: space.sm },
+  delete: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  form: { gap: space.xl },
+  field: { gap: space.xs },
+});

@@ -10,7 +10,7 @@ import { adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
@@ -106,13 +106,26 @@ export default function AdminHome() {
 function HomeSkeleton() {
   return (
     <Placeholder style={[styles.content, adminPage, styles.narrow]}>
-      <Skeleton width={110} height={24} />
+      <View>
+        <SkeletonLine variant="title" width={110} />
+        <SkeletonLine variant="caption" width="75%" />
+      </View>
       <SkeletonCard style={styles.card}>
         <Skeleton radius={radius.md} style={styles.banner} />
+        <SkeletonLine variant="caption" width="45%" />
+        {[0, 1].map((i) => (
+          <View key={i} style={styles.chips}>
+            <Skeleton width={96} height={44} radius={radius.pill} />
+            <Skeleton width={140} height={44} radius={radius.pill} />
+          </View>
+        ))}
         <SkeletonPair end={96} endHeight={44} />
       </SkeletonCard>
       <Skeleton height={50} radius={radius.md} />
-      <Skeleton width={110} height={24} style={styles.heading} />
+      <View style={styles.heading}>
+        <SkeletonLine variant="title" width={110} />
+        <SkeletonLine variant="caption" width="75%" />
+      </View>
       {[0, 1].map((i) => (
         <SkeletonCard key={i} style={styles.card}>
           <SkeletonPair end={96} endHeight={44} />

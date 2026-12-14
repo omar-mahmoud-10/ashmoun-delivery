@@ -8,7 +8,7 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
 import { NumberSetting } from "@/components/number-setting";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { errorMessage } from "@/lib/errors";
@@ -40,14 +40,14 @@ function PaymentsSkeleton() {
     <FormScreen>
       <Placeholder style={[styles.page, adminPage]}>
         <SkeletonCard style={styles.card}>
-          <Skeleton width="60%" height={18} />
+          <SkeletonLine variant="subtitle" width="60%" />
           <SkeletonPair end={120} endHeight={44} />
-          <Skeleton width="85%" height={14} />
+          <SkeletonLine variant="caption" width="85%" />
         </SkeletonCard>
         {TRANSFER_METHODS.map((method) => (
           <SkeletonCard key={method} style={styles.card}>
             <SkeletonPair end={52} endHeight={44} />
-            <Skeleton width="40%" height={14} />
+            <SkeletonLine variant="caption" width="40%" />
             <Skeleton height={50} radius={radius.md} />
           </SkeletonCard>
         ))}

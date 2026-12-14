@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  rowSkeleton: { minHeight: 59, paddingHorizontal: space.md },
+  rowSkeleton: { flexDirection: "column", alignItems: "stretch", padding: space.md },
   rowOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   pick: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md },
   body: { flex: 1 },

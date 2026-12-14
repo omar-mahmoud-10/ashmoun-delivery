@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { OrderSteps } from "@/components/order-status";
-import { Placeholder, Skeleton, SkeletonCard, SkeletonPair } from "@/components/skeleton";
+import { Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair } from "@/components/skeleton";
 import { orderCode } from "@/lib/order-code";
 import { radius, space } from "@/theme";
 import { ChatScreen } from "./chat-screen";
@@ -14,7 +14,6 @@ const BUBBLES = [
   { side: "customer", width: "36%", height: 44 },
 ] as const;
 
-/** The shape of a special order's chat while it loads. */
 export function ChatSkeleton({ orderId, viewer }: { orderId: string; viewer: "customer" | "staff" }) {
   return (
     <ChatScreen
@@ -50,8 +49,8 @@ export function ChatSkeleton({ orderId, viewer }: { orderId: string; viewer: "cu
           <Skeleton width="70%" height={44} radius={radius.md} style={styles.address} />
         ) : (
           <SkeletonCard>
-            <Skeleton width="80%" height={18} />
-            <Skeleton width="50%" height={16} />
+            <SkeletonLine variant="subtitle" width="80%" />
+            <SkeletonLine variant="body" width="50%" />
           </SkeletonCard>
         )}
         {BUBBLES.map(({ side, width, height }, i) => (
