@@ -1,21 +1,89 @@
-import { useEffect } from "react";
-import { type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
-import { colors, radius as radii } from "@/theme";
+import { useState, type PropsWithChildren } from "react";
+import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { css, FadeIn, useReducedMotion } from "react-native-reanimated";
+import { card, colors, radius as radii, space } from "@/theme";
+
+/** A light that sweeps right to left over the box it sits in. */
+export function Shimmer() {
+  const reduceMotion = useReducedMotion();
+  if (reduceMotion) return null;
+  return <Animated.View style={[StyleSheet.absoluteFill, motion.light]} />;
+}
 
 type Props = { width?: DimensionValue; height?: DimensionValue; radius?: number; style?: StyleProp<ViewStyle> };
 
-/** A grey placeholder block that pulses while content loads. */
+/** A block shaped like something that is still loading. */
 export function Skeleton({ width = "100%", height, radius = radii.sm, style }: Props) {
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    opacity.value = withRepeat(withTiming(0.45, { duration: 800 }), -1, true);
-  }, [opacity]);
-  const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <Animated.View
-      aria-hidden
-      style={[{ width, height, borderRadius: radius, backgroundColor: colors.border }, pulse, style]}
-    />
+    <View aria-hidden style={[styles.block, { width, height, borderRadius: radius }, style]}>
+      <Shimmer />
+    </View>
   );
 }
+
+/** A photo or icon with two lines of text beside it. */
+export function SkeletonRow({ mark = 44, markRadius = radii.md }: { mark?: number; markRadius?: number }) {
+  return (
+    <View style={styles.row}>
+      <Skeleton width={mark} height={mark} radius={markRadius} />
+      <View style={styles.lines}>
+        <Skeleton width="60%" height={16} />
+        <Skeleton width="40%" height={12} />
+      </View>
+    </View>
+  );
+}
+
+/** A card that holds skeleton blocks. */
+export function SkeletonCard({ style, children }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+/** Holds a screen's skeleton blocks. It shows after a moment, so a quick load never flashes. */
+export function Placeholder({ style, children }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  return (
+    <Animated.View accessible accessibilityLabel="بيحمل" aria-busy style={[motion.appear, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Whether the screen had to wait when it opened. Call it before any early return and pass it to `FadeInView`. */
+export function useWaited(loading: boolean) {
+  const [waited] = useState(loading);
+  return waited;
+}
+
+/** Content that takes a placeholder's place. Content that was ready from the start shows at once. */
+export function FadeInView({ when, style, children }: PropsWithChildren<{ when: boolean; style?: StyleProp<ViewStyle> }>) {
+  return (
+    <Animated.View entering={when ? FadeIn.duration(250) : undefined} style={style ?? styles.fill}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  block: { overflow: "hidden", backgroundColor: colors.border },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md },
+  card: { ...card, gap: space.md, padding: space.lg },
+  fill: { flex: 1 },
+  lines: { flex: 1, gap: space.sm },
+});
+
+const motion = css.create({
+  light: {
+    backgroundImage: "linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0))",
+    animationName: { from: { transform: [{ translateX: "100%" }] }, to: { transform: [{ translateX: "-100%" }] } },
+    animationDuration: "1.5s",
+    animationIterationCount: "infinite",
+    animationTimingFunction: "ease-in-out",
+  },
+  appear: {
+    animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
+    animationDelay: "200ms",
+    animationDuration: "200ms",
+    animationFillMode: "backwards",
+    animationTimingFunction: "ease-out",
+  },
+});
