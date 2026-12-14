@@ -125,7 +125,7 @@ function ProductSheet({ id }: { id: string }) {
     <Sheet
       footer={
         shopOpen ? (
-          <View style={[styles.footer, narrow && styles.footerNarrow]}>
+          <FadeInView when={waited} style={[styles.footer, narrow && styles.footerNarrow]}>
             <Counter value={quantity} max={MAX_QUANTITY} onChange={setQuantity} />
             <Button
               style={styles.addButton}
@@ -137,15 +137,15 @@ function ProductSheet({ id }: { id: string }) {
               }
               onPress={add}
             />
-          </View>
+          </FadeInView>
         ) : (
-          <View style={styles.closedNotice}>
+          <FadeInView when={waited} style={styles.closedNotice}>
             <AppText variant="subtitle" tone="warningInk">
               {shop.paused
                 ? "المحل واقف استقبال طلبات مؤقتاً"
                 : `المحل مقفول دلوقتي · مواعيد النهارده ${todayHoursLabel(shop, now)}`}
             </AppText>
-          </View>
+          </FadeInView>
         )
       }>
       <FadeInView when={waited} style={styles.content}>

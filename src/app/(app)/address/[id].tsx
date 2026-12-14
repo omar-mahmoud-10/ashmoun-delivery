@@ -6,7 +6,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { AddressForm } from "@/components/address-form";
 import { AppText } from "@/components/app-text";
 import { Sheet } from "@/components/sheet";
-import { Placeholder, Skeleton, SkeletonLine } from "@/components/skeleton";
+import { Placeholder, Skeleton, SkeletonLine, useWaited } from "@/components/skeleton";
 import { DELIVERY_AREA } from "@/constants";
 import { errorMessage } from "@/lib/errors";
 import { useSpecialAddress } from "@/lib/special-orders";
@@ -19,6 +19,7 @@ export default function EditAddress() {
   const addresses = useQuery(api.addresses.mine);
   const remove = useMutation(api.addresses.remove);
   const restore = useMutation(api.addresses.restore);
+  const waited = useWaited(addresses === undefined);
   const address = addresses?.find((a) => a._id === id);
 
   async function onDelete({ _id, _creationTime, userId, ...fields }: Doc<"addresses">) {
@@ -76,6 +77,7 @@ export default function EditAddress() {
       key={address._id}
       title="تعديل العنوان"
       address={address}
+      fadeIn={waited}
       submitLabel="حفظ"
       onSaved={(addressId) => {
         router.back();

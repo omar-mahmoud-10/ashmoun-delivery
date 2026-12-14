@@ -10,7 +10,7 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Dots } from "@/components/dots";
 import { Sheet } from "@/components/sheet";
-import { Placeholder, SkeletonPair } from "@/components/skeleton";
+import { FadeInView, Placeholder, SkeletonPair, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { cleanNumber } from "@/lib/number-input";
@@ -22,6 +22,7 @@ export default function SpecialOrderPrice() {
   const navigation = useNavigation();
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
   const delivery = useQuery(api.delivery.get);
+  const waited = useWaited(delivery === undefined);
   const setPrice = useMutation(api.adminSpecialOrders.setPrice);
   const pickReceipt = usePhotoUpload({ crop: false });
   const [purchases, setPurchases] = useState("");
@@ -101,7 +102,7 @@ export default function SpecialOrderPrice() {
           <SkeletonPair />
         </Placeholder>
       ) : (
-        <View style={styles.sums}>
+        <FadeInView when={waited} style={styles.sums}>
           <View style={styles.row}>
             <AppText tone="mutedInk">التوصيل (من إعدادات التوصيل)</AppText>
             <AppText>{formatPrice(delivery.fee)}</AppText>
@@ -112,7 +113,7 @@ export default function SpecialOrderPrice() {
               {valid ? formatPrice(priceTotal({ purchases: cost, deliveryFee: delivery.fee })) : "—"}
             </AppText>
           </View>
-        </View>
+        </FadeInView>
       )}
     </Sheet>
   );
