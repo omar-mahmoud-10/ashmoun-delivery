@@ -1,10 +1,10 @@
 import type { FunctionReturnType } from "convex/server";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions } from "react-native";
 import type { api } from "@/convex/_generated/api";
-import { colors, radius, space } from "@/theme";
+import { PhotoBox } from "@/components/photo-box";
+import { radius, space } from "@/theme";
 
 type Banner = FunctionReturnType<typeof api.home.home>["banners"][number];
 
@@ -53,7 +53,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
           disabled={banner.link.kind === "none"}
           onPress={() => open(banner)}
           style={({ pressed }) => [styles.slide, { width: pageWidth }, pressed && styles.pressed]}>
-          <Image source={banner.imageUrl} contentFit="cover" transition={150} accessibilityIgnoresInvertColors style={StyleSheet.absoluteFill} />
+          <PhotoBox imageUrl={banner.imageUrl} style={styles.photo} />
         </Pressable>
       ))}
     </ScrollView>
@@ -64,6 +64,7 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -space.lg },
   row: { gap: space.md },
   inset: { paddingHorizontal: space.lg },
-  slide: { aspectRatio: 2, borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.border },
+  slide: { aspectRatio: 2, borderRadius: radius.lg, overflow: "hidden" },
+  photo: { ...StyleSheet.absoluteFill, borderRadius: 0 },
   pressed: { opacity: 0.9 },
 });
