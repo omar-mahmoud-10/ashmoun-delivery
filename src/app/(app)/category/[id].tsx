@@ -52,7 +52,9 @@ export default function CategoryShops() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const screenFocused = useIsFocused();
-  const category = useQuery(api.catalog.category, { categoryId: id });
+  const listed = useQuery(api.catalog.categories)?.find((c) => c._id === id);
+  const live = useQuery(api.catalog.category, { categoryId: id });
+  const category = live === undefined ? listed : live;
   const shops = useQuery(api.catalog.shops, { categoryId: id });
   const dishes = useQuery(api.catalog.dishes);
   const waited = useWaited(shops === undefined);
