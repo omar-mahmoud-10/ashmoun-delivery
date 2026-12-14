@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames } from "@/convex/lib/orders";
 import type { SpecialOrderSummary } from "@/convex/lib/specialOrderThread";
@@ -13,6 +13,7 @@ import { PrepaidPill } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { StatusPill } from "@/components/order-status";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { StaffStatusPill } from "@/components/special/special-status";
 import { cairoFormat } from "@/lib/cairo-time";
 import { orderCode } from "@/lib/order-code";
@@ -47,6 +48,7 @@ export default function AdminOrders() {
   const running = useQuery(api.adminSpecialOrders.list, { view: "active" });
   const finished = useQuery(api.adminSpecialOrders.list, view === "done" ? { view: "done" } : "skip");
   const cards = cardsFor(view, { orders, running, finished });
+  const waited = useWaited(cards === undefined);
 
   return (
     <ScrollView contentContainerStyle={[styles.list, adminPage]}>
@@ -70,19 +72,32 @@ export default function AdminOrders() {
         </View>
       </View>
       {cards === undefined ? (
-        <ActivityIndicator color={colors.primary} />
+        <Placeholder>
+          <AdminGrid>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <SkeletonCard key={i} style={styles.card}>
+                <SkeletonPair end={84} endHeight={24} />
+                <Skeleton width="55%" height={14} />
+                <Skeleton width="80%" height={14} />
+                <Skeleton width={72} height={20} />
+              </SkeletonCard>
+            ))}
+          </AdminGrid>
+        </Placeholder>
       ) : cards.length === 0 ? (
         <AppText tone="muted">مفيش طلبات هنا</AppText>
       ) : (
-        <AdminGrid>
-          {cards.map((item) =>
-            item.kind === "order" ? (
-              <OrderCard key={item.order._id} order={item.order} />
-            ) : (
-              <SpecialCard key={item.order._id} order={item.order} />
-            ),
-          )}
-        </AdminGrid>
+        <FadeInView when={waited} style={styles.cards}>
+          <AdminGrid>
+            {cards.map((item) =>
+              item.kind === "order" ? (
+                <OrderCard key={item.order._id} order={item.order} />
+              ) : (
+                <SpecialCard key={item.order._id} order={item.order} />
+              ),
+            )}
+          </AdminGrid>
+        </FadeInView>
       )}
     </ScrollView>
   );
@@ -186,6 +201,7 @@ function Segment({ label, selected, onPress }: { label: string; selected: boolea
 
 const styles = StyleSheet.create({
   list: { padding: space.lg, gap: space.md },
+  cards: { width: "100%" },
   header: { gap: space.sm },
   links: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   segments: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

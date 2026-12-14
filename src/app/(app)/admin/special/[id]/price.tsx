@@ -2,13 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { MAX_PURCHASES, priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { Dots } from "@/components/dots";
 import { Sheet } from "@/components/sheet";
+import { Placeholder, SkeletonPair } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { cleanNumber } from "@/lib/number-input";
@@ -85,7 +87,7 @@ export default function SpecialOrderPrice() {
         onPress={() => void attachReceipt()}
         style={({ pressed }) => [styles.receipt, receiptId && styles.receiptOn, pressed && styles.pressed]}>
         {busy === "receipt" ? (
-          <ActivityIndicator color={colors.primary} />
+          <Dots color={colors.primary} />
         ) : (
           <Ionicons name={receiptId ? "checkmark-circle" : "camera"} size={20} color={receiptId ? colors.successInk : colors.mutedInk} />
         )}
@@ -94,7 +96,10 @@ export default function SpecialOrderPrice() {
         </AppText>
       </Pressable>
       {delivery === undefined ? (
-        <ActivityIndicator color={colors.primary} />
+        <Placeholder style={styles.sums}>
+          <SkeletonPair />
+          <SkeletonPair />
+        </Placeholder>
       ) : (
         <View style={styles.sums}>
           <View style={styles.row}>

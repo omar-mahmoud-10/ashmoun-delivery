@@ -39,7 +39,7 @@ export default function SpecialOrder() {
   if (!isLoading && !isAuthenticated) {
     return <SignedOut icon="chatbubbles" title="سجل الدخول عشان تشوف طلبك" message="الطلب محفوظ في حسابك، سجل بنفس الرقم." />;
   }
-  if (order === undefined) return <ChatSkeleton orderId={id} />;
+  if (order === undefined) return <ChatSkeleton orderId={id} viewer="customer" />;
   if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
 
   const sentPhotos = order.messages.reduce(

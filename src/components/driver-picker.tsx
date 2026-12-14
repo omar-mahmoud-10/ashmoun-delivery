@@ -4,6 +4,8 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { AppText } from "@/components/app-text";
 import { OptionRow } from "@/components/option-row";
+import { Placeholder, Skeleton } from "@/components/skeleton";
+import { radius, space } from "@/theme";
 
 /** The drivers who can take an order, with the only one picked already when there is just one. */
 export function useDriverChoice() {
@@ -17,7 +19,16 @@ export function useDriverChoice() {
 type Props = { choice: ReturnType<typeof useDriverChoice>; busyPhones?: string[] };
 
 export function DriverPicker({ choice: { loading, drivers, selected, pick }, busyPhones }: Props) {
-  if (!loading && drivers.length === 0) return <AppText tone="muted">مفيش مندوبين متاحين</AppText>;
+  if (loading) {
+    return (
+      <Placeholder style={{ gap: space.sm }}>
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} height={60} radius={radius.md} />
+        ))}
+      </Placeholder>
+    );
+  }
+  if (drivers.length === 0) return <AppText tone="muted">مفيش مندوبين متاحين</AppText>;
   return drivers.map((driver) => {
     const busy = busyPhones?.includes(driver.phone);
     return (

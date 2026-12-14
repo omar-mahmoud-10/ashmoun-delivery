@@ -34,6 +34,16 @@ export function SkeletonRow({ mark = 44, markRadius = radii.md }: { mark?: numbe
   );
 }
 
+/** Text at the start of a row and a switch, price or field at its end. */
+export function SkeletonPair({ end = 64, endHeight = 20 }: { end?: number; endHeight?: number }) {
+  return (
+    <View style={styles.pair}>
+      <Skeleton width="45%" height={18} />
+      <Skeleton width={end} height={endHeight} />
+    </View>
+  );
+}
+
 /** A card that holds skeleton blocks. */
 export function SkeletonCard({ style, children }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
   return <View style={[styles.card, style]}>{children}</View>;
@@ -66,6 +76,7 @@ export function FadeInView({ when, style, children }: PropsWithChildren<{ when: 
 const styles = StyleSheet.create({
   block: { overflow: "hidden", backgroundColor: colors.border },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
+  pair: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
   card: { ...card, gap: space.md, padding: space.lg },
   fill: { flex: 1 },
   lines: { flex: 1, gap: space.sm },
