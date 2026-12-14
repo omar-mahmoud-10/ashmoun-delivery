@@ -84,19 +84,21 @@ export default function AdminOrders() {
             ))}
           </AdminGrid>
         </Placeholder>
-      ) : cards.length === 0 ? (
-        <AppText tone="muted">مفيش طلبات هنا</AppText>
       ) : (
         <FadeInView when={waited} style={styles.cards}>
-          <AdminGrid>
-            {cards.map((item) =>
-              item.kind === "order" ? (
-                <OrderCard key={item.order._id} order={item.order} />
-              ) : (
-                <SpecialCard key={item.order._id} order={item.order} />
-              ),
-            )}
-          </AdminGrid>
+          {cards.length === 0 ? (
+            <AppText tone="muted">مفيش طلبات هنا</AppText>
+          ) : (
+            <AdminGrid>
+              {cards.map((item) =>
+                item.kind === "order" ? (
+                  <OrderCard key={item.order._id} order={item.order} />
+                ) : (
+                  <SpecialCard key={item.order._id} order={item.order} />
+                ),
+              )}
+            </AdminGrid>
+          )}
         </FadeInView>
       )}
     </ScrollView>
