@@ -147,48 +147,52 @@ export default function CategoryShops() {
               <ShopCardSkeleton dishes />
               <ShopCardSkeleton dishes />
             </Placeholder>
-          ) : shops.length === 0 ? (
-            <AppText tone="muted" style={styles.note}>
-              مفيش محلات في القسم ده لسه
-            </AppText>
-          ) : results.length === 0 ? (
-            <View style={styles.empty}>
-              <Ionicons name="search" size={40} color={colors.muted} />
-              <AppText tone="muted">{`مفيش نتايج لـ "${query.trim()}"`}</AppText>
-              <Button kind="secondary" label="امسح البحث" onPress={() => setQuery("")} />
-            </View>
           ) : (
             <FadeInView when={waited} style={styles.cards}>
-              {openResults.map((r) => (
-                <ShopCard key={r.shop._id} shop={r.shop} now={now} dishes={r.dishes} />
-              ))}
-              {openOnly && openResults.length === 0 ? (
-                <View style={styles.empty}>
-                  <AppText tone="muted">مفيش محلات مفتوحة دلوقتي</AppText>
-                  <Button kind="secondary" label="اعرض كل المحلات" onPress={() => setOpenOnly(false)} />
-                </View>
-              ) : null}
-              {openResults.length === 0 && closedResults.length > 0 ? (
+              {shops.length === 0 ? (
                 <AppText tone="muted" style={styles.note}>
-                  كل المحلات مقفولة دلوقتي
+                  مفيش محلات في القسم ده لسه
                 </AppText>
-              ) : null}
-              {openResults.length > 0 && closedResults.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: showClosed || searching, disabled: searching }}
-                  disabled={searching}
-                  onPress={() => setShowClosed(!showClosed)}
-                  style={({ pressed }) => [styles.fold, pressed && styles.pressed]}>
-                  <AppText variant="subtitle" tone="mutedInk" style={styles.foldLabel}>
-                    {`مقفولين دلوقتي (${closedResults.length})`}
-                  </AppText>
-                  <Ionicons name={showClosed || searching ? "chevron-up" : "chevron-down"} size={20} color={colors.mutedInk} />
-                </Pressable>
-              ) : null}
-              {showClosed || searching || openResults.length === 0
-                ? closedResults.map((r) => <ShopCard key={r.shop._id} shop={r.shop} now={now} dishes={searching ? r.dishes : []} />)
-                : null}
+              ) : results.length === 0 ? (
+                <View style={styles.empty}>
+                  <Ionicons name="search" size={40} color={colors.muted} />
+                  <AppText tone="muted">{`مفيش نتايج لـ "${query.trim()}"`}</AppText>
+                  <Button kind="secondary" label="امسح البحث" onPress={() => setQuery("")} />
+                </View>
+              ) : (
+                <>
+                  {openResults.map((r) => (
+                    <ShopCard key={r.shop._id} shop={r.shop} now={now} dishes={r.dishes} />
+                  ))}
+                  {openOnly && openResults.length === 0 ? (
+                    <View style={styles.empty}>
+                      <AppText tone="muted">مفيش محلات مفتوحة دلوقتي</AppText>
+                      <Button kind="secondary" label="اعرض كل المحلات" onPress={() => setOpenOnly(false)} />
+                    </View>
+                  ) : null}
+                  {openResults.length === 0 && closedResults.length > 0 ? (
+                    <AppText tone="muted" style={styles.note}>
+                      كل المحلات مقفولة دلوقتي
+                    </AppText>
+                  ) : null}
+                  {openResults.length > 0 && closedResults.length > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: showClosed || searching, disabled: searching }}
+                      disabled={searching}
+                      onPress={() => setShowClosed(!showClosed)}
+                      style={({ pressed }) => [styles.fold, pressed && styles.pressed]}>
+                      <AppText variant="subtitle" tone="mutedInk" style={styles.foldLabel}>
+                        {`مقفولين دلوقتي (${closedResults.length})`}
+                      </AppText>
+                      <Ionicons name={showClosed || searching ? "chevron-up" : "chevron-down"} size={20} color={colors.mutedInk} />
+                    </Pressable>
+                  ) : null}
+                  {showClosed || searching || openResults.length === 0
+                    ? closedResults.map((r) => <ShopCard key={r.shop._id} shop={r.shop} now={now} dishes={searching ? r.dishes : []} />)
+                    : null}
+                </>
+              )}
             </FadeInView>
           )}
         </View>
