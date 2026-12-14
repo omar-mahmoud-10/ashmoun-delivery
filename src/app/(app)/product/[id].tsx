@@ -25,6 +25,10 @@ type Selected = Record<string, string[]>;
 
 export default function Product() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProductSheet key={id} id={id} />;
+}
+
+function ProductSheet({ id }: { id: string }) {
   const [opened] = useState(() => rememberedDish(id));
   const live = useQuery(api.catalog.product, { productId: id });
   const data = live === undefined ? opened : live;
