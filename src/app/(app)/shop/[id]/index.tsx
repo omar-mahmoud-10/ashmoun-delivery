@@ -32,7 +32,7 @@ export default function Shop() {
   const waited = useWaited(data === undefined);
 
   return (
-    <>
+    <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {data === undefined ? (
         <MenuSkeleton />
@@ -43,7 +43,8 @@ export default function Shop() {
           <ShopMenu menu={data} focusDish={dish} query={q} />
         </FadeInView>
       )}
-    </>
+      {data === null ? null : <CartBar overSafeArea />}
+    </View>
   );
 }
 
@@ -215,7 +216,6 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
           ]}
         />
       ) : null}
-      <CartBar overSafeArea />
     </View>
   );
 }
