@@ -62,7 +62,8 @@ export function Placeholder({ style, children }: PropsWithChildren<{ style?: Sty
 
 /** Whether the screen had to wait when it opened. Call it before any early return and pass it to `FadeInView`. */
 export function useWaited(loading: boolean) {
-  const [waited] = useState(loading);
+  const [waited, setWaited] = useState(loading);
+  if (loading && !waited) setWaited(true);
   return waited;
 }
 

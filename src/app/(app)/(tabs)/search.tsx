@@ -78,9 +78,9 @@ export default function Search() {
           <ResultsSkeleton />
         )
       ) : (
-        <View style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
+        <FadeInView when style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
           <Results term={shown.term} groups={shown.groups} onClear={() => changeQuery("")} />
-        </View>
+        </FadeInView>
       )}
       <CartBar />
     </View>
