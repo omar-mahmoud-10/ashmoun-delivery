@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
 
 const motion = css.create({
   light: {
-    backgroundImage: "linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0))",
+    backgroundImage: "linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0))",
     animationName: { from: { transform: [{ translateX: "100%" }] }, to: { transform: [{ translateX: "-100%" }] } },
     animationDuration: "1.5s",
     animationIterationCount: "infinite",
