@@ -39,15 +39,15 @@ export default function Home() {
         <Animated.View style={[styles.top, entrance?.header]}>
           <HomeHeader />
         </Animated.View>
-        <Animated.View style={entrance?.body}>
+        <Animated.View style={[styles.content, entrance?.body]}>
+          <DeliveryPausedBanner />
+          <LiveOrderBanner />
+          <LiveSpecialOrderBanner />
+          <SpecialOrderCard />
           {loading ? (
             <HomeSkeleton />
           ) : (
             <FadeInView when={waited} style={styles.content}>
-              <DeliveryPausedBanner />
-              <LiveOrderBanner />
-              <LiveSpecialOrderBanner />
-              <SpecialOrderCard />
               <BannerCarousel banners={home.banners} />
               <ScrollView
                 horizontal
@@ -83,8 +83,10 @@ export default function Home() {
 function HomeSkeleton() {
   return (
     <Placeholder style={styles.content}>
-      <Skeleton height={142} radius={radius.lg} />
-      <Skeleton width="auto" radius={radius.lg} style={styles.bannerSkeleton} />
+      <View style={styles.bannersSkeleton}>
+        <Skeleton radius={radius.lg} style={styles.bannerSkeleton} />
+        <Skeleton width={BANNER_PEEK - space.md} radius={radius.lg} />
+      </View>
       <View style={[styles.circles, styles.bleed]}>
         {[0, 1, 2, 3, 4].map((i) => (
           <View key={i} style={styles.category}>
@@ -124,7 +126,8 @@ const styles = StyleSheet.create({
   category: { width: 72, alignItems: "center", gap: space.xs },
   circle: { borderRadius: 32 },
   content: { gap: space.lg },
-  bannerSkeleton: { aspectRatio: 2, maxWidth: BANNER_MAX_WIDTH, marginEnd: BANNER_PEEK },
+  bannersSkeleton: { flexDirection: "row", gap: space.md },
+  bannerSkeleton: { flex: 1, aspectRatio: 2, maxWidth: BANNER_MAX_WIDTH },
   railSkeleton: { gap: space.sm },
   railHeaderSkeleton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   dishSkeleton: { width: 150 },
