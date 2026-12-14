@@ -5,11 +5,11 @@ import { api } from "@/convex/_generated/api";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
 import { DishCard, pairs } from "@/components/dish-card";
 import type { HomeSection } from "@/components/home/section-rail";
-import { ShopCard } from "@/components/shop-card";
-import { Skeleton } from "@/components/skeleton";
+import { ShopCard, ShopCardSkeleton } from "@/components/shop-card";
+import { FadeInView, Placeholder, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { useNow } from "@/lib/use-now";
-import { radius, space } from "@/theme";
+import { space } from "@/theme";
 
 function Entries({ section, now }: { section: HomeSection; now: number }) {
   switch (section.kind) {
@@ -35,6 +35,7 @@ export default function HomeSectionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow();
   const home = useQuery(api.home.home);
+  const waited = useWaited(home === undefined);
   const section = home?.sections.find((s) => s._id === id);
 
   if (home !== undefined && section === undefined) return <Unavailable message="القسم ده مش متاح دلوقتي" />;
@@ -44,12 +45,15 @@ export default function HomeSectionScreen() {
       <Stack.Screen options={{ title: section?.title ?? "" }} />
       <ScrollView contentContainerStyle={styles.list}>
         {section === undefined ? (
-          <>
-            <Skeleton height={210} radius={radius.lg} />
-            <Skeleton height={210} radius={radius.lg} />
-          </>
+          <Placeholder style={styles.entries}>
+            <ShopCardSkeleton />
+            <ShopCardSkeleton />
+            <ShopCardSkeleton />
+          </Placeholder>
         ) : (
-          <Entries section={section} now={now} />
+          <FadeInView when={waited} style={styles.entries}>
+            <Entries section={section} now={now} />
+          </FadeInView>
         )}
       </ScrollView>
       <CartBar overSafeArea />
@@ -58,7 +62,8 @@ export default function HomeSectionScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.lg },
+  list: { padding: space.lg, paddingBottom: CART_BAR_SPACE },
+  entries: { gap: space.lg },
   row: { flexDirection: "row", gap: space.md },
   cell: { flex: 1 },
 });

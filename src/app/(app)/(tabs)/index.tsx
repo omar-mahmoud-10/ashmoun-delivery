@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
+import { DishCardSkeleton } from "@/components/dish-card";
 import { BANNER_MAX_WIDTH, BANNER_PEEK, BannerCarousel } from "@/components/home/banner-carousel";
 import { DeliveryPausedBanner } from "@/components/home/delivery-paused-banner";
 import { HomeHeader, HomeStatusBar } from "@/components/home/home-header";
@@ -12,7 +13,8 @@ import { OrderAgainStrip } from "@/components/home/order-again-strip";
 import { SectionRail } from "@/components/home/section-rail";
 import { SpecialOrderCard } from "@/components/home/special-order-card";
 import { PhotoBox } from "@/components/photo-box";
-import { Skeleton } from "@/components/skeleton";
+import { ShopCardSkeleton } from "@/components/shop-card";
+import { FadeInView, Placeholder, Skeleton, useWaited } from "@/components/skeleton";
 import { useNow } from "@/lib/use-now";
 import { radius, space } from "@/theme";
 
@@ -20,21 +22,20 @@ export default function Home() {
   const now = useNow();
   const categories = useQuery(api.catalog.categories);
   const home = useQuery(api.home.home);
+  const loading = home === undefined || categories === undefined;
+  const waited = useWaited(loading);
 
   return (
     <View style={styles.screen}>
       <HomeStatusBar />
-      {home === undefined || categories === undefined ? (
-        <>
+      <ScrollView scrollEnabled={!loading} contentContainerStyle={styles.list}>
+        <View style={styles.top}>
           <HomeHeader />
+        </View>
+        {loading ? (
           <HomeSkeleton />
-        </>
-      ) : (
-        <>
-          <ScrollView contentContainerStyle={styles.list}>
-            <View style={styles.top}>
-              <HomeHeader />
-            </View>
+        ) : (
+          <FadeInView when={waited} style={styles.content}>
             <DeliveryPausedBanner />
             <LiveOrderBanner />
             <LiveSpecialOrderBanner />
@@ -62,17 +63,17 @@ export default function Home() {
             {home.sections.map((section) => (
               <SectionRail key={section._id} section={section} now={now} />
             ))}
-          </ScrollView>
-          <CartBar />
-        </>
-      )}
+          </FadeInView>
+        )}
+      </ScrollView>
+      <CartBar />
     </View>
   );
 }
 
 function HomeSkeleton() {
   return (
-    <View style={[styles.list, styles.skeleton]} accessibilityLabel="بيحمل" aria-busy>
+    <Placeholder style={styles.content}>
       <Skeleton height={142} radius={radius.lg} />
       <Skeleton width="auto" radius={radius.lg} style={styles.bannerSkeleton} />
       <View style={[styles.circles, styles.bleed]}>
@@ -92,20 +93,15 @@ function HomeSkeleton() {
           <View style={[styles.circles, styles.bleed]}>
             {[0, 1, 2].map((j) =>
               kind === "dish" ? (
-                <View key={j} style={styles.dishSkeleton}>
-                  <Skeleton height={112} radius={radius.md} />
-                  <Skeleton width="80%" height={20} />
-                  <Skeleton width="50%" height={16} />
-                  <Skeleton width={56} height={20} />
-                </View>
+                <DishCardSkeleton key={j} style={styles.dishSkeleton} />
               ) : (
-                <Skeleton key={j} width={260} height={210} radius={radius.lg} />
+                <ShopCardSkeleton key={j} style={styles.shopSkeleton} />
               ),
             )}
           </View>
         </View>
       ))}
-    </View>
+    </Placeholder>
   );
 }
 
@@ -118,9 +114,10 @@ const styles = StyleSheet.create({
   circles: { flexDirection: "row", gap: space.md, paddingHorizontal: space.lg },
   category: { width: 72, alignItems: "center", gap: space.xs },
   circle: { borderRadius: 32 },
-  skeleton: { flex: 1, overflow: "hidden" },
+  content: { gap: space.lg },
   bannerSkeleton: { aspectRatio: 2, maxWidth: BANNER_MAX_WIDTH, marginEnd: BANNER_PEEK },
   railSkeleton: { gap: space.sm },
   railHeaderSkeleton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  dishSkeleton: { width: 150, gap: space.xs },
+  dishSkeleton: { width: 150 },
+  shopSkeleton: { width: 260 },
 });

@@ -1,15 +1,15 @@
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { AddressForm } from "@/components/address-form";
 import { AppText } from "@/components/app-text";
 import { Sheet } from "@/components/sheet";
+import { Placeholder, Skeleton } from "@/components/skeleton";
 import { errorMessage } from "@/lib/errors";
 import { useSpecialAddress } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
-import { colors } from "@/theme";
+import { radius, space } from "@/theme";
 
 export default function EditAddress() {
   const { id, special } = useLocalSearchParams<{ id: string; special?: Id<"specialOrders"> }>();
@@ -39,8 +39,12 @@ export default function EditAddress() {
 
   if (addresses === undefined) {
     return (
-      <Sheet>
-        <ActivityIndicator color={colors.primary} />
+      <Sheet footer={<Placeholder><Skeleton height={50} radius={radius.md} /></Placeholder>}>
+        <AppText variant="title">تعديل العنوان</AppText>
+        <Placeholder style={{ gap: space.xl }}>
+          <Skeleton height={120} radius={radius.md} />
+          <Skeleton height={78} radius={radius.md} />
+        </Placeholder>
       </Sheet>
     );
   }

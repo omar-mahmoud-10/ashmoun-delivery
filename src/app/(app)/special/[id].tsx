@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { canCustomerCancel } from "@/convex/lib/orderStatus";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
@@ -11,8 +11,10 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { isActive, OrderSteps } from "@/components/order-status";
 import { SignedOut } from "@/components/signed-out";
+import { FadeInView, useWaited } from "@/components/skeleton";
 import { AddressLine } from "@/components/special/address-line";
 import { ChatScreen } from "@/components/special/chat-screen";
+import { ChatSkeleton } from "@/components/special/chat-skeleton";
 import { ReplyComposer } from "@/components/special/reply-composer";
 import { specialLook, specialSteps } from "@/components/special/special-status";
 import { Thread } from "@/components/special/thread";
@@ -32,11 +34,12 @@ export default function SpecialOrder() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const order = useQuery(api.specialOrders.get, isAuthenticated ? { orderId: id } : "skip");
   const send = useMutation(api.specialOrders.send);
+  const waited = useWaited(order === undefined);
 
   if (!isLoading && !isAuthenticated) {
     return <SignedOut icon="chatbubbles" title="سجل الدخول عشان تشوف طلبك" message="الطلب محفوظ في حسابك، سجل بنفس الرقم." />;
   }
-  if (order === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  if (order === undefined) return <ChatSkeleton orderId={id} />;
   if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
 
   const sentPhotos = order.messages.reduce(
@@ -45,25 +48,27 @@ export default function SpecialOrder() {
   );
 
   return (
-    <ChatScreen
-      ownMessages={order.messages.filter((message) => message.from === "customer").length}
-      bar={<StatusBar order={order} />}
-      footer={
-        isActive(order.status) ? (
-          <ReplyComposer send={(messages) => send({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS - sentPhotos} withVoice />
-        ) : (
-          <Ended order={order} />
-        )
-      }>
-      <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
-      <AddressLine
-        address={order.address}
-        onChange={
-          order.status === "created" ? () => router.push({ pathname: "/addresses", params: { special: order._id } }) : undefined
-        }
-      />
-      <Thread order={order} viewer="customer" />
-    </ChatScreen>
+    <FadeInView when={waited}>
+      <ChatScreen
+        ownMessages={order.messages.filter((message) => message.from === "customer").length}
+        bar={<StatusBar order={order} />}
+        footer={
+          isActive(order.status) ? (
+            <ReplyComposer send={(messages) => send({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS - sentPhotos} withVoice />
+          ) : (
+            <Ended order={order} />
+          )
+        }>
+        <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
+        <AddressLine
+          address={order.address}
+          onChange={
+            order.status === "created" ? () => router.push({ pathname: "/addresses", params: { special: order._id } }) : undefined
+          }
+        />
+        <Thread order={order} viewer="customer" />
+      </ChatScreen>
+    </FadeInView>
   );
 }
 
@@ -149,7 +154,6 @@ function Ended({ order }: { order: SpecialOrderThread }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
   grow: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   due: { fontFamily: fonts.black, fontSize: 20, lineHeight: 32, color: colors.primaryInk },

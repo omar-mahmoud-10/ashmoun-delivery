@@ -10,11 +10,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
-import { DishCard, pairs } from "@/components/dish-card";
+import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import { matchesAllTerms, searchTerms, searchText } from "@/convex/lib/search";
 import { PhotoBox } from "@/components/photo-box";
 import { ShopStatusPill, shopState } from "@/components/shop-status";
-import { Skeleton } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { useEtaMinutes } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
@@ -29,6 +29,7 @@ const BUTTON_SIZE = 44;
 export default function Shop() {
   const { id, dish, q } = useLocalSearchParams<{ id: string; dish?: string; q?: string }>();
   const data = useQuery(api.catalog.shop, { shopId: id });
+  const waited = useWaited(data === undefined);
 
   return (
     <>
@@ -38,7 +39,9 @@ export default function Shop() {
       ) : data === null ? (
         <Unavailable message="المحل ده مش متاح دلوقتي" />
       ) : (
-        <ShopMenu menu={data} focusDish={dish} query={q} />
+        <FadeInView when={waited}>
+          <ShopMenu menu={data} focusDish={dish} query={q} />
+        </FadeInView>
       )}
     </>
   );
@@ -254,16 +257,35 @@ function Stat({ icon, value, label }: { icon?: IconName; value: string; label: s
 function MenuSkeleton() {
   const insets = useSafeAreaInsets();
   return (
-    <View style={styles.skeleton} aria-busy>
+    <Placeholder style={styles.skeleton}>
       <Skeleton height={COVER_HEIGHT + insets.top} radius={0} />
-      <View style={styles.skeletonBody}>
-        <Skeleton height={130} radius={radius.lg} />
-        <View style={styles.row}>
-          <Skeleton width="48%" height={190} radius={radius.lg} />
-          <Skeleton width="48%" height={190} radius={radius.lg} />
+      <SkeletonCard style={styles.info}>
+        <Skeleton width="60%" height={24} />
+        <Skeleton width="80%" height={14} />
+        <View style={styles.stats}>
+          <View style={styles.stat}>
+            <Skeleton width={56} height={36} />
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.stat}>
+            <Skeleton width={56} height={36} />
+          </View>
         </View>
+      </SkeletonCard>
+      <View style={[styles.tabsBar, styles.tabs, styles.tabsSkeleton]}>
+        {[72, 56, 64].map((width) => (
+          <Skeleton key={width} width={width} height={20} />
+        ))}
       </View>
-    </View>
+      <View style={styles.section}>
+        {[0, 1].map((i) => (
+          <View key={i} style={styles.row}>
+            <DishCardSkeleton style={styles.cell} />
+            <DishCardSkeleton style={styles.cell} />
+          </View>
+        ))}
+      </View>
+    </Placeholder>
   );
 }
 
@@ -314,6 +336,6 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
   row: { flexDirection: "row", gap: space.md },
   cell: { flex: 1 },
-  skeleton: { flex: 1, backgroundColor: colors.background },
-  skeletonBody: { padding: space.lg, gap: space.lg },
+  tabsSkeleton: { minHeight: 49 },
+  skeleton: { flex: 1, overflow: "hidden", backgroundColor: colors.background },
 });

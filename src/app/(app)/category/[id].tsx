@@ -13,9 +13,9 @@ import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
 import { Chip } from "@/components/chip";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
-import { ShopCard } from "@/components/shop-card";
+import { ShopCard, ShopCardSkeleton } from "@/components/shop-card";
 import { shopState } from "@/components/shop-status";
-import { Skeleton } from "@/components/skeleton";
+import { FadeInView, Placeholder, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { shopMatches } from "@/lib/search";
 import { useNow } from "@/lib/use-now";
@@ -55,6 +55,7 @@ export default function CategoryShops() {
   const category = useQuery(api.catalog.category, { categoryId: id });
   const shops = useQuery(api.catalog.shops, { categoryId: id });
   const dishes = useQuery(api.catalog.dishes);
+  const waited = useWaited(shops === undefined);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("fastest");
   const [openOnly, setOpenOnly] = useState(false);
@@ -142,10 +143,10 @@ export default function CategoryShops() {
 
         <View style={styles.list}>
           {shops === undefined ? (
-            <>
-              <Skeleton height={300} radius={radius.lg} />
-              <Skeleton height={300} radius={radius.lg} />
-            </>
+            <Placeholder style={styles.cards}>
+              <ShopCardSkeleton dishes />
+              <ShopCardSkeleton dishes />
+            </Placeholder>
           ) : shops.length === 0 ? (
             <AppText tone="muted" style={styles.note}>
               مفيش محلات في القسم ده لسه
@@ -157,7 +158,7 @@ export default function CategoryShops() {
               <Button kind="secondary" label="امسح البحث" onPress={() => setQuery("")} />
             </View>
           ) : (
-            <>
+            <FadeInView when={waited} style={styles.cards}>
               {openResults.map((r) => (
                 <ShopCard key={r.shop._id} shop={r.shop} now={now} dishes={r.dishes} />
               ))}
@@ -188,7 +189,7 @@ export default function CategoryShops() {
               {showClosed || searching || openResults.length === 0
                 ? closedResults.map((r) => <ShopCard key={r.shop._id} shop={r.shop} now={now} dishes={searching ? r.dishes : []} />)
                 : null}
-            </>
+            </FadeInView>
           )}
         </View>
       </ScrollView>
@@ -236,7 +237,8 @@ const styles = StyleSheet.create({
   chips: { paddingHorizontal: space.lg, paddingVertical: space.sm, gap: space.sm, alignItems: "center" },
   chipsGap: { width: 1, height: 24, marginHorizontal: space.xs, backgroundColor: colors.border },
   chipsDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  list: { padding: space.lg, paddingTop: space.xs, gap: space.md },
+  list: { padding: space.lg, paddingTop: space.xs },
+  cards: { gap: space.md },
   note: { textAlign: "center", paddingVertical: space.xl },
   empty: { alignItems: "center", gap: space.md, paddingVertical: space.xl },
   fold: {

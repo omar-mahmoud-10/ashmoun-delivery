@@ -3,7 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
@@ -27,6 +27,7 @@ import { isActive, orderLook, OrderSteps, orderSteps } from "@/components/order-
 import { KeyboardFrame } from "@/components/keyboard-frame";
 import { ReceivingAccount } from "@/components/receiving-account";
 import { SignedOut } from "@/components/signed-out";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonRow, useWaited } from "@/components/skeleton";
 import { StarRating } from "@/components/star-rating";
 import { TransferCard } from "@/components/transfer-card";
 import { Unavailable } from "@/components/unavailable";
@@ -171,11 +172,12 @@ export default function OrderTracking() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const now = useNow();
+  const waited = useWaited(order === undefined);
 
   if (!isLoading && !isAuthenticated) {
     return <SignedOut icon="receipt" title="سجل الدخول عشان تشوف طلبك" message="الطلب محفوظ في حسابك، سجل بنفس الرقم." />;
   }
-  if (order === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  if (order === undefined) return <OrderSkeleton orderId={id} />;
   if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
 
   const look = orderLook(order);
@@ -209,222 +211,249 @@ export default function OrderTracking() {
   }
 
   return (
-    <KeyboardFrame>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }} keyboardShouldPersistTaps="handled">
-        <Stack.Screen
-          options={{
-            title: `طلب ${orderCode(order._id)}`,
-            headerStyle: { backgroundColor: look.color },
-            headerTintColor: colors.onPrimary,
-            headerTitleStyle: { fontFamily: fonts.medium, fontSize: 15, color: "rgba(255, 255, 255, 0.85)" },
-          }}
-        />
-        {focused ? <StatusBar style="light" /> : null}
-        <View style={[styles.hero, { backgroundColor: look.color }]}>
-          <View style={styles.heroBadge}>
-            <Ionicons name={look.icon} size={44} color={look.color} />
-          </View>
-          <AppText variant="title" tone="onPrimary" accessibilityRole="header">
-            {look.title}
-          </AppText>
-          <AppText tone="onPrimary" style={styles.heroNote}>
-            {heroNote(order, now)}
-          </AppText>
-        </View>
-
-        <View style={styles.body}>
-          {isActive(order.status) ? <OrderSteps status={order.status} steps={orderSteps} /> : null}
-
-          {order.payment.timing === "prepaid" ? (
-            <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} />
-          ) : null}
-
-          {order.status === "delivered" ? (
-            <>
-              <View style={[styles.card, styles.center]}>
-                <AppText variant="subtitle">{rated ? "تقييمك للطلب" : "إيه رأيك في الطلب؟"}</AppText>
-                {order.shops.map((shop) => (
-                  <View key={shop.shopId} style={styles.center}>
-                    {order.shops.length > 1 ? (
-                      <AppText variant="caption" tone="muted">
-                        {shop.name}
-                      </AppText>
-                    ) : null}
-                    <StarRating rating={shop.rating} onRate={(stars) => rate({ orderId: order._id, shopId: shop.shopId, stars })} />
-                  </View>
-                ))}
-              </View>
-              <Button label="اطلب نفس الطلب تاني" busy={reordering && "بنجهز السلة"} onPress={() => void orderAgain(order._id)} />
-            </>
-          ) : null}
-
-          {order.status === "cancelled" || order.status === "returned" ? (
-            <Button
-              kind="secondary"
-              label={order.shops.length === 1 ? `اطلب من ${order.shops[0].name} تاني` : "اطلب نفس الطلب تاني"}
-              busy={reordering && "بنجهز السلة"}
-              onPress={() => void orderAgain(order._id)}
-            />
-          ) : null}
-
-          {driver ? (
-            <View style={[styles.card, styles.row]}>
-              <View style={styles.avatar}>
-                <Ionicons name="person" size={22} color={colors.primary} />
-              </View>
-              <View style={styles.grow}>
-                <AppText variant="subtitle">{driver.name}</AppText>
-                <AppText variant="caption" tone="muted">
-                  مندوب التوصيل
-                </AppText>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`اتصل بالمندوب ${driver.name}`}
-                onPress={() => callPhone(driver.phone, "المندوب")}
-                style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}>
-                <Ionicons name="call" size={20} color={colors.onPrimary} />
-              </Pressable>
+    <FadeInView when={waited}>
+      <KeyboardFrame>
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }} keyboardShouldPersistTaps="handled">
+          <Stack.Screen
+            options={{
+              title: `طلب ${orderCode(order._id)}`,
+              headerStyle: { backgroundColor: look.color },
+              headerTintColor: colors.onPrimary,
+              headerTitleStyle: { fontFamily: fonts.medium, fontSize: 15, color: "rgba(255, 255, 255, 0.85)" },
+            }}
+          />
+          {focused ? <StatusBar style="light" /> : null}
+          <View style={[styles.hero, { backgroundColor: look.color }]}>
+            <View style={styles.heroBadge}>
+              <Ionicons name={look.icon} size={44} color={look.color} />
             </View>
-          ) : null}
-
-          {doorTransfer ? (
-            <View style={styles.card}>
-              <ReceivingAccount
-                title={`حوّل ${formatPrice(order.total)} لما المندوب يوصل`}
-                method={doorTransfer}
-                amount={order.total}
-              />
-            </View>
-          ) : null}
-
-          <View style={styles.card}>
-            {order.shops.length > 1 ? (
-              <View style={styles.row}>
-                <AppText variant="subtitle" style={styles.grow}>
-                  طلبك
-                </AppText>
-                <AppText variant="subtitle" tone="primary">
-                  {formatPrice(order.total)}
-                </AppText>
-              </View>
-            ) : null}
-            {itemsByShop(order).map(({ shop, items }) => (
-              <View key={shop.shopId} style={styles.shopItems}>
-                <View style={styles.row}>
-                  <AppText variant="subtitle" tone={order.shops.length > 1 ? "muted" : undefined} style={styles.grow}>
-                    {shop.name}
-                  </AppText>
-                  {order.shops.length === 1 ? (
-                    <AppText variant="subtitle" tone="primary">
-                      {formatPrice(order.total)}
-                    </AppText>
-                  ) : null}
-                </View>
-                {items.map((item, index) => (
-                  <View key={`${item.productId}-${index}`} style={styles.itemRow}>
-                    <View style={styles.qty}>
-                      <AppText variant="caption" style={styles.qtyLabel}>
-                        {item.quantity}×
-                      </AppText>
-                    </View>
-                    <View style={styles.grow}>
-                      <AppText>
-                        {item.name}
-                        {item.optionsLabel ? (
-                          <AppText variant="caption" tone="muted">
-                            {` · ${item.optionsLabel}`}
-                          </AppText>
-                        ) : null}
-                      </AppText>
-                      <DishNote note={item.note} />
-                    </View>
-                    <AppText variant="caption" tone="muted">
-                      {formatPrice(item.unitPrice * item.quantity)}
-                    </AppText>
-                  </View>
-                ))}
-              </View>
-            ))}
-            {order.removedShops.map((shop) => (
-              <View key={shop.shopId} style={styles.row}>
-                <Ionicons name="remove-circle" size={18} color={colors.muted} />
-                <AppText variant="caption" tone="muted" style={styles.grow}>
-                  <AppText variant="caption" tone="muted" style={styles.struck}>
-                    {shop.name}
-                  </AppText>
-                  {" · المحل مقدرش يجهز طلبك، شلناه من الطلب والحساب"}
-                </AppText>
-              </View>
-            ))}
-            {order.note ? (
-              <AppText variant="caption" tone="muted">
-                ملاحظات: {order.note}
-              </AppText>
-            ) : null}
-            <AppText variant="caption" tone="muted">
-              {[
-                `الأصناف ${formatPrice(order.subtotal)}`,
-                `التوصيل ${formatPrice(order.deliveryFee)}`,
-                ...(order.shops.length > 1
-                  ? [`المحلات الزيادة ${formatPrice(extraShopsCharge(order.extraShopFee, order.shops.length))}`]
-                  : []),
-              ].join(" · ")}
+            <AppText variant="title" tone="onPrimary" accessibilityRole="header">
+              {look.title}
+            </AppText>
+            <AppText tone="onPrimary" style={styles.heroNote}>
+              {heroNote(order, now)}
             </AppText>
           </View>
 
-          <View style={styles.card}>
-            {payment ? (
-              <View style={styles.row}>
-                <Ionicons name={payment.icon} size={20} color={colors.primary} />
+          <View style={styles.body}>
+            {isActive(order.status) ? <OrderSteps status={order.status} steps={orderSteps} /> : null}
+
+            {order.payment.timing === "prepaid" ? (
+              <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} />
+            ) : null}
+
+            {order.status === "delivered" ? (
+              <>
+                <View style={[styles.card, styles.center]}>
+                  <AppText variant="subtitle">{rated ? "تقييمك للطلب" : "إيه رأيك في الطلب؟"}</AppText>
+                  {order.shops.map((shop) => (
+                    <View key={shop.shopId} style={styles.center}>
+                      {order.shops.length > 1 ? (
+                        <AppText variant="caption" tone="muted">
+                          {shop.name}
+                        </AppText>
+                      ) : null}
+                      <StarRating rating={shop.rating} onRate={(stars) => rate({ orderId: order._id, shopId: shop.shopId, stars })} />
+                    </View>
+                  ))}
+                </View>
+                <Button label="اطلب نفس الطلب تاني" busy={reordering && "بنجهز السلة"} onPress={() => void orderAgain(order._id)} />
+              </>
+            ) : null}
+
+            {order.status === "cancelled" || order.status === "returned" ? (
+              <Button
+                kind="secondary"
+                label={order.shops.length === 1 ? `اطلب من ${order.shops[0].name} تاني` : "اطلب نفس الطلب تاني"}
+                busy={reordering && "بنجهز السلة"}
+                onPress={() => void orderAgain(order._id)}
+              />
+            ) : null}
+
+            {driver ? (
+              <View style={[styles.card, styles.row]}>
+                <View style={styles.avatar}>
+                  <Ionicons name="person" size={22} color={colors.primary} />
+                </View>
                 <View style={styles.grow}>
-                  <AppText variant="subtitle">{payment.title}</AppText>
+                  <AppText variant="subtitle">{driver.name}</AppText>
                   <AppText variant="caption" tone="muted">
-                    {payment.note}
+                    مندوب التوصيل
                   </AppText>
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`اتصل بالمندوب ${driver.name}`}
+                  onPress={() => callPhone(driver.phone, "المندوب")}
+                  style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}>
+                  <Ionicons name="call" size={20} color={colors.onPrimary} />
+                </Pressable>
               </View>
             ) : null}
-            <View style={styles.row}>
-              <Ionicons name="location" size={20} color={colors.primary} />
-              <View style={styles.grow}>
-                <AppText variant="subtitle">{order.address.street}</AppText>
-              </View>
-            </View>
-          </View>
 
-          {SUPPORT_WHATSAPP && help ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(supportLink(order))}
-              style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}>
-              <Ionicons name="logo-whatsapp" size={20} color={colors.primary} />
-              <View style={styles.grow}>
-                <AppText variant="subtitle">{help}</AppText>
+            {doorTransfer ? (
+              <View style={styles.card}>
+                <ReceivingAccount
+                  title={`حوّل ${formatPrice(order.total)} لما المندوب يوصل`}
+                  method={doorTransfer}
+                  amount={order.total}
+                />
+              </View>
+            ) : null}
+
+            <View style={styles.card}>
+              {order.shops.length > 1 ? (
+                <View style={styles.row}>
+                  <AppText variant="subtitle" style={styles.grow}>
+                    طلبك
+                  </AppText>
+                  <AppText variant="subtitle" tone="primary">
+                    {formatPrice(order.total)}
+                  </AppText>
+                </View>
+              ) : null}
+              {itemsByShop(order).map(({ shop, items }) => (
+                <View key={shop.shopId} style={styles.shopItems}>
+                  <View style={styles.row}>
+                    <AppText variant="subtitle" tone={order.shops.length > 1 ? "muted" : undefined} style={styles.grow}>
+                      {shop.name}
+                    </AppText>
+                    {order.shops.length === 1 ? (
+                      <AppText variant="subtitle" tone="primary">
+                        {formatPrice(order.total)}
+                      </AppText>
+                    ) : null}
+                  </View>
+                  {items.map((item, index) => (
+                    <View key={`${item.productId}-${index}`} style={styles.itemRow}>
+                      <View style={styles.qty}>
+                        <AppText variant="caption" style={styles.qtyLabel}>
+                          {item.quantity}×
+                        </AppText>
+                      </View>
+                      <View style={styles.grow}>
+                        <AppText>
+                          {item.name}
+                          {item.optionsLabel ? (
+                            <AppText variant="caption" tone="muted">
+                              {` · ${item.optionsLabel}`}
+                            </AppText>
+                          ) : null}
+                        </AppText>
+                        <DishNote note={item.note} />
+                      </View>
+                      <AppText variant="caption" tone="muted">
+                        {formatPrice(item.unitPrice * item.quantity)}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+              ))}
+              {order.removedShops.map((shop) => (
+                <View key={shop.shopId} style={styles.row}>
+                  <Ionicons name="remove-circle" size={18} color={colors.muted} />
+                  <AppText variant="caption" tone="muted" style={styles.grow}>
+                    <AppText variant="caption" tone="muted" style={styles.struck}>
+                      {shop.name}
+                    </AppText>
+                    {" · المحل مقدرش يجهز طلبك، شلناه من الطلب والحساب"}
+                  </AppText>
+                </View>
+              ))}
+              {order.note ? (
                 <AppText variant="caption" tone="muted">
-                  كلمنا واتساب وهنساعدك
+                  ملاحظات: {order.note}
                 </AppText>
-              </View>
-              <Ionicons name="chevron-back" size={18} color={colors.faint} />
-            </Pressable>
-          ) : null}
-
-          {canCustomerCancel(order.status) ? (
-            <View style={styles.cancel}>
-              <Button kind="danger" label="إلغاء الطلب" busy={cancelling && "بنلغي الطلب"} onPress={onCancel} />
-              <AppText variant="caption" tone="muted" style={styles.centerText}>
-                تقدر تلغي لحد ما الطلب يتأكد
+              ) : null}
+              <AppText variant="caption" tone="muted">
+                {[
+                  `الأصناف ${formatPrice(order.subtotal)}`,
+                  `التوصيل ${formatPrice(order.deliveryFee)}`,
+                  ...(order.shops.length > 1
+                    ? [`المحلات الزيادة ${formatPrice(extraShopsCharge(order.extraShopFee, order.shops.length))}`]
+                    : []),
+                ].join(" · ")}
               </AppText>
             </View>
-          ) : null}
-        </View>
-      </ScrollView>
-    </KeyboardFrame>
+
+            <View style={styles.card}>
+              {payment ? (
+                <View style={styles.row}>
+                  <Ionicons name={payment.icon} size={20} color={colors.primary} />
+                  <View style={styles.grow}>
+                    <AppText variant="subtitle">{payment.title}</AppText>
+                    <AppText variant="caption" tone="muted">
+                      {payment.note}
+                    </AppText>
+                  </View>
+                </View>
+              ) : null}
+              <View style={styles.row}>
+                <Ionicons name="location" size={20} color={colors.primary} />
+                <View style={styles.grow}>
+                  <AppText variant="subtitle">{order.address.street}</AppText>
+                </View>
+              </View>
+            </View>
+
+            {SUPPORT_WHATSAPP && help ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => void Linking.openURL(supportLink(order))}
+                style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}>
+                <Ionicons name="logo-whatsapp" size={20} color={colors.primary} />
+                <View style={styles.grow}>
+                  <AppText variant="subtitle">{help}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    كلمنا واتساب وهنساعدك
+                  </AppText>
+                </View>
+                <Ionicons name="chevron-back" size={18} color={colors.faint} />
+              </Pressable>
+            ) : null}
+
+            {canCustomerCancel(order.status) ? (
+              <View style={styles.cancel}>
+                <Button kind="danger" label="إلغاء الطلب" busy={cancelling && "بنلغي الطلب"} onPress={onCancel} />
+                <AppText variant="caption" tone="muted" style={styles.centerText}>
+                  تقدر تلغي لحد ما الطلب يتأكد
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+      </KeyboardFrame>
+    </FadeInView>
+  );
+}
+
+function OrderSkeleton({ orderId }: { orderId: string }) {
+  return (
+    <Placeholder>
+      <Stack.Screen options={{ title: `طلب ${orderCode(orderId)}`, headerStyle: { backgroundColor: colors.border } }} />
+      <View style={[styles.hero, styles.heroSkeleton]}>
+        <Skeleton width={84} height={84} radius={42} style={styles.heroShape} />
+        <Skeleton width={200} height={24} style={styles.heroShape} />
+        <Skeleton width={150} height={16} style={styles.heroShape} />
+      </View>
+      <View style={styles.body}>
+        <OrderSteps steps={orderSteps} />
+        <SkeletonCard>
+          <Skeleton width="50%" height={20} />
+          <Skeleton height={16} />
+          <Skeleton width="80%" height={16} />
+          <Skeleton width="60%" height={14} />
+        </SkeletonCard>
+        <SkeletonCard>
+          <SkeletonRow mark={24} />
+          <SkeletonRow mark={24} />
+        </SkeletonCard>
+      </View>
+    </Placeholder>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
   hero: {
     alignItems: "center",
     gap: space.xs,
@@ -442,6 +471,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(255, 255, 255, 0.85)",
   },
+  heroSkeleton: { gap: space.sm, backgroundColor: colors.border },
+  heroShape: { backgroundColor: "#E4D8CB" },
   heroNote: { opacity: 0.9, textAlign: "center" },
   body: { padding: space.lg, gap: space.md },
   card: { gap: space.sm, padding: space.lg, ...card },

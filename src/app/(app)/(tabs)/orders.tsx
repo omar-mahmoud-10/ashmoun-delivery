@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
 import type { SpecialOrderSummary } from "@/convex/lib/specialOrderThread";
@@ -12,6 +12,7 @@ import { Button } from "@/components/button";
 import { isActive, needsTransfer, orderProgress, ProgressBar, orderLook, ShopPhoto, type ActiveStatus } from "@/components/order-status";
 import { Pill } from "@/components/pill";
 import { SignedOut } from "@/components/signed-out";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonRow, useWaited } from "@/components/skeleton";
 import { specialLook } from "@/components/special/special-status";
 import { StarRating } from "@/components/star-rating";
 import { expectedArrival } from "@/convex/lib/orderStatus";
@@ -48,13 +49,14 @@ export default function Orders() {
   const specialOrders = useQuery(api.specialOrders.mine, isAuthenticated ? {} : "skip");
   const [segment, setSegment] = useState<Segment | null>(null);
   const { orderAgain, pendingId } = useOrderAgain();
+  const waited = useWaited(orders === undefined || specialOrders === undefined);
 
   if (!isLoading && !isAuthenticated) {
     return (
       <SignedOut icon="receipt" title="طلباتك هتظهر هنا" message="سجل الدخول عشان تتابع طلباتك وتطلب تاني بضغطة." />
     );
   }
-  if (orders === undefined || specialOrders === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  if (orders === undefined || specialOrders === undefined) return <OrdersSkeleton />;
 
   const entries: Entry[] = [
     ...orders.map((order) => ({ kind: "order" as const, order })),
@@ -65,52 +67,68 @@ export default function Orders() {
   const shown = segment ?? (current.length > 0 ? "current" : "past");
 
   return (
-    <FlatList
-      data={shown === "current" ? current : past}
-      keyExtractor={({ order }) => order._id}
-      contentContainerStyle={styles.list}
-      ListHeaderComponent={
-        <View style={styles.segments} accessibilityRole="tablist">
-          {(
-            [
-              ["current", current.length > 0 ? `الحالية (${current.length})` : "الحالية"],
-              ["past", "السابقة"],
-            ] as const
-          ).map(([key, label]) => {
-            const selected = shown === key;
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                aria-selected={selected}
-                onPress={() => setSegment(key)}
-                style={[styles.segment, selected && styles.segmentOn]}>
-                <AppText variant="caption" tone={selected ? "ink" : "muted"} style={styles.segmentLabel}>
-                  {label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-      }
-      ListEmptyComponent={
-        <View style={styles.empty}>
-          <Ionicons name={shown === "current" ? "bicycle" : "receipt"} size={48} color={colors.muted} />
-          <AppText tone="muted">{shown === "current" ? "مفيش طلبات شغالة دلوقتي" : "مفيش طلبات سابقة لسه"}</AppText>
-          <Button kind="secondary" label="اطلب دلوقتي" onPress={() => router.navigate("/")} />
-        </View>
-      }
-      renderItem={({ item }) => {
-        if (item.kind === "special") return <SpecialCard order={item.order} />;
-        const { order } = item;
-        return isActive(order.status) ? (
-          <ActiveCard order={order} status={order.status} />
-        ) : (
-          <PastCard order={order} pendingId={pendingId} onOrderAgain={orderAgain} />
-        );
-      }}
-    />
+    <FadeInView when={waited}>
+      <FlatList
+        data={shown === "current" ? current : past}
+        keyExtractor={({ order }) => order._id}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View style={styles.segments} accessibilityRole="tablist">
+            {(
+              [
+                ["current", current.length > 0 ? `الحالية (${current.length})` : "الحالية"],
+                ["past", "السابقة"],
+              ] as const
+            ).map(([key, label]) => {
+              const selected = shown === key;
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  aria-selected={selected}
+                  onPress={() => setSegment(key)}
+                  style={[styles.segment, selected && styles.segmentOn]}>
+                  <AppText variant="caption" tone={selected ? "ink" : "muted"} style={styles.segmentLabel}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Ionicons name={shown === "current" ? "bicycle" : "receipt"} size={48} color={colors.muted} />
+            <AppText tone="muted">{shown === "current" ? "مفيش طلبات شغالة دلوقتي" : "مفيش طلبات سابقة لسه"}</AppText>
+            <Button kind="secondary" label="اطلب دلوقتي" onPress={() => router.navigate("/")} />
+          </View>
+        }
+        renderItem={({ item }) => {
+          if (item.kind === "special") return <SpecialCard order={item.order} />;
+          const { order } = item;
+          return isActive(order.status) ? (
+            <ActiveCard order={order} status={order.status} />
+          ) : (
+            <PastCard order={order} pendingId={pendingId} onOrderAgain={orderAgain} />
+          );
+        }}
+      />
+    </FadeInView>
+  );
+}
+
+function OrdersSkeleton() {
+  return (
+    <Placeholder style={styles.list}>
+      <Skeleton height={48} radius={radius.pill} />
+      {[0, 1, 2].map((i) => (
+        <SkeletonCard key={i}>
+          <SkeletonRow />
+          <Skeleton height={44} />
+        </SkeletonCard>
+      ))}
+    </Placeholder>
   );
 }
 
@@ -266,7 +284,6 @@ function PastCard({
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
   list: { padding: space.lg, gap: space.md, flexGrow: 1 },
   segments: {
     flexDirection: "row",

@@ -11,6 +11,7 @@ import { AppText } from "./app-text";
 import { Counter } from "./counter";
 import { PhotoBox } from "./photo-box";
 import { Pill } from "./pill";
+import { Skeleton } from "./skeleton";
 
 type Props = {
   product: Doc<"products">;
@@ -147,6 +148,18 @@ export function DishCard({ product, shop, now, subtitle, showClosed = false, onO
       <AppText variant="subtitle" tone={product.available ? "primary" : "muted"}>
         {priceLabel(product)}
       </AppText>
+    </View>
+  );
+}
+
+/** The shape of a `DishCard` while it loads. */
+export function DishCardSkeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.card, style]}>
+      <Skeleton radius={radius.md} style={styles.photo} />
+      <Skeleton width="80%" height={18} />
+      <Skeleton width="55%" height={14} />
+      <Skeleton width={64} height={18} />
     </View>
   );
 }
