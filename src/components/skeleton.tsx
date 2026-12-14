@@ -1,6 +1,6 @@
-import { useState, type PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { css, FadeIn, useReducedMotion } from "react-native-reanimated";
+import Animated, { css, useReducedMotion } from "react-native-reanimated";
 import { card, colors, radius as radii, space } from "@/theme";
 
 /** A light that sweeps right to left over the box it sits in. */
@@ -9,6 +9,8 @@ export function Shimmer() {
   if (reduceMotion) return null;
   return <Animated.View style={[StyleSheet.absoluteFill, motion.light]} />;
 }
+
+const FADE = 250;
 
 type Props = { width?: DimensionValue; height?: DimensionValue; radius?: number; style?: StyleProp<ViewStyle> };
 
@@ -66,8 +68,16 @@ export function useWaited(loading: boolean) {
 
 /** Content that takes a placeholder's place. Content that was ready from the start shows at once. */
 export function FadeInView({ when, style, children }: PropsWithChildren<{ when: boolean; style?: StyleProp<ViewStyle> }>) {
+  const [fading, setFading] = useState(when);
+
+  useEffect(() => {
+    if (!fading) return;
+    const timer = setTimeout(() => setFading(false), FADE * 2);
+    return () => clearTimeout(timer);
+  }, [fading]);
+
   return (
-    <Animated.View entering={when ? FadeIn.duration(250) : undefined} style={style ?? styles.fill}>
+    <Animated.View style={[fading && motion.fadeIn, style ?? styles.fill]}>
       {children}
     </Animated.View>
   );
@@ -89,6 +99,11 @@ const motion = css.create({
     animationDuration: "1.5s",
     animationIterationCount: "infinite",
     animationTimingFunction: "ease-in-out",
+  },
+  fadeIn: {
+    animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
+    animationDuration: FADE,
+    animationTimingFunction: "ease-out",
   },
   appear: {
     animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
