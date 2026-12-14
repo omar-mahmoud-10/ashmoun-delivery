@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { isShopOpen } from "@/convex/lib/hours";
@@ -17,7 +17,7 @@ import { todayHoursLabel } from "@/components/shop-status";
 import { TextField } from "@/components/text-field";
 import { Unavailable } from "@/components/unavailable";
 import { addToCart } from "@/lib/cart";
-import { rememberedDish } from "@/lib/opened-dish";
+import { forgetDish, rememberedDish } from "@/lib/opened-dish";
 import { useNow } from "@/lib/use-now";
 import { colors, formatPrice, radius, space } from "@/theme";
 
@@ -38,6 +38,8 @@ function ProductSheet({ id }: { id: string }) {
   const [note, setNote] = useState("");
   const now = useNow();
   const narrow = useWindowDimensions().width < 360;
+
+  useEffect(forgetDish, []);
 
   if (data === undefined) {
     return (
