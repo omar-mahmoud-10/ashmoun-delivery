@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { isShopOpen } from "@/convex/lib/hours";
 import { MAX_DISH_NOTE, MAX_QUANTITY, priceLine } from "@/convex/lib/pricing";
@@ -11,11 +11,13 @@ import { Button } from "@/components/button";
 import { PhotoBox } from "@/components/photo-box";
 import { Pill } from "@/components/pill";
 import { Sheet } from "@/components/sheet";
+import { FadeInView, Placeholder, Skeleton, useWaited } from "@/components/skeleton";
 import { Counter } from "@/components/counter";
 import { todayHoursLabel } from "@/components/shop-status";
 import { TextField } from "@/components/text-field";
 import { Unavailable } from "@/components/unavailable";
 import { addToCart } from "@/lib/cart";
+import { rememberedDish } from "@/lib/opened-dish";
 import { useNow } from "@/lib/use-now";
 import { colors, formatPrice, radius, space } from "@/theme";
 
@@ -23,7 +25,10 @@ type Selected = Record<string, string[]>;
 
 export default function Product() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const data = useQuery(api.catalog.product, { productId: id });
+  const [opened] = useState(() => rememberedDish(id));
+  const live = useQuery(api.catalog.product, { productId: id });
+  const data = live === undefined ? opened : live;
+  const waited = useWaited(data === undefined);
   const [selected, setSelected] = useState<Selected>({});
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
@@ -32,8 +37,24 @@ export default function Product() {
 
   if (data === undefined) {
     return (
-      <Sheet>
-        <ActivityIndicator style={styles.loading} color={colors.primary} />
+      <Sheet footer={<Placeholder><Skeleton height={50} radius={radius.md} /></Placeholder>}>
+        <Placeholder style={styles.content}>
+          <View style={styles.header}>
+            <Skeleton height={180} radius={radius.lg} />
+            <View style={styles.titleRow}>
+              <Skeleton width="60%" height={24} />
+              <View style={styles.name} />
+              <Skeleton width={64} height={24} />
+            </View>
+            <Skeleton width="85%" height={16} />
+          </View>
+          <View style={styles.group}>
+            <Skeleton width="40%" height={20} />
+            {[0, 1].map((i) => (
+              <Skeleton key={i} height={50} radius={radius.md} />
+            ))}
+          </View>
+        </Placeholder>
       </Sheet>
     );
   }
@@ -110,77 +131,79 @@ export default function Product() {
           </View>
         )
       }>
-      <View style={styles.header}>
-        <PhotoBox imageUrl={product.imageUrl} style={styles.photo} />
-        <View style={styles.titleRow}>
-          <AppText variant="title" style={styles.name}>
-            {product.name}
-          </AppText>
-          <AppText variant="title" tone="primary">
-            {formatPrice(product.price)}
-          </AppText>
-        </View>
-        {product.description ? <AppText tone="muted">{product.description}</AppText> : null}
-      </View>
-
-      {product.optionGroups.map((group, index) => {
-        const picked = selections[index].optionKeys.length;
-        const single = group.max === 1;
-        return (
-          <View key={group.key} style={styles.group} role={single ? "radiogroup" : "group"} aria-label={group.name}>
-            <View style={styles.groupHeader}>
-              <AppText variant="subtitle">{group.name}</AppText>
-              {group.min === 0 ? (
-                <AppText variant="caption" tone="muted">
-                  {groupHint(group)}
-                </AppText>
-              ) : picked >= group.min ? (
-                <Pill label="✓ تم" tone="success" />
-              ) : (
-                <Pill label={groupHint(group)} tone="primary" />
-              )}
-            </View>
-            {group.options.map((option) => {
-              const isOn = (selected[group.key] ?? []).includes(option.key);
-              return (
-                <Pressable
-                  key={option.key}
-                  accessibilityRole={single ? "radio" : "checkbox"}
-                  accessibilityState={{ checked: isOn }}
-                  onPress={() => toggle(group, option.key)}
-                  style={({ pressed }) => [styles.option, isOn && styles.optionOn, pressed && styles.pressed]}>
-                  <View style={[styles.mark, single && styles.markRound, isOn && styles.markOn]}>
-                    {isOn ? (
-                      single ? (
-                        <View style={styles.dot} />
-                      ) : (
-                        <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
-                      )
-                    ) : null}
-                  </View>
-                  <AppText style={styles.optionName}>{option.name}</AppText>
-                  {option.priceDelta !== 0 ? (
-                    <AppText variant="caption" tone="muted">
-                      {option.priceDelta > 0 ? "+" : ""}
-                      {formatPrice(option.priceDelta)}
-                    </AppText>
-                  ) : null}
-                </Pressable>
-              );
-            })}
+      <FadeInView when={waited} style={styles.content}>
+        <View style={styles.header}>
+          <PhotoBox imageUrl={product.imageUrl} style={styles.photo} />
+          <View style={styles.titleRow}>
+            <AppText variant="title" style={styles.name}>
+              {product.name}
+            </AppText>
+            <AppText variant="title" tone="primary">
+              {formatPrice(product.price)}
+            </AppText>
           </View>
-        );
-      })}
+          {product.description ? <AppText tone="muted">{product.description}</AppText> : null}
+        </View>
 
-      {shopOpen ? (
-        <TextField
-          label="ملاحظة للصنف (اختياري)"
-          placeholder="مثلاً: من غير بصل"
-          value={note}
-          onChangeText={setNote}
-          maxLength={MAX_DISH_NOTE}
-        />
-      ) : null}
+        {product.optionGroups.map((group, index) => {
+          const picked = selections[index].optionKeys.length;
+          const single = group.max === 1;
+          return (
+            <View key={group.key} style={styles.group} role={single ? "radiogroup" : "group"} aria-label={group.name}>
+              <View style={styles.groupHeader}>
+                <AppText variant="subtitle">{group.name}</AppText>
+                {group.min === 0 ? (
+                  <AppText variant="caption" tone="muted">
+                    {groupHint(group)}
+                  </AppText>
+                ) : picked >= group.min ? (
+                  <Pill label="✓ تم" tone="success" />
+                ) : (
+                  <Pill label={groupHint(group)} tone="primary" />
+                )}
+              </View>
+              {group.options.map((option) => {
+                const isOn = (selected[group.key] ?? []).includes(option.key);
+                return (
+                  <Pressable
+                    key={option.key}
+                    accessibilityRole={single ? "radio" : "checkbox"}
+                    accessibilityState={{ checked: isOn }}
+                    onPress={() => toggle(group, option.key)}
+                    style={({ pressed }) => [styles.option, isOn && styles.optionOn, pressed && styles.pressed]}>
+                    <View style={[styles.mark, single && styles.markRound, isOn && styles.markOn]}>
+                      {isOn ? (
+                        single ? (
+                          <View style={styles.dot} />
+                        ) : (
+                          <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
+                        )
+                      ) : null}
+                    </View>
+                    <AppText style={styles.optionName}>{option.name}</AppText>
+                    {option.priceDelta !== 0 ? (
+                      <AppText variant="caption" tone="muted">
+                        {option.priceDelta > 0 ? "+" : ""}
+                        {formatPrice(option.priceDelta)}
+                      </AppText>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          );
+        })}
+
+        {shopOpen ? (
+          <TextField
+            label="ملاحظة للصنف (اختياري)"
+            placeholder="مثلاً: من غير بصل"
+            value={note}
+            onChangeText={setNote}
+            maxLength={MAX_DISH_NOTE}
+          />
+        ) : null}
+      </FadeInView>
     </Sheet>
   );
 }
@@ -192,7 +215,7 @@ function groupHint({ min, max }: { min: number; max: number }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
+  content: { gap: space.xl },
   footer: { flexDirection: "row", alignItems: "center", gap: space.md },
   addButton: { flex: 1 },
   footerNarrow: { gap: space.sm },
