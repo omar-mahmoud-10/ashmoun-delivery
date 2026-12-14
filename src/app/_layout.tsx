@@ -52,8 +52,9 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    convex.prewarmQuery({ query: api.home.home, args: {}, extendSubscriptionFor: HOME_READY_FOR });
-    convex.prewarmQuery({ query: api.catalog.categories, args: {}, extendSubscriptionFor: HOME_READY_FOR });
+    for (const query of [api.home.home, api.catalog.categories, api.delivery.get, api.specialOrders.service]) {
+      convex.prewarmQuery({ query, args: {}, extendSubscriptionFor: HOME_READY_FOR });
+    }
   }, []);
 
   if (!fontsLoaded && fontError === null) return null;
