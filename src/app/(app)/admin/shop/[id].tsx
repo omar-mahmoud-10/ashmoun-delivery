@@ -10,6 +10,7 @@ import { cleanNumber } from "@/lib/number-input";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { Dots } from "@/components/dots";
 import { PhotoBox } from "@/components/photo-box";
 import { TextField } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
@@ -74,7 +75,7 @@ function ShopName({ shop }: { shop: Doc<"shops"> }) {
           if (changed) void save();
         }}
       />
-      {changed ? <Button label="حفظ الاسم" loading={saving} onPress={() => void save()} /> : null}
+      {changed ? <Button label="حفظ الاسم" busy={saving && "بنحفظ"} onPress={() => void save()} /> : null}
       {error ? <AppText tone="danger">{error}</AppText> : null}
     </View>
   );
@@ -173,7 +174,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
           <PhotoBox imageUrl={product.imageUrl} size={52} />
           <View style={styles.photoBadge}>
             {uploading ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
+              <Dots color={colors.onPrimary} size={3} />
             ) : (
               <Ionicons name="camera" size={14} color={colors.onPrimary} />
             )}
@@ -202,7 +203,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
         />
         <AppText tone="muted">ج.م</AppText>
         {changed ? (
-          <Button kind="secondary" label="حفظ" loading={saving} onPress={() => void save({ price: parsed })} />
+          <Button kind="secondary" label="حفظ" busy={saving && "بنحفظ"} onPress={() => void save({ price: parsed })} />
         ) : null}
       </View>
       {error ? <AppText tone="danger">{error}</AppText> : null}

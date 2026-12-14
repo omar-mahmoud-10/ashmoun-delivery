@@ -130,7 +130,7 @@ function CancelButton({ orderId }: { orderId: SpecialOrderThread["_id"] }) {
     }
   }
 
-  return <Button kind="danger" size="compact" label="إلغاء" loading={cancelling} onPress={() => void onCancel()} />;
+  return <Button kind="danger" size="compact" label="إلغاء" busy={cancelling && "بنلغي"} onPress={() => void onCancel()} />;
 }
 
 function Ended({ order }: { order: SpecialOrderThread }) {

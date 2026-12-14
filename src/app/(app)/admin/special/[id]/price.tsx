@@ -64,7 +64,7 @@ export default function SpecialOrderPrice() {
           <Button
             label="خرج للتوصيل · ابعت السعر"
             disabled={!order || !delivery || !valid || busy === "receipt"}
-            loading={busy === "price"}
+            busy={busy === "price" && "بنبعت السعر"}
             onPress={() => void save()}
           />
         </>

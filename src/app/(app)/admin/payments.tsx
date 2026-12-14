@@ -100,7 +100,7 @@ function Receiving({ method, on, account }: { method: TransferMethod; on: boolea
         returnKeyType="done"
         onSubmitEditing={() => void saveAccount()}
       />
-      {changed ? <Button kind="secondary" label="حفظ" loading={saving} onPress={() => void saveAccount()} /> : null}
+      {changed ? <Button kind="secondary" label="حفظ" busy={saving && "بنحفظ"} onPress={() => void saveAccount()} /> : null}
       {error ? <AppText tone="danger">{error}</AppText> : null}
     </View>
   );

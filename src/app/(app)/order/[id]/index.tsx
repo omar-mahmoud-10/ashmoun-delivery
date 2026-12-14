@@ -254,7 +254,7 @@ export default function OrderTracking() {
                   </View>
                 ))}
               </View>
-              <Button label="اطلب نفس الطلب تاني" loading={reordering} onPress={() => void orderAgain(order._id)} />
+              <Button label="اطلب نفس الطلب تاني" busy={reordering && "بنجهز السلة"} onPress={() => void orderAgain(order._id)} />
             </>
           ) : null}
 
@@ -262,7 +262,7 @@ export default function OrderTracking() {
             <Button
               kind="secondary"
               label={order.shops.length === 1 ? `اطلب من ${order.shops[0].name} تاني` : "اطلب نفس الطلب تاني"}
-              loading={reordering}
+              busy={reordering && "بنجهز السلة"}
               onPress={() => void orderAgain(order._id)}
             />
           ) : null}
@@ -411,7 +411,7 @@ export default function OrderTracking() {
 
           {canCustomerCancel(order.status) ? (
             <View style={styles.cancel}>
-              <Button kind="danger" label="إلغاء الطلب" loading={cancelling} onPress={onCancel} />
+              <Button kind="danger" label="إلغاء الطلب" busy={cancelling && "بنلغي الطلب"} onPress={onCancel} />
               <AppText variant="caption" tone="muted" style={styles.centerText}>
                 تقدر تلغي لحد ما الطلب يتأكد
               </AppText>

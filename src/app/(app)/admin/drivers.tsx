@@ -62,7 +62,7 @@ export default function Drivers() {
         {error ? <AppText tone="danger">{error}</AppText> : null}
         <Button
           label="إضافة مندوب"
-          loading={saving}
+          busy={saving && "بنضيف المندوب"}
           disabled={name.trim().length < 2 || normalizePhone(phone) === null}
           onPress={add}
         />

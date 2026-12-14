@@ -241,7 +241,7 @@ function PastCard({
         <Button
           kind="secondary"
           label="اطلب تاني"
-          loading={pendingId === order._id}
+          busy={pendingId === order._id && "بنجهز السلة"}
           disabled={pendingId !== null}
           size="compact"
           style={styles.grow}

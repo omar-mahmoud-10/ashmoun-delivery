@@ -46,7 +46,7 @@ export default function AcceptSpecialOrder() {
           <Button
             label={selected ? `اقبل وابعته لـ${selected.name}` : "اختار مندوب الأول"}
             disabled={!order || !selected}
-            loading={saving}
+            busy={saving && "بنبعته للمندوب"}
             onPress={() => void onAccept()}
           />
         </>

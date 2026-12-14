@@ -257,7 +257,7 @@ export default function AdminOrder() {
                         kind="danger"
                         size="compact"
                         label="شيل المحل ده"
-                        loading={removingId === shop.shopId}
+                        busy={removingId === shop.shopId && "بنشيله"}
                         disabled={removingId !== null || busy !== null}
                         onPress={() => void onRemoveShop(shop)}
                       />
@@ -309,7 +309,7 @@ export default function AdminOrder() {
                   key={status}
                   kind="danger"
                   label={actionLabels[status]}
-                  loading={busy === status}
+                  busy={busy === status && "بنحدّث الطلب"}
                   disabled={busy !== null}
                   onPress={() => void move(status)}
                 />
@@ -331,7 +331,7 @@ export default function AdminOrder() {
                   key={status}
                   style={wide ? styles.footerButton : undefined}
                   label={status === "delivered" && asksHowPaid ? "استلمت الفلوس وسلّمت الطلب" : actionLabels[status]}
-                  loading={busy === status}
+                  busy={busy === status && "بنحدّث الطلب"}
                   disabled={busy !== null || (status === "with_driver" && driverChoice.selected === undefined)}
                   onPress={() => void move(status)}
                 />

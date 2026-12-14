@@ -93,7 +93,7 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
       footer={
         <>
           {error ? <AppText tone="danger">{error}</AppText> : null}
-          <Button label={submitLabel} loading={saving} onPress={save} />
+          <Button label={submitLabel} busy={saving && "بنحفظ العنوان"} onPress={save} />
           {onDelete ? (
             <Pressable accessibilityRole="button" onPress={onDelete} disabled={saving} style={styles.delete}>
               <AppText variant="caption" tone="dangerInk">

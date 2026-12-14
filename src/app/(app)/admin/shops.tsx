@@ -72,7 +72,7 @@ export default function AdminShops() {
             <Button
               kind="secondary"
               label={shop.imageUrl ? "غير صورة الغلاف" : "ضيف صورة غلاف"}
-              loading={uploadingId === shop._id}
+              busy={uploadingId === shop._id && "بنرفع الصورة"}
               disabled={uploadingId !== null}
               onPress={() => void changePhoto(shop._id)}
             />

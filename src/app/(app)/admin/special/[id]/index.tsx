@@ -103,7 +103,7 @@ function Actions({ order }: { order: SpecialOrderThread }) {
       kind={status === "delivered" ? "primary" : "danger"}
       size="compact"
       label={label}
-      loading={busy === status}
+      busy={busy === status && "بنحدّث الطلب"}
       disabled={busy !== null}
       onPress={() => void end(status)}
     />

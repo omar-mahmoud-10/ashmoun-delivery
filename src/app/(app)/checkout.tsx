@@ -178,7 +178,7 @@ function Review({ address, onPlaced }: { address: Doc<"addresses"> | undefined; 
                     ? `اطلب وحوّل ${formatPrice(total)}`
                     : `تأكيد الطلب · ${formatPrice(total)}`
               }
-              loading={placing}
+              busy={placing && "بنبعت طلبك"}
               disabled={total === undefined || payment === null || problem !== null}
               onPress={submit}
             />

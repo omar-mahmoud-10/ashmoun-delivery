@@ -77,7 +77,7 @@ export default function AdminHome() {
       {home.banners.map((banner, index) => (
         <BannerEditor key={banner._id} banner={banner} index={index} count={home.banners.length} shops={shops} sections={home.sections} />
       ))}
-      <Button kind="secondary" label="ضيف بانر" loading={uploading} onPress={() => void uploadBanner()} />
+      <Button kind="secondary" label="ضيف بانر" busy={uploading && "بنرفع البانر"} onPress={() => void uploadBanner()} />
 
       <View style={styles.heading}>
         <AppText variant="title">الأقسام</AppText>

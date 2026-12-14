@@ -52,7 +52,7 @@ export default function SpecialOrderHours() {
   return (
     <FormScreen
       footer={
-        edited !== null || settings === null ? <Button label="حفظ المواعيد" loading={saving} onPress={() => void save()} /> : undefined
+        edited !== null || settings === null ? <Button label="حفظ المواعيد" busy={saving && "بنحفظ"} onPress={() => void save()} /> : undefined
       }>
       {settings === null ? (
         <View style={styles.warning}>
