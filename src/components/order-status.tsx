@@ -78,7 +78,6 @@ export const orderSteps: Steps = [
   { icon: "home", label: "وصل" },
 ];
 
-/** Leave `status` out while the order is loading: the steps show with none reached. */
 export function OrderSteps({ status, steps }: { status?: ActiveStatus | "delivered"; steps: Steps }) {
   const reached = status === undefined ? 0 : status === "delivered" ? steps.length : stepOf[status];
   const cell = 100 / steps.length;

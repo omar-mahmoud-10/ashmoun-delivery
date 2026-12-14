@@ -6,7 +6,6 @@ import { AppText } from "@/components/app-text";
 import { Art, Moving } from "@/components/start/art";
 import { colors, fonts } from "@/theme";
 
-// Everything stands on the ground line, so y is negative above it.
 const far = "#F3E8DB";
 const START_AT = "-5.35s";
 
@@ -168,7 +167,6 @@ function Shop({ look: { x, width, height, wall, door, awning } }: { look: ShopLo
   );
 }
 
-/** A wall tall enough to have rows of windows above the shop. */
 function Windows({ x, width, top, fill, wall }: { x: number; width: number; top: number; fill: string; wall: string }) {
   const columns = Math.floor((width - 20) / 40);
   const rows = Math.ceil((-130 - top - 16) / 40);
@@ -214,7 +212,6 @@ type PassingProps = PropsWithChildren<
   Piece & { period: number; top: number; height: number; overlap?: number; over?: ReactNode }
 >;
 
-/** Repeats a stretch of scenery across the screen and slides it by one stretch, so the loop has no seam. */
 function Passing({ unit, speed, period, top, height, overlap = 0, over, children }: PassingProps) {
   const { width } = useWindowDimensions();
   const stretches = Math.ceil(width / (period * unit)) + 1;

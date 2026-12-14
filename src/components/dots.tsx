@@ -3,7 +3,6 @@ import Animated, { css, useReducedMotion } from "react-native-reanimated";
 
 const DOTS = [0, 1, 2];
 
-/** Three moving dots for work in progress where there is no room for a skeleton. */
 export function Dots({ color, size = 5 }: { color: string; size?: number }) {
   const reduceMotion = useReducedMotion();
   return (

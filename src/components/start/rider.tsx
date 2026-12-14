@@ -4,11 +4,9 @@ import { Circle, G, Line, Path, Rect } from "react-native-svg";
 import { Art, Moving } from "@/components/start/art";
 import { colors } from "@/theme";
 
-// The rider faces left. One unit is about a centimetre, and 0,0 is the ground under the middle of the bike.
-export const TURN_SECONDS = 1.5;
+const TURN_SECONDS = 1.5;
 const GEAR = 1.25;
 const WHEEL_RADIUS = 30;
-/** How fast the ground passes, in rider units a second. */
 export const RIDE_SPEED = (2 * Math.PI * WHEEL_RADIUS * GEAR) / TURN_SECONDS;
 
 const CRANK = { x: 6, y: -25, length: 15 };
@@ -18,7 +16,6 @@ const ELBOW = { x: 3.4, y: -101.7 };
 const GRIP = { x: -19, y: -96.5 };
 const THIGH = 40;
 const SHIN = 39;
-/** The ankle, measured from the pedal along the shoe. */
 const ANKLE = { x: 9, y: -7 };
 
 const paint = {
@@ -34,7 +31,6 @@ const paint = {
 
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 
-/** The angles of the thigh, shin and shoe, each measured from the part it hangs on, with the crank at `turn`. */
 function legPose(turn: number) {
   const pedal = { x: CRANK.x + CRANK.length * Math.cos(turn), y: CRANK.y + CRANK.length * Math.sin(turn) };
   const shoe = (-(16 + 12 * Math.cos(turn - Math.PI / 4)) * Math.PI) / 180;
@@ -126,7 +122,6 @@ function Leg({ unit, side }: Side) {
   );
 }
 
-/** A rounded bar that starts at its parent's joint and points along it. */
 function Limb({ unit, length, width, color }: { unit: number; length: number; width: number; color: string }) {
   return (
     <View

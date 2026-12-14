@@ -9,7 +9,6 @@ const DESIGN_WIDTH = 390;
 const MAX_WIDTH = 480;
 const RIDER_SCALE = 1.36;
 
-/** The rider going through town while the app starts. When `leaving`, the rider rides off and the town fades. */
 export function StartScene({ leaving }: { leaving: boolean }) {
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
