@@ -1,5 +1,5 @@
 import * as SplashScreen from "expo-splash-screen";
-import { createContext, use, useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 
 const SCENE_AFTER = 200;
 export const HANDOVER = 800;
@@ -33,10 +33,3 @@ export function useStartPhase(ready: boolean) {
 }
 
 export const ArrivingContext = createContext(false);
-
-/** Whether the screen mounted while the start scene was leaving, so it can make its entrance once. */
-export function useArriving() {
-  const arriving = use(ArrivingContext);
-  const [arrivedAtMount] = useState(arriving);
-  return arrivedAtMount;
-}

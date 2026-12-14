@@ -1,5 +1,6 @@
 import { useQuery } from "convex/react";
 import { router } from "expo-router";
+import { use } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { css, cubicBezier, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
@@ -16,7 +17,7 @@ import { SpecialOrderCard } from "@/components/home/special-order-card";
 import { PhotoBox } from "@/components/photo-box";
 import { ShopCardSkeleton } from "@/components/shop-card";
 import { FadeInView, Placeholder, Skeleton, useWaited } from "@/components/skeleton";
-import { useArriving } from "@/lib/start";
+import { ArrivingContext } from "@/lib/start";
 import { useNow } from "@/lib/use-now";
 import { radius, space } from "@/theme";
 
@@ -26,7 +27,7 @@ export default function Home() {
   const home = useQuery(api.home.home);
   const loading = home === undefined || categories === undefined;
   const waited = useWaited(loading);
-  const arriving = useArriving();
+  const arriving = use(ArrivingContext);
   const entrance = useReducedMotion() || !arriving ? undefined : arrival;
 
   return (
