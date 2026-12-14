@@ -1,6 +1,7 @@
 import { useQuery } from "convex/react";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { css, cubicBezier, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
@@ -15,6 +16,7 @@ import { SpecialOrderCard } from "@/components/home/special-order-card";
 import { PhotoBox } from "@/components/photo-box";
 import { ShopCardSkeleton } from "@/components/shop-card";
 import { FadeInView, Placeholder, Skeleton, useWaited } from "@/components/skeleton";
+import { useArriving } from "@/lib/start";
 import { useNow } from "@/lib/use-now";
 import { radius, space } from "@/theme";
 
@@ -24,47 +26,53 @@ export default function Home() {
   const home = useQuery(api.home.home);
   const loading = home === undefined || categories === undefined;
   const waited = useWaited(loading);
+  const arriving = useArriving();
+  const entrance = useReducedMotion() || !arriving ? undefined : arrival;
 
   return (
     <View style={styles.screen}>
-      <HomeStatusBar />
+      <Animated.View style={entrance?.strip}>
+        <HomeStatusBar />
+      </Animated.View>
       <ScrollView scrollEnabled={!loading} contentContainerStyle={styles.list}>
-        <View style={styles.top}>
+        <Animated.View style={[styles.top, entrance?.header]}>
           <HomeHeader />
-        </View>
-        {loading ? (
-          <HomeSkeleton />
-        ) : (
-          <FadeInView when={waited} style={styles.content}>
-            <DeliveryPausedBanner />
-            <LiveOrderBanner />
-            <LiveSpecialOrderBanner />
-            <SpecialOrderCard />
-            <BannerCarousel banners={home.banners} />
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.circles}
-              style={styles.bleed}>
-              {categories.map((c) => (
-                <Pressable
-                  key={c._id}
-                  accessibilityRole="link"
-                  onPress={() => router.push({ pathname: "/category/[id]", params: { id: c._id } })}
-                  style={({ pressed }) => [styles.category, pressed && styles.pressed]}>
-                  <PhotoBox imageUrl={c.imageUrl} size={64} style={styles.circle} />
-                  <AppText variant="caption" numberOfLines={1}>
-                    {c.name}
-                  </AppText>
-                </Pressable>
+        </Animated.View>
+        <Animated.View style={entrance?.body}>
+          {loading ? (
+            <HomeSkeleton />
+          ) : (
+            <FadeInView when={waited} style={styles.content}>
+              <DeliveryPausedBanner />
+              <LiveOrderBanner />
+              <LiveSpecialOrderBanner />
+              <SpecialOrderCard />
+              <BannerCarousel banners={home.banners} />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.circles}
+                style={styles.bleed}>
+                {categories.map((c) => (
+                  <Pressable
+                    key={c._id}
+                    accessibilityRole="link"
+                    onPress={() => router.push({ pathname: "/category/[id]", params: { id: c._id } })}
+                    style={({ pressed }) => [styles.category, pressed && styles.pressed]}>
+                    <PhotoBox imageUrl={c.imageUrl} size={64} style={styles.circle} />
+                    <AppText variant="caption" numberOfLines={1}>
+                      {c.name}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <OrderAgainStrip />
+              {home.sections.map((section) => (
+                <SectionRail key={section._id} section={section} now={now} />
               ))}
-            </ScrollView>
-            <OrderAgainStrip />
-            {home.sections.map((section) => (
-              <SectionRail key={section._id} section={section} now={now} />
-            ))}
-          </FadeInView>
-        )}
+            </FadeInView>
+          )}
+        </Animated.View>
       </ScrollView>
       <CartBar />
     </View>
@@ -120,4 +128,30 @@ const styles = StyleSheet.create({
   railHeaderSkeleton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   dishSkeleton: { width: 150 },
   shopSkeleton: { width: 260 },
+});
+
+const dropIn = { animationFillMode: "backwards", animationTimingFunction: cubicBezier(0.23, 1, 0.32, 1) } as const;
+
+const arrival = css.create({
+  strip: {
+    ...dropIn,
+    animationName: { from: { transform: [{ translateY: "-100%" }] }, to: { transform: [{ translateY: "0%" }] } },
+    animationDelay: "160ms",
+    animationDuration: "160ms",
+  },
+  header: {
+    ...dropIn,
+    animationName: { from: { transform: [{ translateY: "-100%" }] }, to: { transform: [{ translateY: "0%" }] } },
+    animationDelay: "260ms",
+    animationDuration: "460ms",
+  },
+  body: {
+    ...dropIn,
+    animationName: {
+      from: { opacity: 0, transform: [{ translateY: 22 }] },
+      to: { opacity: 1, transform: [{ translateY: 0 }] },
+    },
+    animationDelay: "380ms",
+    animationDuration: "400ms",
+  },
 });
