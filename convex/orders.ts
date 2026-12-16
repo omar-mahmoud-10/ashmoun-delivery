@@ -1,11 +1,13 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
+import { captureOrderStatus } from "./lib/analytics";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
-import { normalizeOrder, updateOrder, type Order } from "./lib/orders";
+import { normalizeOrder, type Order } from "./lib/orders";
 import { closeOrderKey, requireOpenKey } from "./lib/orderKeys";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
@@ -26,6 +28,7 @@ import {
 } from "./lib/payment";
 import { MAX_DISH_NOTE, MAX_QUANTITY, priceLine } from "./lib/pricing";
 import { requireUser } from "./lib/session";
+import { updateOrder } from "./lib/updateOrder";
 import { cartSelection } from "./schema";
 
 const MAX_LINES = 30;
@@ -244,7 +247,7 @@ export const place = mutation({
     if (total !== args.expectedTotal) throw new ConvexError("الإجمالي اتغير، راجعه وأكد تاني");
     const payment = agreedPayment(paymentOptions(await readPayments(ctx), shops, total), args.payment);
 
-    const orderId = await ctx.db.insert("orders", {
+    const order = {
       userId: user._id,
       shops: shops.map((shop) => ({ shopId: shop._id, name: shop.name })),
       removedShops: [],
@@ -262,7 +265,9 @@ export const place = mutation({
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
       placeKey: args.key,
-    });
+    } satisfies WithoutSystemFields<Doc<"orders">>;
+    const orderId = await ctx.db.insert("orders", order);
+    await captureOrderStatus(ctx, { ...order, _id: orderId });
     await ctx.scheduler.runAfter(0, internal.push.notifyNewOrder, { orderId });
     return orderId;
   },

@@ -96,6 +96,21 @@ pnpm exec convex env list --prod                               # JWT_PRIVATE_KEY
 
 Run `convex deploy` before publishing an EAS build or update that depends on new backend functions.
 
+## Analytics
+Usage goes to PostHog EU Cloud, project [403772](https://eu.posthog.com/project/403772). With no token set, the app and the backend send nothing.
+
+- **From the app:** when it opens or goes to the background, screens by route pattern, `shop viewed`, `dish added to cart` and `signed in`.
+- **From Convex:** `order placed` and `order status changed`, for cart and special orders, under the customer's user id.
+- **Never sent:** names, phone numbers, addresses, pins, notes, chat messages, photos and voice notes. Keep it that way when adding an event.
+- Every event carries `environment`, and admins carry `is_admin`, so reports can leave out testing and the team.
+
+| Where | Variables |
+| --- | --- |
+| App: `.env.local`, or an EAS environment | `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN`, `EXPO_PUBLIC_POSTHOG_ENVIRONMENT` |
+| Backend: `convex env set` | `POSTHOG_PROJECT_TOKEN`, `POSTHOG_ENVIRONMENT` |
+
+The environment is `development`, `preview` or `production`.
+
 ## Push notifications
 Every admin status change sends an Expo push to the customer's devices, and so does a staff reply in a special order. New orders of both kinds and customer messages push to admins. Fifteen minutes after a send, the backend reads Expo's delivery receipts: it forgets devices that are gone, and any other failure shows as a failed `push:checkReceipts` in the Convex logs.
 

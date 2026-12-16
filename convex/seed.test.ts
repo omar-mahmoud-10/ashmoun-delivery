@@ -1,12 +1,10 @@
-import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import schema from "./schema";
-import { modules } from "./test.setup";
+import { createTest } from "./test.setup";
 
 test("seeding a deployment without a catalog keeps Home content an admin already made", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   const bannerId = await t.run(async (ctx) => {
     const imageId = await ctx.storage.store(new Blob(["banner"]));
     return await ctx.db.insert("homeBanners", { imageId, imageUrl: "https://x/banner.jpg", link: { kind: "none" }, sortOrder: 0, visible: true });
@@ -24,7 +22,7 @@ test("seeding a deployment without a catalog keeps Home content an admin already
 });
 
 test("shrinking demo photos leaves an admin's own photo alone and gives each record its own file", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   const { categoryIds, ownId, swaps } = await t.run(async (ctx) => {
     const store = (text: string) => ctx.storage.store(new Blob([text]));
     const insert = async (sortOrder: number, imageId: Id<"_storage">) =>
@@ -46,7 +44,7 @@ test("shrinking demo photos leaves an admin's own photo alone and gives each rec
 });
 
 test("adding cut-outs keeps every picture a category already has", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   const { own, kept, uploads } = await t.run(async (ctx) => {
     const store = (text: string) => ctx.storage.store(new Blob([text]));
     const photo = { imageId: await store("photo"), imageUrl: "https://x/photo.jpg" };

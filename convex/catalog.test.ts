@@ -1,12 +1,10 @@
-import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api } from "./_generated/api";
-import schema from "./schema";
 import { seedTestCatalog } from "./test.catalog";
-import { modules } from "./test.setup";
+import { createTest } from "./test.setup";
 
 test("a signed-out caller reads the catalog but cannot reach admin functions", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   await t.run(seedTestCatalog);
   const shops = await t.query(api.catalog.shops, {});
   expect(shops.length).toBeGreaterThan(0);
@@ -18,14 +16,14 @@ test("a signed-out caller reads the catalog but cannot reach admin functions", a
 });
 
 test("missing or malformed ids return null instead of throwing", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   expect(await t.query(api.catalog.shop, { shopId: "not-an-id" })).toBeNull();
   expect(await t.query(api.catalog.product, { productId: "not-an-id" })).toBeNull();
   expect(await t.query(api.catalog.shops, { categoryId: "not-an-id" })).toEqual([]);
 });
 
 test("search folds Arabic spelling variants, needs every word, and groups dishes under their shop", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   await t.run(seedTestCatalog);
   const search = async (text: string) =>
     (await t.query(api.catalog.search, { text })).map((g) => ({ shop: g.shop.name, dishes: g.dishes.map((d) => d.name), more: g.moreDishIds.length }));

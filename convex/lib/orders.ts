@@ -1,6 +1,5 @@
 import type { Doc } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
-import { isMoneyPending, type OrderPayment } from "./payment";
+import type { OrderPayment } from "./payment";
 
 function shopsOf(order: Doc<"orders">) {
   if (order.shops) return order.shops;
@@ -31,13 +30,6 @@ export function normalizeOrder(order: Doc<"orders">) {
     payment: paymentOf(order),
     items: order.items.map((item) => ({ ...item, shopId: item.shopId ?? shops[0].shopId })),
   };
-}
-
-type OrderChange = Partial<Omit<Doc<"orders">, "_id" | "_creationTime" | "moneyPending">>;
-
-export async function updateOrder(ctx: MutationCtx, order: Doc<"orders">, change: OrderChange) {
-  const moneyPending = isMoneyPending(normalizeOrder({ ...order, ...change }));
-  await ctx.db.patch(order._id, { ...change, moneyPending });
 }
 
 export type Order = ReturnType<typeof normalizeOrder>;

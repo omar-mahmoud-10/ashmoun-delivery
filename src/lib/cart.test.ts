@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCart } from "./cart";
 
+vi.mock("@/lib/analytics", () => ({ posthog: undefined }));
 vi.mock("@/lib/haptics", () => ({ haptics: {} }));
 vi.mock("@/lib/toast", () => ({ showToast: () => {} }));
 vi.mock("@react-native-async-storage/async-storage", () => ({

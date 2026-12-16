@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, { css, Easing, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
 import { normalizePhone, toLatinDigits } from "@/convex/lib/phone";
+import { posthog } from "@/lib/analytics";
 import { errorMessage } from "@/lib/errors";
 import { useNow } from "@/lib/use-now";
 import { colors, fonts, radius, space } from "@/theme";
@@ -122,6 +123,7 @@ function PhoneCodeForm({ ordering }: { ordering: boolean }) {
     try {
       await signIn("phone", { phone: sentTo, code: value });
       rememberSent(null);
+      posthog?.capture("signed in", { ordering });
     } catch (e) {
       setError(errorMessage(e, "الكود غلط أو انتهى، جرب تاني أو اطلب كود جديد"));
       setCode("");

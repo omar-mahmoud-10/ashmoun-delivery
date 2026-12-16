@@ -1,9 +1,16 @@
 /// <reference types="vite/client" />
+import { register } from "@posthog/convex/test";
 import { convexTest } from "convex-test";
 import { vi } from "vitest";
 import schema from "./schema";
 
-export const modules = import.meta.glob("./**/*.*s");
+const modules = import.meta.glob("./**/*.*s");
+
+export function createTest() {
+  const t = convexTest(schema, modules);
+  register(t);
+  return t;
+}
 
 async function generateJwtKey() {
   const { privateKey } = await crypto.subtle.generateKey(
@@ -20,5 +27,5 @@ export async function authTest() {
   vi.stubEnv("JWT_PRIVATE_KEY", await generateJwtKey());
   vi.stubEnv("CONVEX_SITE_URL", "https://test.convex.site");
   vi.stubEnv("SITE_URL", "http://localhost:8081");
-  return convexTest(schema, modules);
+  return createTest();
 }
