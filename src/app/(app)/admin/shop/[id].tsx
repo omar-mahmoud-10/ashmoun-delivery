@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { acceptedTransfers, methodNames, paymentOptions, roundMoney, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
@@ -11,8 +11,10 @@ import { cleanNumber } from "@/lib/number-input";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { Dots } from "@/components/dots";
 import { FormScreen } from "@/components/form-screen";
 import { PhotoBox } from "@/components/photo-box";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { TextField, webNoOutline } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { Unavailable } from "@/components/unavailable";
@@ -27,25 +29,55 @@ const saved = { message: "التعديل اتحفظ", icon: "checkmark-circle" }
 export default function AdminShopMenu() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const data = useQuery(api.catalog.shop, { shopId: id });
-  if (data === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  const waited = useWaited(data === undefined);
+  if (data === undefined) return <MenuSkeleton />;
   if (data === null) return <Unavailable message="المحل ده مش موجود" />;
 
   return (
-    <FormScreen contentStyle={[styles.content, adminPage]}>
-      <Stack.Screen options={{ title: data.shop.name }} />
-      <ShopName key={data.shop.name} shop={data.shop} />
-      <ShopPayments shop={data.shop} />
-      {data.sections.map((section) => (
-        <View key={section._id} style={styles.section}>
-          <AppText variant="subtitle">{section.name}</AppText>
-          <AdminGrid>
-            {section.products.map((product) => (
-              <ProductRow key={`${product._id}-${product.price}`} product={product} />
-            ))}
-          </AdminGrid>
-        </View>
-      ))}
-    </FormScreen>
+    <FadeInView when={waited}>
+      <FormScreen contentStyle={[styles.content, adminPage]}>
+        <Stack.Screen options={{ title: data.shop.name }} />
+        <ShopName key={data.shop.name} shop={data.shop} />
+        <ShopPayments shop={data.shop} />
+        {data.sections.map((section) => (
+          <View key={section._id} style={styles.section}>
+            <AppText variant="subtitle">{section.name}</AppText>
+            <AdminGrid>
+              {section.products.map((product) => (
+                <ProductRow key={`${product._id}-${product.price}`} product={product} />
+              ))}
+            </AdminGrid>
+          </View>
+        ))}
+      </FormScreen>
+    </FadeInView>
+  );
+}
+
+function MenuSkeleton() {
+  return (
+    <Placeholder style={[styles.content, adminPage]}>
+      <SkeletonCard style={styles.card}>
+        <SkeletonLine variant="subtitle" width={80} />
+        <Skeleton height={50} radius={radius.md} />
+      </SkeletonCard>
+      <SkeletonCard style={[styles.card, styles.payments]}>
+        <SkeletonLine variant="subtitle" width="50%" />
+        <SkeletonPair end={52} endHeight={44} />
+        <SkeletonPair end={52} endHeight={44} />
+      </SkeletonCard>
+      <View style={styles.section}>
+        <SkeletonLine variant="subtitle" width={110} />
+        <AdminGrid>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <SkeletonCard key={i} style={styles.card}>
+              <SkeletonRow mark={52} />
+              <Skeleton width={90} height={44} />
+            </SkeletonCard>
+          ))}
+        </AdminGrid>
+      </View>
+    </Placeholder>
   );
 }
 
@@ -80,7 +112,7 @@ function ShopName({ shop }: { shop: Doc<"shops"> }) {
           if (changed) void save();
         }}
       />
-      {changed ? <Button label="حفظ الاسم" loading={saving} onPress={() => void save()} /> : null}
+      {changed ? <Button label="حفظ الاسم" busy={saving && "بنحفظ"} onPress={() => void save()} /> : null}
       {error ? <AppText tone="danger">{error}</AppText> : null}
     </View>
   );
@@ -182,7 +214,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
           <PhotoBox imageUrl={product.imageUrl} size={52} />
           <View style={styles.photoBadge}>
             {uploading ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
+              <Dots color={colors.onPrimary} size={3} />
             ) : (
               <Ionicons name="camera" size={14} color={colors.onPrimary} />
             )}
@@ -215,7 +247,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
             {problem}
           </AppText>
         ) : changed ? (
-          <Button kind="secondary" label="حفظ" loading={saving} onPress={() => void save({ price: typed })} />
+          <Button kind="secondary" label="حفظ" busy={saving && "بنحفظ"} onPress={() => void save({ price: typed })} />
         ) : null}
       </View>
       {error ? <AppText tone="danger">{error}</AppText> : null}
@@ -225,7 +257,6 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
 
 const styles = StyleSheet.create({
   warning: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.warningSoft },
-  loading: { marginTop: space.xxl },
   content: { padding: space.lg, gap: space.lg },
   section: { gap: space.sm },
   card: {

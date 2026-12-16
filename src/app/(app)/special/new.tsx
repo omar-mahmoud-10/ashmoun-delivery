@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { router, Stack, useIsFocused, useNavigation } from "expo-router";
 import { useEffect, useRef, type ComponentRef } from "react";
 import { StyleSheet, View, type TextInput } from "react-native";
@@ -11,10 +12,13 @@ import { Chip } from "@/components/chip";
 import { AddressLine } from "@/components/special/address-line";
 import { ChatScreen } from "@/components/special/chat-screen";
 import { Composer } from "@/components/special/composer";
-import { Bubble } from "@/components/special/thread";
+import { Bubble, SystemLine } from "@/components/special/thread";
 import { errorMessage } from "@/lib/errors";
-import { haptics } from "@/lib/haptics";
-import { isEmptyDraft, useDraftUpload, useSpecialDraft, useSpecialSending, withoutSent } from "@/lib/special-draft";
+import { useOffline } from "@/lib/offline";
+import { forgetMissing, isPending, NOT_ARRIVED, sendOrder, STILL_CHECKING, useOrderAttempts } from "@/lib/order-attempt";
+import { specialPlaced } from "@/lib/placed-order";
+import { useSendNow } from "@/lib/send-now";
+import { isEmptyDraft, useDraftUpload, useSpecialDraft } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
 import { colors, space } from "@/theme";
@@ -34,9 +38,11 @@ export default function NewSpecialOrder() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const addresses = useQuery(api.addresses.mine, isAuthenticated ? {} : "skip");
-  const place = useMutation(api.specialOrders.place);
+  const sendNow = useSendNow();
+  const offline = useOffline();
   const upload = useDraftUpload();
-  const { sending } = useSpecialSending();
+  const attempt = useOrderAttempts((s) => s.special);
+  const pending = isPending(attempt);
   const navigation = useNavigation();
   const signingIn = useRef(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -62,19 +68,17 @@ export default function NewSpecialOrder() {
       showToast({ message: "عنوانك بره منطقة التوصيل، اختار عنوان تاني", tone: "error" });
       return router.push("/addresses");
     }
-    if (useSpecialSending.getState().sending) return;
-    useSpecialSending.setState({ sending: true });
+    if (pending) return;
+    if (offline) return showToast({ message: "مفيش إنترنت، طلبك لسه ماتبعتش. ابعته لما النت يرجع", tone: "error" });
     try {
-      const orderId = await place({ addressId: address._id, messages: await upload(draft) });
-      haptics.success();
-      useSpecialDraft.setState((latest) => withoutSent(latest, draft));
-      const thread = { pathname: "/special/[id]", params: { id: orderId } } as const;
-      if (navigation.isFocused()) return router.replace(thread);
-      showToast({ message: "طلبك اتبعت", icon: "checkmark-circle", action: { label: "افتحه", onPress: () => router.push(thread) } });
+      const orderId = await sendOrder(
+        "special",
+        async (key) => sendNow().mutation(api.specialOrders.place, { addressId: address._id, messages: await upload(draft), key }),
+        draft,
+      );
+      specialPlaced(orderId, draft, { atRequest: navigation.isFocused() });
     } catch (e) {
-      showToast({ message: errorMessage(e, "الطلب ماوصلش، ابعته تاني"), tone: "error" });
-    } finally {
-      useSpecialSending.setState({ sending: false });
+      if (e instanceof ConvexError) showToast({ message: errorMessage(e), tone: "error" });
     }
   }
 
@@ -100,9 +104,13 @@ export default function NewSpecialOrder() {
           <Composer
             ref={input}
             draft={draft}
-            onChange={useSpecialDraft.setState}
+            onChange={(change) => {
+              forgetMissing("special");
+              useSpecialDraft.setState(change);
+            }}
             onSend={() => void send()}
-            sending={sending}
+            sending={pending}
+            locked={pending}
             loading={loading}
             photoLimit={MAX_PHOTOS}
             withVoice
@@ -110,7 +118,7 @@ export default function NewSpecialOrder() {
         )
       }>
       <Stack.Screen options={{ title: "اطلب أي حاجة" }} />
-      {address ? <AddressLine address={address} onChange={() => router.push("/addresses")} /> : null}
+      {address ? <AddressLine address={address} onChange={pending ? undefined : () => router.push("/addresses")} /> : null}
       <Bubble own={false}>
         <AppText>أهلًا! قول لنا محتاج إيه، ومنين لو عايزه من محل معين. اكتب أو صوّر أو سجل بصوتك، وإحنا نشتريه ونجيبه لك.</AppText>
       </Bubble>
@@ -129,6 +137,8 @@ export default function NewSpecialOrder() {
           ))}
         </View>
       ) : null}
+      {attempt?.state === "unconfirmed" ? <SystemLine>{STILL_CHECKING}</SystemLine> : null}
+      {attempt?.state === "missing" ? <SystemLine>{NOT_ARRIVED}</SystemLine> : null}
     </ChatScreen>
   );
 }

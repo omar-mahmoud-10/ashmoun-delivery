@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { formatMinute, type WeeklyHours } from "@/convex/lib/hours";
 import { settingsPage } from "@/components/admin-grid";
@@ -9,6 +9,7 @@ import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
 import { FormScreen } from "@/components/form-screen";
 import { weekdays } from "@/components/shop-status";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { ToggleRow } from "@/components/toggle-row";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
@@ -27,7 +28,9 @@ export default function SpecialOrderHours() {
   const [saving, setSaving] = useState(false);
   useLeaveQuestion(edited !== null, () => setEdited(null));
 
-  if (settings === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  const waited = useWaited(settings === undefined);
+
+  if (settings === undefined) return <HoursSkeleton />;
 
   const hours = edited ?? settings?.hours ?? everyDay;
 
@@ -58,36 +61,61 @@ export default function SpecialOrderHours() {
       footer={
         edited !== null || settings === null ? (
           <View style={styles.footer}>
-            <Button label="حفظ المواعيد" loading={saving} onPress={() => void save()} />
+            <Button label="حفظ المواعيد" busy={saving && "بنحفظ"} onPress={() => void save()} />
           </View>
         ) : undefined
       }>
-      {settings === null ? (
-        <View style={styles.warning}>
-          <AppText tone="warningInk">الطلبات الخاصة مقفولة عند العملاء لحد ما تحفظ المواعيد.</AppText>
-        </View>
-      ) : (
+      <FadeInView when={waited} style={styles.page}>
+        {settings === null ? (
+          <View style={styles.warning}>
+            <AppText tone="warningInk">الطلبات الخاصة مقفولة عند العملاء لحد ما تحفظ المواعيد.</AppText>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <ToggleRow
+              label={settings.paused ? "الطلبات الخاصة واقفة مؤقتاً" : "الطلبات الخاصة شغالة في مواعيدها"}
+              value={!settings.paused}
+              onValueChange={(on) => void setPaused(!on)}
+            />
+          </View>
+        )}
         <View style={styles.card}>
-          <ToggleRow
-            label={settings.paused ? "الطلبات الخاصة واقفة مؤقتاً" : "الطلبات الخاصة شغالة في مواعيدها"}
-            value={!settings.paused}
-            onValueChange={(on) => void setPaused(!on)}
-          />
+          {weekdays.map((label, day) => (
+            <Day
+              key={label}
+              label={label}
+              range={hours.find((range) => range.day === day)}
+              onChange={(range) =>
+                setEdited([...hours.filter((r) => r.day !== day), ...(range ? [{ day, ...range }] : [])].sort((a, b) => a.day - b.day))
+              }
+              onCopy={({ open, close }) => setEdited(hours.map(({ day }) => ({ day, open, close })))}
+            />
+          ))}
         </View>
-      )}
-      <View style={styles.card}>
-        {weekdays.map((label, day) => (
-          <Day
-            key={label}
-            label={label}
-            range={hours.find((range) => range.day === day)}
-            onChange={(range) =>
-              setEdited([...hours.filter((r) => r.day !== day), ...(range ? [{ day, ...range }] : [])].sort((a, b) => a.day - b.day))
-            }
-            onCopy={({ open, close }) => setEdited(hours.map(({ day }) => ({ day, open, close })))}
-          />
-        ))}
-      </View>
+      </FadeInView>
+    </FormScreen>
+  );
+}
+
+function HoursSkeleton() {
+  return (
+    <FormScreen contentStyle={settingsPage}>
+      <Placeholder style={styles.page}>
+        <SkeletonCard style={styles.card}>
+          <SkeletonPair end={52} endHeight={44} />
+        </SkeletonCard>
+        <SkeletonCard style={styles.card}>
+          {weekdays.map((day) => (
+            <View key={day} style={styles.day}>
+              <SkeletonPair end={96} endHeight={44} />
+              <View style={styles.row}>
+                <Skeleton height={48} radius={radius.md} style={styles.grow} />
+                <Skeleton height={48} radius={radius.md} style={styles.grow} />
+              </View>
+            </View>
+          ))}
+        </SkeletonCard>
+      </Placeholder>
     </FormScreen>
   );
 }
@@ -197,7 +225,7 @@ function TimePicker({ minute, onChange }: { minute: number; onChange: (minute: n
 
 const styles = StyleSheet.create({
   footer: { ...settingsPage, maxWidth: settingsPage.maxWidth - space.xl * 2 },
-  loading: { marginTop: space.xxl },
+  page: { gap: space.md },
   grow: { flex: 1 },
   card: { ...card, gap: space.md, padding: space.lg },
   warning: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },

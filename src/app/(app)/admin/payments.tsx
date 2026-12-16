@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { MAX_PREPAY_LIMIT, methodNames, TRANSFER_METHODS, type PaymentSettings, type TransferMethod } from "@/convex/lib/payment";
 import { settingsPage } from "@/components/admin-grid";
@@ -8,21 +8,46 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
 import { NumberSetting } from "@/components/number-setting";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
 import { useLeaveQuestion } from "@/lib/unsaved";
-import { card, colors, space } from "@/theme";
+import { card, radius, space } from "@/theme";
 
 type Drafts = Partial<Record<"limit" | TransferMethod, string>>;
 
 export default function PaymentSettingsScreen() {
   const settings = useQuery(api.payments.get);
-  if (settings === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  const waited = useWaited(settings === undefined);
+  if (settings === undefined) return <PaymentsSkeleton />;
+  return (
+    <FadeInView when={waited}>
+      <FormScreen contentStyle={settingsPage}>
+        <Settings {...settings} />
+      </FormScreen>
+    </FadeInView>
+  );
+}
+
+function PaymentsSkeleton() {
   return (
     <FormScreen contentStyle={settingsPage}>
-      <Settings {...settings} />
+      <Placeholder style={styles.page}>
+        <SkeletonCard style={styles.card}>
+          <SkeletonLine variant="subtitle" width="60%" />
+          <SkeletonPair end={120} endHeight={44} />
+          <SkeletonLine variant="caption" width="85%" />
+        </SkeletonCard>
+        {TRANSFER_METHODS.map((method) => (
+          <SkeletonCard key={method} style={styles.card}>
+            <SkeletonPair end={52} endHeight={44} />
+            <SkeletonLine variant="caption" width="40%" />
+            <Skeleton height={50} radius={radius.md} />
+          </SkeletonCard>
+        ))}
+      </Placeholder>
     </FormScreen>
   );
 }
@@ -138,12 +163,12 @@ function Receiving({ method, on, account, draft, onDraft }: ReceivingProps) {
         returnKeyType="done"
         onSubmitEditing={saveAccount}
       />
-      {draft === undefined ? null : <Button kind="secondary" label="حفظ" disabled={empty} loading={saving} onPress={saveAccount} />}
+      {draft === undefined ? null : <Button kind="secondary" label="حفظ" disabled={empty} busy={saving && "بنحفظ"} onPress={saveAccount} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
+  page: { gap: space.md },
   card: { ...card, gap: space.md, padding: space.lg },
 });

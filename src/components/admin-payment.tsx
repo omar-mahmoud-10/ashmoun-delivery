@@ -175,7 +175,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
           <Button
             kind="danger"
             label="موصلتش"
-            loading={busy === "missing"}
+            busy={busy === "missing" && "بنبلغ العميل"}
             disabled={busy !== null}
             onPress={() =>
               void run("missing", () =>
@@ -210,7 +210,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
               <CopyRow label={accountLabels[method]} value={to} copied={to} />
             </View>
           ))}
-          <Button label="رجّعت الفلوس" loading={busy === "refund"} disabled={busy !== null} onPress={() => void refund()} />
+          <Button label="رجّعت الفلوس" busy={busy === "refund" && "بنسجل"} disabled={busy !== null} onPress={() => void refund()} />
         </>
       ) : null}
       {canRecord && !recording ? (
@@ -326,7 +326,7 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
       ) : null}
       <Button
         label={missing > 0 ? `وصل ${formatPrice(arrived)} بس، اطلب الباقي` : waiting ? "الفلوس وصلت، أكد الطلب" : "الفلوس وصلت"}
-        loading={saving}
+        busy={saving && "بنسجل"}
         disabled={disabled || !(arrived > 0) || (asksSender && sender.trim() === "")}
         onPress={() => void submit()}
       />

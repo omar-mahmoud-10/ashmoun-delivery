@@ -219,8 +219,10 @@ export default defineSchema({
     ),
     driver: v.optional(v.object({ name: v.string(), phone: v.string() })),
     moneyPending: v.optional(v.boolean()),
+    placeKey: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
+    .index("by_user_place_key", ["userId", "placeKey"])
     .index("by_status", ["status"])
     .index("by_money_pending", ["moneyPending"]),
 
@@ -247,9 +249,16 @@ export default defineSchema({
       }),
     ),
     rating: v.optional(v.number()),
+    placeKey: v.optional(v.string()),
   })
     .index("by_user", ["userId"])
+    .index("by_user_place_key", ["userId", "placeKey"])
     .index("by_status", ["status"]),
+
+  closedOrderKeys: defineTable({
+    userId: v.id("users"),
+    key: v.string(),
+  }).index("by_user_key", ["userId", "key"]),
 
   specialOrderMessages: defineTable({
     orderId: v.id("specialOrders"),

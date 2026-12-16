@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { checkDriver, MAX_DRIVER_NAME } from "@/convex/lib/drivers";
@@ -9,6 +9,7 @@ import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { FormScreen } from "@/components/form-screen";
+import { FadeInView, Placeholder, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { errorMessage } from "@/lib/errors";
@@ -19,18 +20,33 @@ type Details = { name: string; phone: string };
 
 export default function Drivers() {
   const drivers = useQuery(api.admin.drivers);
+  const waited = useWaited(drivers === undefined);
   const addDriver = useMutation(api.admin.addDriver);
   const [added, setAdded] = useState(0);
 
-  if (drivers === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
-
   return (
     <FormScreen contentStyle={[styles.content, adminPage]}>
-      <AdminGrid>
-        {drivers.map((driver) => (
-          <DriverCard key={driver._id} driver={driver} />
-        ))}
-      </AdminGrid>
+      {drivers === undefined ? (
+        <Placeholder>
+          <AdminGrid>
+            {[0, 1, 2].map((i) => (
+              <SkeletonCard key={i} style={styles.card}>
+                <View style={styles.body}>
+                  <SkeletonPair end={96} endHeight={44} />
+                </View>
+              </SkeletonCard>
+            ))}
+          </AdminGrid>
+        </Placeholder>
+      ) : (
+        <FadeInView when={waited} style={styles.drivers}>
+          <AdminGrid>
+            {drivers.map((driver) => (
+              <DriverCard key={driver._id} driver={driver} />
+            ))}
+          </AdminGrid>
+        </FadeInView>
+      )}
       <View style={styles.form}>
         <AppText variant="subtitle">مندوب جديد</AppText>
         <DriverForm
@@ -141,15 +157,15 @@ function DriverForm({ driver, saveLabel, onSave }: DriverFormProps) {
         returnKeyType="done"
         onSubmitEditing={() => void save()}
       />
-      <Button label={saveLabel} loading={saving} onPress={() => void save()} />
+      <Button label={saveLabel} busy={saving && (driver ? "بنحفظ" : "بنضيف المندوب")} onPress={() => void save()} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  drivers: { width: "100%" },
   content: { padding: space.lg, gap: space.md },
   form: { gap: space.md, width: "100%", maxWidth: 480 },
-  loading: { marginTop: space.xxl },
   card: { gap: space.md, padding: space.lg, ...card },
   row: { flexDirection: "row", alignItems: "center" },
   editing: { borderColor: colors.primary },

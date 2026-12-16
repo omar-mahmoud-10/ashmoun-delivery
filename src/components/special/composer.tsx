@@ -2,8 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef, type Ref } from "react";
-import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { MAX_TEXT } from "@/convex/lib/specialOrders";
+import { Dots } from "@/components/dots";
 import { webNoOutline } from "@/components/text-field";
 import { addPhotos, isEmptyDraft, pickPhotos, takePhoto, type Draft } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
@@ -17,6 +18,7 @@ type Props = {
   onChange: (update: (draft: Draft) => Draft) => void;
   onSend: () => void;
   sending: boolean;
+  locked?: boolean;
   /** Whether it is still too early to send, for a draft that is ready. */
   loading?: boolean;
   /** How many more photos the draft can hold, counting those already in it. */
@@ -25,7 +27,7 @@ type Props = {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-export function Composer({ draft, onChange, onSend, sending, loading = false, photoLimit, withVoice = false, ref }: Props) {
+export function Composer({ draft, onChange, onSend, sending, locked = false, loading = false, photoLimit, withVoice = false, ref }: Props) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -137,6 +139,7 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
           onChangeText={(text) => onChange((latest) => ({ ...latest, text }))}
           maxLength={MAX_TEXT}
           multiline
+          editable={!locked}
           {...webRows}
           style={[styles.input, webNoOutline, webGrowWithText]}
         />
@@ -162,7 +165,7 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
               onSend();
             }}
             style={({ pressed }) => [styles.send, empty && styles.off, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
+            {busy ? <Dots color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
           </Pressable>
         )}
       </View>

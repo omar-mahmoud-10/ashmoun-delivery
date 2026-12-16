@@ -3,7 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
@@ -27,6 +27,7 @@ import { isActive, orderLook, OrderSteps, orderSteps } from "@/components/order-
 import { KeyboardFrame } from "@/components/keyboard-frame";
 import { ReceivingAccount } from "@/components/receiving-account";
 import { SignedOut } from "@/components/signed-out";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonRow, useWaited } from "@/components/skeleton";
 import { StarRating } from "@/components/star-rating";
 import { TransferCard } from "@/components/transfer-card";
 import { Unavailable } from "@/components/unavailable";
@@ -171,12 +172,20 @@ export default function OrderTracking() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const now = useNow();
+  const waited = useWaited(order === undefined);
 
   if (!isLoading && !isAuthenticated) {
     return <SignedOut icon="receipt" title="سجل الدخول عشان تشوف طلبك" message="الطلب محفوظ في حسابك، سجل بنفس الرقم." />;
   }
-  if (order === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
-  if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
+  if (order === undefined) return <OrderSkeleton orderId={id} />;
+  if (order === null) {
+    return (
+      <>
+        <Stack.Screen options={{ headerStyle: { backgroundColor: colors.background } }} />
+        <Unavailable message="الطلب ده مش موجود" />
+      </>
+    );
+  }
 
   const look = orderLook(order);
   const driver = order.status === "with_driver" ? order.driver : undefined;
@@ -216,23 +225,25 @@ export default function OrderTracking() {
             title: `طلب ${orderCode(order._id)}`,
             headerStyle: { backgroundColor: look.color },
             headerTintColor: colors.onPrimary,
-            headerTitleStyle: { fontFamily: fonts.medium, fontSize: 15, color: "rgba(255, 255, 255, 0.85)" },
+            headerTitleStyle: { ...headerTitle, color: "rgba(255, 255, 255, 0.85)" },
           }}
         />
         {focused ? <StatusBar style="light" /> : null}
         <View style={[styles.hero, { backgroundColor: look.color }]}>
-          <View style={styles.heroBadge}>
-            <Ionicons name={look.icon} size={44} color={look.color} />
-          </View>
-          <AppText variant="title" tone="onPrimary" accessibilityRole="header">
-            {look.title}
-          </AppText>
-          <AppText tone="onPrimary" style={styles.heroNote}>
-            {heroNote(order, now)}
-          </AppText>
+          <FadeInView when={waited} style={styles.heroContent}>
+            <View style={styles.heroBadge}>
+              <Ionicons name={look.icon} size={44} color={look.color} />
+            </View>
+            <AppText variant="title" tone="onPrimary" accessibilityRole="header">
+              {look.title}
+            </AppText>
+            <AppText tone="onPrimary" style={styles.heroNote}>
+              {heroNote(order, now)}
+            </AppText>
+          </FadeInView>
         </View>
 
-        <View style={styles.body}>
+        <FadeInView when={waited} style={styles.body}>
           {isActive(order.status) ? <OrderSteps status={order.status} steps={orderSteps} /> : null}
 
           {order.payment.timing === "prepaid" ? (
@@ -254,7 +265,7 @@ export default function OrderTracking() {
                   </View>
                 ))}
               </View>
-              <Button label="اطلب نفس الطلب تاني" loading={reordering} onPress={() => void orderAgain(order._id)} />
+              <Button label="اطلب نفس الطلب تاني" busy={reordering && "بنجهز السلة"} onPress={() => void orderAgain(order._id)} />
             </>
           ) : null}
 
@@ -262,7 +273,7 @@ export default function OrderTracking() {
             <Button
               kind="secondary"
               label={order.shops.length === 1 ? `اطلب من ${order.shops[0].name} تاني` : "اطلب نفس الطلب تاني"}
-              loading={reordering}
+              busy={reordering && "بنجهز السلة"}
               onPress={() => void orderAgain(order._id)}
             />
           ) : null}
@@ -411,29 +422,60 @@ export default function OrderTracking() {
 
           {canCustomerCancel(order.status) ? (
             <View style={styles.cancel}>
-              <Button kind="danger" label="إلغاء الطلب" loading={cancelling} onPress={onCancel} />
+              <Button kind="danger" label="إلغاء الطلب" busy={cancelling && "بنلغي الطلب"} onPress={onCancel} />
               <AppText variant="caption" tone="muted" style={styles.centerText}>
                 تقدر تلغي لحد ما الطلب يتأكد
               </AppText>
             </View>
           ) : null}
-        </View>
+        </FadeInView>
       </ScrollView>
     </KeyboardFrame>
   );
 }
 
+const headerTitle = { fontFamily: fonts.medium, fontSize: 15 };
+
+function OrderSkeleton({ orderId }: { orderId: string }) {
+  return (
+    <Placeholder>
+      <Stack.Screen
+        options={{
+          title: `طلب ${orderCode(orderId)}`,
+          headerStyle: { backgroundColor: colors.border },
+          headerTitleStyle: { ...headerTitle, color: colors.mutedInk },
+        }}
+      />
+      <View style={[styles.hero, styles.heroContent, styles.heroSkeleton]}>
+        <Skeleton width={84} height={84} radius={42} style={styles.heroShape} />
+        <SkeletonLine variant="title" width={200} style={styles.heroShape} />
+        <SkeletonLine variant="body" width={150} style={styles.heroShape} />
+      </View>
+      <View style={styles.body}>
+        <OrderSteps steps={orderSteps} />
+        <SkeletonCard>
+          <SkeletonLine variant="subtitle" width="50%" />
+          <SkeletonLine width="80%" />
+          <SkeletonLine variant="caption" width="60%" />
+        </SkeletonCard>
+        <SkeletonCard>
+          <SkeletonRow mark={24} />
+          <SkeletonRow mark={24} />
+        </SkeletonCard>
+      </View>
+    </Placeholder>
+  );
+}
+
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
   hero: {
-    alignItems: "center",
-    gap: space.xs,
     paddingHorizontal: space.xl,
     paddingTop: space.sm,
     paddingBottom: space.xl,
     borderBottomLeftRadius: radius.xl + 2,
     borderBottomRightRadius: radius.xl + 2,
   },
+  heroContent: { alignItems: "center", gap: space.xs },
   heroBadge: {
     width: 84,
     height: 84,
@@ -442,6 +484,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(255, 255, 255, 0.85)",
   },
+  heroSkeleton: { backgroundColor: colors.border },
+  heroShape: { backgroundColor: "#E4D8CB" },
   heroNote: { opacity: 0.9, textAlign: "center" },
   body: { padding: space.lg, gap: space.md },
   card: { gap: space.sm, padding: space.lg, ...card },

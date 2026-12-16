@@ -1,12 +1,13 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { MAX_DELIVERY_FEE, MAX_DELIVERY_MINUTES } from "@/convex/lib/delivery";
 import { settingsPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { FormScreen } from "@/components/form-screen";
 import { NumberSetting } from "@/components/number-setting";
+import { FadeInView, Placeholder, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { ToggleRow } from "@/components/toggle-row";
 import { DELIVERY_AREA } from "@/constants";
 import { errorMessage } from "@/lib/errors";
@@ -16,14 +17,27 @@ import { card, colors, space } from "@/theme";
 
 export default function DeliverySettings() {
   const delivery = useQuery(api.delivery.get);
-  if (delivery === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  const waited = useWaited(delivery === undefined);
   return (
     <FormScreen contentStyle={settingsPage}>
       <AppText tone="muted">
         {DELIVERY_AREA}. الرسوم والوقت بيتحسبوا على الطلبات الجديدة بس. الطلب من أكتر من محل بيدفع رسوم التوصيل + رسوم كل محل
         زيادة. الوقت المتوقع للعميل = وقت تحضير أبطأ محل + وقت التوصيل، من لحظة تأكيد الطلب.
       </AppText>
-      <Settings {...delivery} />
+      {delivery === undefined ? (
+        <Placeholder>
+          <SkeletonCard style={styles.card}>
+            <SkeletonPair end={52} endHeight={44} />
+            <SkeletonPair end={120} endHeight={44} />
+            <SkeletonPair end={120} endHeight={44} />
+            <SkeletonPair end={120} endHeight={44} />
+          </SkeletonCard>
+        </Placeholder>
+      ) : (
+        <FadeInView when={waited} style={styles.settings}>
+          <Settings {...delivery} />
+        </FadeInView>
+      )}
     </FormScreen>
   );
 }
@@ -91,7 +105,7 @@ function Settings({ fee, extraShopFee, minutes, paused }: SettingsProps) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
+  settings: { width: "100%" },
   card: { ...card, gap: space.md, padding: space.lg },
   off: { borderStyle: "dashed", backgroundColor: colors.background },
 });

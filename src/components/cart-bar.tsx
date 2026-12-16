@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, LayoutAnimationConfig } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cartCount, cartShops, cartSubtotal, useCart, useCartQuote } from "@/lib/cart";
+import { cartCount, cartShops, cartSubtotal, pricedLines, useCart, useCartQuote } from "@/lib/cart";
 import { useToastClearance } from "@/lib/toast";
 import { colors, formatPrice, radius, space } from "@/theme";
 import { AppText } from "./app-text";
@@ -14,7 +14,7 @@ export const CART_BAR_SPACE = 96;
 export function CartBar({ overSafeArea = false }: { overSafeArea?: boolean }) {
   const insets = useSafeAreaInsets();
   const lines = useCart((s) => s.lines);
-  const quote = useCartQuote();
+  const priced = pricedLines(useCartQuote());
   const shops = cartShops(lines);
   useToastClearance(lines.length > 0 ? CART_BAR_SPACE : 0);
 
@@ -40,11 +40,11 @@ export function CartBar({ overSafeArea = false }: { overSafeArea?: boolean }) {
               <AppText variant="caption" tone="onPrimary" numberOfLines={1}>
                 {shops.length === 1
                   ? shops[0].shop.name
-                  : `من ${shopCount(shops.length)}${quote?.kind === "ok" ? ` · +${formatPrice(quote.extraShopsFee)} رسوم زيادة` : ""}`}
+                  : `من ${shopCount(shops.length)}${priced?.extraShopsFee ? ` · +${formatPrice(priced.extraShopsFee)} رسوم زيادة` : ""}`}
               </AppText>
             </View>
             <AppText variant="subtitle" tone="onPrimary">
-              {formatPrice(quote?.kind === "ok" ? quote.subtotal : cartSubtotal(lines))}
+              {formatPrice(priced?.subtotal ?? cartSubtotal(lines))}
             </AppText>
           </Pressable>
         </Animated.View>

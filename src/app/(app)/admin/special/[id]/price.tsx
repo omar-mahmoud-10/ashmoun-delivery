@@ -2,13 +2,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { MAX_PURCHASES, MIN_PURCHASES, priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { Dots } from "@/components/dots";
 import { Sheet } from "@/components/sheet";
+import { FadeInView, Placeholder, SkeletonPair, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
 import { cleanNumber } from "@/lib/number-input";
@@ -37,6 +39,7 @@ export default function SpecialOrderPrice() {
   const unchanged = sameCost && receiptId === undefined;
   const hasReceipt = (receiptId ?? old?.receiptId) !== undefined;
   const deliveryFee = old?.deliveryFee ?? delivery?.fee;
+  const waited = useWaited(deliveryFee === undefined);
 
   async function attachReceipt() {
     setError(null);
@@ -91,7 +94,7 @@ export default function SpecialOrderPrice() {
           <Button
             label={old ? "احفظ السعر الجديد" : "خرج للتوصيل · ابعت السعر"}
             disabled={!order || deliveryFee === undefined || !valid || unchanged || busy === "receipt"}
-            loading={busy === "price"}
+            busy={busy === "price" && (old ? "بنحفظ السعر" : "بنبعت السعر")}
             onPress={() => void save()}
           />
         </>
@@ -114,7 +117,7 @@ export default function SpecialOrderPrice() {
         onPress={() => void attachReceipt()}
         style={({ pressed }) => [styles.receipt, hasReceipt && styles.receiptOn, pressed && styles.pressed]}>
         {busy === "receipt" ? (
-          <ActivityIndicator color={colors.primary} />
+          <Dots color={colors.primary} />
         ) : (
           <Ionicons name={hasReceipt ? "checkmark-circle" : "camera"} size={20} color={hasReceipt ? colors.successInk : colors.mutedInk} />
         )}
@@ -123,9 +126,12 @@ export default function SpecialOrderPrice() {
         </AppText>
       </Pressable>
       {deliveryFee === undefined ? (
-        <ActivityIndicator color={colors.primary} />
+        <Placeholder style={styles.sums}>
+          <SkeletonPair />
+          <SkeletonPair />
+        </Placeholder>
       ) : (
-        <View style={styles.sums}>
+        <FadeInView when={waited} style={styles.sums}>
           <View style={styles.row}>
             <AppText tone="mutedInk">{old ? "التوصيل" : "التوصيل (من إعدادات التوصيل)"}</AppText>
             <AppText>{formatPrice(deliveryFee)}</AppText>
@@ -142,7 +148,7 @@ export default function SpecialOrderPrice() {
               {sameCost ? "" : " لما تحفظ، هيوصله إشعار بالجديد. بلّغ المندوب كمان."}
             </AppText>
           ) : null}
-        </View>
+        </FadeInView>
       )}
     </Sheet>
   );

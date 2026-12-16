@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image } from "expo-image";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
+import { PhotoBox } from "@/components/photo-box";
 import { cairoFormat } from "@/lib/cairo-time";
 import { openPhoto } from "@/lib/links";
 import { colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -70,7 +70,7 @@ function Content({ message: { content }, voiceActive, onVoice }: { message: Mess
         <View style={styles.photos}>
           {content.urls.map((url) => (
             <Pressable key={url} accessibilityRole="imagebutton" accessibilityLabel="افتح الصورة" onPress={() => openPhoto(url)}>
-              <Image source={url} contentFit="cover" transition={150} style={content.urls.length === 1 ? styles.photo : styles.smallPhoto} />
+              <PhotoBox imageUrl={url} style={content.urls.length === 1 ? styles.photo : styles.smallPhoto} />
             </Pressable>
           ))}
         </View>
@@ -167,8 +167,8 @@ const styles = StyleSheet.create({
   system: { alignSelf: "center", maxWidth: "92%", paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: colors.border },
   systemText: { textAlign: "center" },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, maxWidth: 240 },
-  photo: { width: 220, height: 220, borderRadius: radius.md, backgroundColor: colors.border },
-  smallPhoto: { width: 112, height: 112, borderRadius: radius.sm, backgroundColor: colors.border },
+  photo: { width: 220, height: 220 },
+  smallPhoto: { width: 112, height: 112, borderRadius: radius.sm },
   price: { minWidth: 220, gap: space.xs },
   priceRow: { flexDirection: "row", justifyContent: "space-between", gap: space.lg },
   total: { paddingTop: space.xs, borderTopWidth: 1, borderTopColor: colors.border },

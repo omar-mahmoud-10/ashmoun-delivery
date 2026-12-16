@@ -24,6 +24,7 @@ import type * as lib_drivers from "../lib/drivers.js";
 import type * as lib_files from "../lib/files.js";
 import type * as lib_home from "../lib/home.js";
 import type * as lib_hours from "../lib/hours.js";
+import type * as lib_orderKeys from "../lib/orderKeys.js";
 import type * as lib_orderStatus from "../lib/orderStatus.js";
 import type * as lib_orders from "../lib/orders.js";
 import type * as lib_payment from "../lib/payment.js";
@@ -68,6 +69,7 @@ declare const fullApi: ApiFromModules<{
   "lib/files": typeof lib_files;
   "lib/home": typeof lib_home;
   "lib/hours": typeof lib_hours;
+  "lib/orderKeys": typeof lib_orderKeys;
   "lib/orderStatus": typeof lib_orderStatus;
   "lib/orders": typeof lib_orders;
   "lib/payment": typeof lib_payment;
