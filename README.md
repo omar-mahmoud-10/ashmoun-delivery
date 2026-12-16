@@ -35,6 +35,11 @@ pnpm exec convex run seed:run '{"replace": true}'            # photos from main
 pnpm exec convex run seed:run '{"replace": true, "ref": "my-branch"}'
 ```
 
+Demo photos are WebP, at most 1000 px wide for banners, 800 px for shops and categories and 640 px for products, because Convex's free plan allows 1 GB of downloads a month across every deployment. To swap the larger JPEGs on a deployment seeded before that, without touching anything else:
+```sh
+pnpm exec convex run migrations:shrinkDemoPhotos
+```
+
 ### Make an admin
 Sign up in the app, then run:
 ```sh

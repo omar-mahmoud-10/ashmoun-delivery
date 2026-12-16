@@ -421,7 +421,15 @@ export const replaceSeed = internalMutation({
   },
 });
 
+export const demoPhotos = () => [...new Set([...imageNames(catalog), ...home.banners.map((b) => b.image)])];
+
 // The photos are read from the public GitHub repo, so `ref` must be a pushed branch, tag or commit.
+export async function fetchPhoto(ref: string, file: string) {
+  const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${file}`);
+  if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+  return await response.blob();
+}
+
 export const run = internalAction({
   args: { ref: v.optional(v.string()), replace: v.optional(v.boolean()) },
   handler: async (ctx, { ref = "main", replace = false }): Promise<string> => {
@@ -429,11 +437,10 @@ export const run = internalAction({
     if (!missing.catalog && !missing.home) return "already seeded";
     const names = [...(missing.catalog ? imageNames(catalog) : []), ...(missing.home ? home.banners.map((b) => b.image) : [])];
     const images = await Promise.all(
-      [...new Set(names)].map(async (name) => {
-        const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${name}.jpg`);
-        if (!response.ok) throw new Error(`${name}.jpg: HTTP ${response.status}`);
-        return { name, storageId: await ctx.storage.store(await response.blob()) };
-      }),
+      [...new Set(names)].map(async (name) => ({
+        name,
+        storageId: await ctx.storage.store(await fetchPhoto(ref, `${name}.webp`)),
+      })),
     );
     return await ctx.runMutation(internal.seed.replaceSeed, { replace, images });
   },
