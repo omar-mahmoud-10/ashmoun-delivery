@@ -9,7 +9,7 @@ import { MAX_PHOTOS, type MessageContent } from "@/convex/lib/specialOrders";
 import { offerSettings } from "@/lib/permissions";
 import { useSendNow } from "@/lib/send-now";
 import { showToast } from "@/lib/toast";
-import { uploadFile, type LocalFile } from "@/lib/upload";
+import { uploadFile, uploadPhoto, type LocalFile } from "@/lib/upload";
 
 export type VoiceFile = LocalFile & { seconds: number };
 export type Draft = { text: string; photos: LocalFile[]; voice: VoiceFile | null };
@@ -90,7 +90,7 @@ export async function takePhoto() {
       return [];
     }
   }
-  const taken = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6 });
+  const taken = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"] });
   return taken.canceled ? [] : localFiles(taken.assets);
 }
 
@@ -99,7 +99,6 @@ export async function pickPhotos(limit: number) {
     mediaTypes: ["images"],
     allowsMultipleSelection: limit > 1,
     selectionLimit: limit,
-    quality: 0.6,
   });
   return picked.canceled ? [] : localFiles(picked.assets);
 }
@@ -109,14 +108,17 @@ const uploaded = new WeakMap<LocalFile, Id<"_storage">>();
 /** Uploads a draft's files, once each however many times sending is tried, and returns the messages to send. */
 export function useDraftUpload() {
   const sendNow = useSendNow();
-  async function upload(file: LocalFile) {
-    const fileId = uploaded.get(file) ?? (await uploadFile(await sendNow().mutation(api.specialOrders.generateUploadUrl, {}), file));
+  async function upload(file: LocalFile, send: typeof uploadFile) {
+    const fileId = uploaded.get(file) ?? (await send(await sendNow().mutation(api.specialOrders.generateUploadUrl, {}), file));
     uploaded.set(file, fileId);
     return fileId;
   }
 
   return async ({ text, photos, voice }: Draft) => {
-    const [photoIds, audioId] = await Promise.all([Promise.all(photos.map(upload)), voice ? upload(voice) : null]);
+    const [photoIds, audioId] = await Promise.all([
+      Promise.all(photos.map((photo) => upload(photo, uploadPhoto))),
+      voice ? upload(voice, uploadFile) : null,
+    ]);
     const messages: MessageContent[] = [];
     if (photoIds.length > 0) messages.push({ kind: "photos", photoIds });
     if (text.trim() !== "") messages.push({ kind: "text", text });
