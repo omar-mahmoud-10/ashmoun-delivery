@@ -118,8 +118,15 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               accessibilityLabel={`عرض ${index + 1} من ${count}`}
               disabled={banner.link.kind === "none"}
               tabIndex={clone ? -1 : undefined}
-              onFocus={() => setHeld(true)}
+              onFocus={(e) => {
+                setHeld(true);
+                if (WEB && (e.target as unknown as Element).matches(":focus-visible")) {
+                  requestAnimationFrame(() => scroller.current?.scrollTo({ x: s * interval, animated: false }));
+                }
+              }}
               onBlur={() => setHeld(false)}
+              onHoverIn={() => setHeld(true)}
+              onHoverOut={() => setHeld(false)}
               onPress={() => open(banner)}
               style={({ pressed }) => [styles.slide, { width: slideWidth, left: inset }, pressed && styles.pressed]}>
               <PhotoBox imageUrl={banner.imageUrl} style={styles.photo} />
@@ -134,9 +141,9 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
 export function BannerCarouselSkeleton() {
   return (
     <View style={styles.skeleton}>
-      <Skeleton radius={radius.lg} style={styles.sliceSkeleton} />
+      <Skeleton radius={0} style={[styles.sliceSkeleton, styles.previousSkeleton]} />
       <Skeleton radius={radius.lg} style={styles.slideSkeleton} />
-      <Skeleton radius={radius.lg} style={styles.sliceSkeleton} />
+      <Skeleton radius={0} style={[styles.sliceSkeleton, styles.nextSkeleton]} />
     </View>
   );
 }
@@ -150,5 +157,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.9 },
   skeleton: { flexDirection: "row", gap: GAP, marginHorizontal: -space.lg },
   sliceSkeleton: { width: space.lg - GAP, flexGrow: 1 },
+  previousSkeleton: { borderTopEndRadius: radius.lg, borderBottomEndRadius: radius.lg },
+  nextSkeleton: { borderTopStartRadius: radius.lg, borderBottomStartRadius: radius.lg },
   slideSkeleton: { width: MAX_WIDTH, flexShrink: 1, aspectRatio: 2 },
 });

@@ -64,7 +64,8 @@ const styles = StyleSheet.create({
   card: {
     width: SIDE,
     minHeight: SIDE,
-    padding: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.xs,
     gap: space.xs,
     borderRadius: radius.lg,
     alignItems: "center",
