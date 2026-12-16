@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
   heroNoteLate: { opacity: 1, fontFamily: fonts.bold },
   body: { padding: space.lg, gap: space.md },
   card: { gap: space.sm, padding: space.lg, ...card },
-  help: { ...card, overflow: "hidden" },
+  help: { ...card, overflow: "hidden", paddingBottom: space.sm },
   helpTitle: { paddingHorizontal: space.lg, paddingTop: space.lg },
   center: { alignItems: "center" },
   centerText: { textAlign: "center" },

@@ -58,7 +58,7 @@ export function HomeHeader() {
               accessibilityLabel="محتاج مساعدة؟"
               onPress={() => router.push("/help")}
               style={({ pressed }) => [styles.help, pressed && styles.pressed]}>
-              <Ionicons name="headset" size={22} color={colors.primary} />
+              <HeadsetIcon />
             </Pressable>
           ) : null}
         </View>
@@ -120,6 +120,17 @@ function SearchHint({ running, words }: { running: boolean; words: string[] }) {
   );
 }
 
+function HeadsetIcon() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Path
+        d="M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h4v1h-7v2h6c1.66 0 3-1.34 3-3V10c0-4.97-4.03-9-9-9z"
+        fill={colors.onPrimary}
+      />
+    </Svg>
+  );
+}
+
 function Wave() {
   return (
     <Svg width="100%" height={5} viewBox="0 0 100 5" preserveAspectRatio="none" style={styles.wave}>
@@ -143,7 +154,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.primaryInk,
   },
   label: { fontSize: 12, lineHeight: 16, opacity: 0.82 },
   placeRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
