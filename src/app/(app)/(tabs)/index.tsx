@@ -11,7 +11,6 @@ import { BANNER_MAX_WIDTH, BANNER_PEEK, BannerCarousel } from "@/components/home
 import { DeliveryPausedBanner } from "@/components/home/delivery-paused-banner";
 import { HomeHeader, HomeStatusBar } from "@/components/home/home-header";
 import { LiveOrderBanner, LiveSpecialOrderBanner } from "@/components/home/live-order-banner";
-import { OrderAgainStrip } from "@/components/home/order-again-strip";
 import { SectionRail } from "@/components/home/section-rail";
 import { SpecialOrderCard } from "@/components/home/special-order-card";
 import { PhotoBox } from "@/components/photo-box";
@@ -67,7 +66,6 @@ export default function Home() {
                   </Pressable>
                 ))}
               </ScrollView>
-              <OrderAgainStrip />
               {home.sections.map((section) => (
                 <SectionRail key={section._id} section={section} now={now} />
               ))}
