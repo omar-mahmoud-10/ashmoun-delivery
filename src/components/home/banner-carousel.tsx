@@ -10,6 +10,7 @@ import { radius, space } from "@/theme";
 
 type Banner = FunctionReturnType<typeof api.home.home>["banners"][number];
 
+const WEB = Platform.OS === "web";
 const MAX_WIDTH = 520;
 const GAP = 6;
 const CLONES = 2;
@@ -80,7 +81,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
       horizontal
       scrollEnabled={loops}
       showsHorizontalScrollIndicator={false}
-      pagingEnabled={Platform.OS === "web"}
+      pagingEnabled={WEB}
       snapToInterval={interval}
       decelerationRate="fast"
       disableIntervalMomentum
@@ -97,7 +98,8 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
       onScrollBeginDrag={() => setHeld(true)}
       onScrollEndDrag={() => setHeld(false)}
       contentContainerStyle={{ paddingRight: width - interval }}
-      style={styles.scroller}>
+      {...(WEB && { dir: "ltr" })}
+      style={[styles.scroller, !WEB && styles.leftToRight]}>
       {slots.map((s) => {
         const index = bannerAt(s);
         const banner = banners[index];
@@ -132,7 +134,8 @@ export function BannerCarouselSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  scroller: { direction: "ltr", marginHorizontal: -space.lg },
+  scroller: { marginHorizontal: -space.lg },
+  leftToRight: { direction: "ltr" },
   slide: { aspectRatio: 2, borderRadius: radius.lg, overflow: "hidden" },
   photo: { ...StyleSheet.absoluteFill, borderRadius: 0 },
   pressed: { opacity: 0.9 },
