@@ -3,7 +3,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useState, type PropsWithChildren } from "react";
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import Animated, { css, Easing, FadeIn, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
+import Animated, { css, Easing, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
 import { normalizePhone, toLatinDigits } from "@/convex/lib/phone";
 import { errorMessage } from "@/lib/errors";
@@ -208,7 +208,7 @@ function StepView({ step, back = false, children }: PropsWithChildren<{ step: nu
       </View>
       <Animated.View
         key={step}
-        entering={reduceMotion ? FadeIn.duration(200) : slide.duration(240).easing(easeOut)}
+        entering={reduceMotion ? undefined : slide.duration(240).easing(easeOut)}
         style={styles.form}>
         {children}
       </Animated.View>
