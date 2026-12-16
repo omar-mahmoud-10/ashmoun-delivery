@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import schema from "./schema";
 import { modules } from "./test.setup";
 
@@ -19,6 +20,28 @@ test("seeding a deployment without a catalog keeps Home content an admin already
     expect(await ctx.storage.getUrl(banners[0]!.imageId)).not.toBeNull();
     expect(await ctx.db.query("homeSections").first()).toBeNull();
     expect(await ctx.db.query("categories").first()).not.toBeNull();
+  });
+});
+
+test("shrinking demo photos leaves an admin's own photo alone and gives each record its own file", async () => {
+  const t = convexTest(schema, modules);
+  const { categoryIds, ownId, swaps } = await t.run(async (ctx) => {
+    const store = (text: string) => ctx.storage.store(new Blob([text]));
+    const insert = async (sortOrder: number, imageId: Id<"_storage">) =>
+      await ctx.db.insert("categories", { name: "مخابز", sortOrder, imageId, imageUrl: "https://x/full.jpg" });
+    const demoId = await store("demo");
+    const ownId = await store("own");
+    const categoryIds = [await insert(0, demoId), await insert(1, await store("demo")), await insert(2, ownId)];
+    const sha256 = (await ctx.db.system.get(demoId))!.sha256;
+    return { categoryIds, ownId, swaps: [{ sha256, storageId: await store("small") }, { sha256, storageId: await store("small") }] };
+  });
+
+  expect(await t.mutation(internal.migrations.swapPhotos, { swaps })).toBe(2);
+
+  await t.run(async (ctx) => {
+    const photos = await Promise.all(categoryIds.map(async (id) => (await ctx.db.get(id))?.imageId));
+    expect(photos).toEqual([swaps[0]!.storageId, swaps[1]!.storageId, ownId]);
+    expect(await ctx.db.system.query("_storage").collect()).toHaveLength(3);
   });
 });
 

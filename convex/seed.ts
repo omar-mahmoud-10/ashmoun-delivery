@@ -422,6 +422,8 @@ export const replaceSeed = internalMutation({
   },
 });
 
+export const demoPhotos = () => [...new Set([...imageNames(catalog), ...home.banners.map((b) => b.image)])];
+
 export const insertCutouts = internalMutation({
   args: { uploads: v.array(v.object({ category: v.string(), storageId: v.id("_storage") })) },
   handler: async (ctx, { uploads }) => {
@@ -441,7 +443,7 @@ export const insertCutouts = internalMutation({
   },
 });
 
-async function download(ref: string, file: string) {
+export async function download(ref: string, file: string) {
   const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${file}`);
   if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
   return await response.blob();
@@ -476,7 +478,7 @@ export const run = internalAction({
     if (!missing.catalog && !missing.home) return "already seeded";
     const names = [...(missing.catalog ? imageNames(catalog) : []), ...(missing.home ? home.banners.map((b) => b.image) : [])];
     const photos = await Promise.all(
-      [...new Set(names)].map(async (name) => ({ name, picture: await download(ref, `${name}.jpg`) })),
+      [...new Set(names)].map(async (name) => ({ name, picture: await download(ref, `${name}.webp`) })),
     );
     const cutouts = missing.catalog ? await downloadCutouts(ref) : [];
     const images = await Promise.all(

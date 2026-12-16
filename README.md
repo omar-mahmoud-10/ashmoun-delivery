@@ -40,6 +40,11 @@ Home shows a category's cut-out picture, or its photo when it has none. To add t
 pnpm exec convex run seed:addCutouts
 ```
 
+Demo photos are WebP, at most 1000 px wide for banners, 800 px for shops and categories and 640 px for products, because Convex's free plan allows 1 GB of downloads a month across every deployment. To swap the larger JPEGs on a deployment seeded before that, without touching anything else:
+```sh
+pnpm exec convex run migrations:shrinkDemoPhotos
+```
+
 ### Make an admin
 Sign up in the app, then run:
 ```sh
