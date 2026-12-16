@@ -1,7 +1,7 @@
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { type ActionCtx, internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { WeeklyHours } from "./lib/hours";
 import { searchText } from "./lib/search";
 import type { bannerLink, optionGroup, sectionContent } from "./schema";
@@ -18,7 +18,7 @@ export type SeedProduct = {
 };
 
 export type SeedCatalog = {
-  categories: { key: string; name: string; image?: string }[];
+  categories: { key: string; name: string; image?: string; cutout?: string }[];
   shops: {
     category: string;
     name: string;
@@ -46,11 +46,11 @@ export const everyDay = (open: number, close: number, closedDays: number[] = [])
 
 const catalog: SeedCatalog = {
   categories: [
-    { key: "restaurant", name: "مطاعم", image: "category-restaurant" },
-    { key: "supermarket", name: "سوبر ماركت", image: "category-supermarket" },
-    { key: "grocery", name: "بقالة", image: "category-grocery" },
-    { key: "bakery", name: "مخابز", image: "category-bakery" },
-    { key: "pharmacy", name: "صيدليات", image: "category-pharmacy" },
+    { key: "restaurant", name: "مطاعم", image: "category-restaurant", cutout: "cutout-restaurant" },
+    { key: "supermarket", name: "سوبر ماركت", image: "category-supermarket", cutout: "cutout-supermarket" },
+    { key: "grocery", name: "بقالة", image: "category-grocery", cutout: "cutout-grocery" },
+    { key: "bakery", name: "مخابز", image: "category-bakery", cutout: "cutout-bakery" },
+    { key: "pharmacy", name: "صيدليات", image: "category-pharmacy", cutout: "cutout-pharmacy" },
   ],
   shops: [
     {
@@ -408,6 +408,7 @@ export const replaceSeed = internalMutation({
       for (const table of ["homeBanners", "homeSections", "products", "menuSections", "shops", "categories"] as const) {
         for (const doc of await ctx.db.query(table).collect()) {
           if ("imageId" in doc && doc.imageId !== undefined) await ctx.storage.delete(doc.imageId);
+          if ("cutoutId" in doc && doc.cutoutId !== undefined) await ctx.storage.delete(doc.cutoutId);
           await ctx.db.delete(doc._id);
         }
       }
@@ -421,6 +422,52 @@ export const replaceSeed = internalMutation({
   },
 });
 
+export const insertCutouts = internalMutation({
+  args: { uploads: v.array(v.object({ category: v.string(), storageId: v.id("_storage") })) },
+  handler: async (ctx, { uploads }) => {
+    const categories = await ctx.db.query("categories").collect();
+    const filled: string[] = [];
+    for (const { category: name, storageId } of uploads) {
+      const category = categories.find((c) => c.name === name && c.cutoutUrl === undefined);
+      const cutoutUrl = category && (await ctx.storage.getUrl(storageId));
+      if (!category || !cutoutUrl) {
+        await ctx.storage.delete(storageId);
+        continue;
+      }
+      await ctx.db.patch(category._id, { cutoutId: storageId, cutoutUrl });
+      filled.push(name);
+    }
+    return filled;
+  },
+});
+
+async function download(ref: string, file: string) {
+  const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${file}`);
+  if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+  return await response.blob();
+}
+
+async function downloadCutouts(ref: string) {
+  return await Promise.all(
+    catalog.categories.flatMap(({ name, cutout }) =>
+      cutout === undefined ? [] : [download(ref, `${cutout}.webp`).then((picture) => ({ category: name, picture }))],
+    ),
+  );
+}
+
+async function storeCutouts(ctx: ActionCtx, cutouts: Awaited<ReturnType<typeof downloadCutouts>>): Promise<string[]> {
+  const uploads = await Promise.all(
+    cutouts.map(async ({ category, picture }) => ({ category, storageId: await ctx.storage.store(picture) })),
+  );
+  return await ctx.runMutation(internal.seed.insertCutouts, { uploads });
+}
+
+/** Gives the demo categories that have no cut-out picture one, and changes nothing else. */
+export const addCutouts = internalAction({
+  args: { ref: v.optional(v.string()) },
+  handler: async (ctx, { ref = "main" }): Promise<string[]> => await storeCutouts(ctx, await downloadCutouts(ref)),
+});
+
 // The photos are read from the public GitHub repo, so `ref` must be a pushed branch, tag or commit.
 export const run = internalAction({
   args: { ref: v.optional(v.string()), replace: v.optional(v.boolean()) },
@@ -428,13 +475,15 @@ export const run = internalAction({
     const missing = replace ? { catalog: true, home: true } : await ctx.runQuery(internal.seed.missing, {});
     if (!missing.catalog && !missing.home) return "already seeded";
     const names = [...(missing.catalog ? imageNames(catalog) : []), ...(missing.home ? home.banners.map((b) => b.image) : [])];
-    const images = await Promise.all(
-      [...new Set(names)].map(async (name) => {
-        const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${name}.jpg`);
-        if (!response.ok) throw new Error(`${name}.jpg: HTTP ${response.status}`);
-        return { name, storageId: await ctx.storage.store(await response.blob()) };
-      }),
+    const photos = await Promise.all(
+      [...new Set(names)].map(async (name) => ({ name, picture: await download(ref, `${name}.jpg`) })),
     );
-    return await ctx.runMutation(internal.seed.replaceSeed, { replace, images });
+    const cutouts = missing.catalog ? await downloadCutouts(ref) : [];
+    const images = await Promise.all(
+      photos.map(async ({ name, picture }) => ({ name, storageId: await ctx.storage.store(picture) })),
+    );
+    const result = await ctx.runMutation(internal.seed.replaceSeed, { replace, images });
+    await storeCutouts(ctx, cutouts);
+    return result;
   },
 });
