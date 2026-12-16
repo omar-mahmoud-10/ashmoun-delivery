@@ -69,9 +69,10 @@ export function Sheet({ children, footer }: Props) {
 
   useEffect(() => {
     if (!web) return;
-    const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1);
+    const dialog = topDialog();
     if (!dialog?.contains(document.activeElement)) dialog?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (topDialog() !== dialog) return;
       if (event.key === "Escape") return router.back();
       if (event.key === "Tab" && dialog) keepFocusInside(dialog, event);
     };
@@ -164,6 +165,10 @@ function Body({ children }: PropsWithChildren) {
       {children}
     </ScrollView>
   );
+}
+
+function topDialog() {
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1);
 }
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]';

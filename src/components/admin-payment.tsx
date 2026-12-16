@@ -110,6 +110,7 @@ function PrepaidPayment({ order, payment }: { order: Order; payment: Prepaid }) 
       title: `رجّعت ${formatPrice(due)}؟`,
       message: `حوّل ${targets.map((t) => `${formatPrice(t.amount)} لـ${t.sender}`).join(" و")} على ${methodNames[method]} الأول، والعميل هيوصله إشعار.`,
       confirmLabel: "رجّعت الفلوس",
+      kind: "primary",
     });
     if (sure) await run("refund", () => recordRefund({ orderId: order._id, amount: due }));
   }
@@ -275,6 +276,7 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
         title: `وصل ${formatPrice(arrived)} بس؟`,
         message: `هنطلب من العميل يحوّل الباقي ${formatPrice(missing)}، والطلب هيتأكد لما يوصل.`,
         confirmLabel: "اطلب الباقي",
+        kind: "primary",
       });
       if (!sure) return;
     } else if (!waiting && before > 0) {
@@ -282,6 +284,7 @@ function ArrivalForm({ order, payment, asksSender = false, saving, disabled, onA
         title: `وصل ${formatPrice(arrived)} كمان؟`,
         message: `هيتضافوا على ${formatPrice(before)} اللي اتسجلوا قبل كده، وهيظهروا في الفلوس اللي هترجعها.`,
         confirmLabel: "سجّل التحويل",
+        kind: "primary",
       });
       if (!sure) return;
     }
