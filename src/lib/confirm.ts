@@ -5,7 +5,6 @@ type Ask = {
   message: string;
   confirmLabel: string;
   cancelLabel?: string;
-  /** How the confirm button looks: "danger" for what can't be undone, "primary" for a step forward. */
   kind?: "danger" | "primary";
 };
 

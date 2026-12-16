@@ -1,6 +1,6 @@
 import { usePathname } from "expo-router";
 import { useEffect, type PropsWithChildren } from "react";
-import { Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
@@ -17,18 +17,21 @@ export function QuestionHost() {
 
   useEffect(() => dismissQuestion, [pathname]);
 
+  useEffect(() => {
+    if (question) Keyboard.dismiss();
+  }, [question]);
+
   if (!question) return null;
   const { title, message, confirmLabel, cancelLabel, kind, answer } = question;
 
   return (
     <Layer label={`${title} ${message}`}>
       <Animated.View entering={FadeIn.duration(180)} style={styles.scrim}>
-        {/* Not a Pressable: the cancel button already says "no" to the keyboard and to screen readers. */}
         <View style={styles.flex} onStartShouldSetResponder={() => true} onResponderRelease={() => answer(false)} />
       </Animated.View>
       <Animated.View entering={FadeInDown.duration(220)} style={[styles.panel, { paddingBottom: insets.bottom + space.xl }]}>
         <ScrollView style={styles.text} contentContainerStyle={styles.textContent}>
-          {/* Takes the first focus on web, so Enter can't confirm before the question is read. */}
+          {/* react-native-web's Modal focuses the first focusable view, which would be the confirm button. */}
           <View tabIndex={-1}>
             <AppText variant="title" accessibilityRole="header">
               {title}
