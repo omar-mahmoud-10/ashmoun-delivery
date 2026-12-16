@@ -92,7 +92,7 @@ function StaffBar({ order }: { order: SpecialOrderThread }) {
 type Ending = "delivered" | "returned" | "cancelled";
 
 const endings = {
-  delivered: { title: "الطلب اتسلم؟", message: "المندوب سلم الطلب.", confirmLabel: "تم التسليم" },
+  delivered: { title: "الطلب اتسلم؟", message: "المندوب سلم الطلب.", confirmLabel: "تم التسليم", kind: "primary" },
   returned: { title: "الطلب رجع؟", message: "العميل ماستلمش الطلب.", confirmLabel: "مرتجع" },
   cancelled: { title: "تلغي الطلب؟", message: "العميل هيوصله إشعار بالإلغاء.", confirmLabel: "إلغاء الطلب" },
 } as const;

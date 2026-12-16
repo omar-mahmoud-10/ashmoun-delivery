@@ -44,3 +44,31 @@ test("shrinking demo photos leaves an admin's own photo alone and gives each rec
     expect(await ctx.db.system.query("_storage").collect()).toHaveLength(3);
   });
 });
+
+test("adding cut-outs keeps every picture a category already has", async () => {
+  const t = convexTest(schema, modules);
+  const { own, kept, uploads } = await t.run(async (ctx) => {
+    const store = (text: string) => ctx.storage.store(new Blob([text]));
+    const photo = { imageId: await store("photo"), imageUrl: "https://x/photo.jpg" };
+    const own = await ctx.db.insert("categories", {
+      name: "مطاعم",
+      sortOrder: 0,
+      ...photo,
+      cutoutId: await store("own"),
+      cutoutUrl: "https://x/own.webp",
+    });
+    await ctx.db.insert("categories", { name: "مخابز", sortOrder: 1, ...photo });
+    const uploads = [];
+    for (const category of ["مطاعم", "مخابز", "غير موجود"]) uploads.push({ category, storageId: await store(category) });
+    return { own, kept: await ctx.db.get(own), uploads };
+  });
+
+  expect(await t.mutation(internal.seed.insertCutouts, { uploads })).toEqual(["مخابز"]);
+
+  await t.run(async (ctx) => {
+    expect(await ctx.db.get(own)).toEqual(kept);
+    const bakery = (await ctx.db.query("categories").collect()).find((c) => c.name === "مخابز");
+    expect(bakery).toMatchObject({ imageUrl: "https://x/photo.jpg", cutoutId: uploads[1]?.storageId });
+    expect(await ctx.db.system.query("_storage").collect()).toHaveLength(3);
+  });
+});

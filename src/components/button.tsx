@@ -5,18 +5,19 @@ import { Dots } from "./dots";
 
 type Props = Omit<PressableProps, "children"> & {
   label: string;
-  kind?: "primary" | "secondary" | "danger";
+  kind?: "primary" | "secondary" | "danger" | "neutral";
   /** Compact fits list rows and cards; regular is for a screen's main action. */
   size?: "regular" | "compact";
   /** What the button is doing, shown in place of its label while the work runs. */
   busy?: string | false;
 };
 
-const dotColor = {
-  primary: colors.onPrimary,
-  secondary: colors.primaryInk,
-  danger: colors.dangerInk,
-} as const satisfies Record<NonNullable<Props["kind"]>, string>;
+const labelTone = {
+  primary: "onPrimary",
+  secondary: "primaryInk",
+  danger: "dangerInk",
+  neutral: "ink",
+} as const satisfies Record<NonNullable<Props["kind"]>, keyof typeof colors>;
 
 export function Button({ label, kind = "primary", size = "regular", busy = false, disabled, style, ...props }: Props) {
   const working = busy !== false;
@@ -37,10 +38,10 @@ export function Button({ label, kind = "primary", size = "regular", busy = false
       <AppText
         variant={size === "compact" ? "caption" : "subtitle"}
         style={size === "compact" && styles.compactLabel}
-        tone={kind === "primary" ? "onPrimary" : kind === "danger" ? "dangerInk" : "primaryInk"}>
+        tone={labelTone[kind]}>
         {working ? busy : label}
       </AppText>
-      {working ? <Dots color={dotColor[kind]} /> : null}
+      {working ? <Dots color={colors[labelTone[kind]]} /> : null}
     </Pressable>
   );
 }
@@ -58,6 +59,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.primary, boxShadow: "0 6px 14px rgba(217, 72, 15, 0.22)" },
   secondary: { backgroundColor: colors.primarySoft },
   danger: { backgroundColor: colors.dangerSoft },
+  neutral: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   compact: { minHeight: 44, borderRadius: radius.sm, paddingHorizontal: space.lg, boxShadow: "none" },
   compactLabel: { fontFamily: fonts.bold },
   inactive: { opacity: 0.5, boxShadow: "none" },

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation } from "./_generated/server";
 import { searchText } from "./lib/search";
-import { demoPhotos, fetchPhoto } from "./seed";
+import { demoPhotos, download } from "./seed";
 
 /** Fills `searchText` on shops and products written before it existed: `convex run migrations:backfillSearchText`. */
 export const backfillSearchText = internalMutation({
@@ -55,7 +55,7 @@ export const shrinkDemoPhotos = internalAction({
   handler: async (ctx, { ref = "main" }): Promise<number> => {
     const swaps = await Promise.all(
       demoPhotos().map(async (name) => {
-        const [full, small] = await Promise.all([fetchPhoto(FULL_SIZE_PHOTOS, `${name}.jpg`), fetchPhoto(ref, `${name}.webp`)]);
+        const [full, small] = await Promise.all([download(FULL_SIZE_PHOTOS, `${name}.jpg`), download(ref, `${name}.webp`)]);
         const digest = await crypto.subtle.digest("SHA-256", await full.arrayBuffer());
         return { sha256: btoa(String.fromCharCode(...new Uint8Array(digest))), storageId: await ctx.storage.store(small) };
       }),

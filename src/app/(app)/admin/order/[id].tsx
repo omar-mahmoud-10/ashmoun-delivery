@@ -126,7 +126,7 @@ export default function AdminOrder() {
     }
     if (status === "delivered") {
       const message = deliveredQuestion(order, selectedPaidBy);
-      if (!(await confirm({ title: "الطلب اتسلم؟", message, confirmLabel: actionLabels.delivered }))) return;
+      if (!(await confirm({ title: "الطلب اتسلم؟", message, confirmLabel: actionLabels.delivered, kind: "primary" }))) return;
     }
     setError(null);
     setBusy(status);

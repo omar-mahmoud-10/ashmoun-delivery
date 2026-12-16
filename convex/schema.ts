@@ -110,6 +110,8 @@ export default defineSchema({
     name: v.string(),
     imageUrl: v.optional(v.string()),
     imageId: v.optional(v.id("_storage")),
+    cutoutUrl: v.optional(v.string()),
+    cutoutId: v.optional(v.id("_storage")),
     sortOrder: v.number(),
   }).index("by_sort", ["sortOrder"]),
 
