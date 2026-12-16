@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { readDelivery } from "./lib/delivery";
-import { activeStatuses, doneStatuses } from "./lib/orderStatus";
+import { activeStatuses, doneStatuses, newThenOldest, staleStatusMessage } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
 import {
   addMessages,
@@ -14,8 +14,10 @@ import {
   withSnippet,
   withThread,
 } from "./lib/specialOrderThread";
-import { MAX_PURCHASES, priceTotal } from "./lib/specialOrders";
+import { MAX_PURCHASES, MIN_PURCHASES, priceTotal } from "./lib/specialOrders";
 import { messageContent, weeklyHours } from "./schema";
+
+const PRICE_CHANGED = "أدمن تاني عدّل السعر، راجعه تاني";
 
 async function requireOrder(ctx: MutationCtx, orderId: Id<"specialOrders">) {
   const admin = await requireAdmin(ctx);
@@ -34,9 +36,10 @@ export const list = query({
         return view === "active" ? orders.collect() : orders.order("desc").take(50);
       }),
     );
-    const direction = view === "active" ? 1 : -1;
-    const orders = groups.flat().sort((a, b) => direction * (a._creationTime - b._creationTime));
-    return await Promise.all((view === "active" ? orders : orders.slice(0, 50)).map((order) => withSnippet(ctx, order)));
+    const orders = groups.flat();
+    const listed =
+      view === "active" ? orders.sort(newThenOldest) : orders.sort((a, b) => b._creationTime - a._creationTime).slice(0, 50);
+    return await Promise.all(listed.map((order) => withSnippet(ctx, order)));
   },
 });
 
@@ -70,15 +73,34 @@ export const accept = mutation({
   },
 });
 
-/** Typing the price is what sends the order on its way; the delivery fee and time come from the delivery settings. */
+/**
+ * Typing the price is what sends the order on its way; the delivery fee and time come from the delivery settings.
+ * While the driver has the order, the price can be corrected, keeping the fee and time the customer was promised.
+ */
 export const setPrice = mutation({
-  args: { orderId: v.id("specialOrders"), purchases: v.number(), receiptId: v.optional(v.id("_storage")) },
-  handler: async (ctx, { orderId, purchases, receiptId }) => {
+  args: {
+    orderId: v.id("specialOrders"),
+    purchases: v.number(),
+    receiptId: v.optional(v.id("_storage")),
+    /** The price the admin is correcting, so one that changed since they looked is never overwritten unseen. */
+    replaces: v.optional(v.number()),
+  },
+  handler: async (ctx, { orderId, purchases, receiptId, replaces }) => {
     const { admin, order } = await requireOrder(ctx, orderId);
-    if (!Number.isFinite(purchases) || purchases <= 0 || purchases > MAX_PURCHASES) throw new ConvexError("سعر غير صحيح");
+    if (!(purchases >= MIN_PURCHASES && purchases <= MAX_PURCHASES)) throw new ConvexError("سعر غير صحيح");
     if (receiptId !== undefined) await checkPhotoFile(ctx, receiptId);
+    const paid = Math.round(purchases * 100) / 100;
+    if (replaces !== undefined) {
+      const { status, price: old } = order;
+      if (status !== "with_driver" || old === undefined) throw new ConvexError(staleStatusMessage(status));
+      if (old.purchases !== replaces) throw new ConvexError(PRICE_CHANGED);
+      const price = { ...old, purchases: paid, receiptId: receiptId ?? old.receiptId };
+      await ctx.db.patch(orderId, { price });
+      if (paid !== replaces) await notify(ctx, orderId, "customer", `سعر طلبك اتعدل، جهّز ${priceTotal(price)} ج.م كاش`);
+      return;
+    }
     const { fee, minutes } = await readDelivery(ctx);
-    const price = { purchases: Math.round(purchases * 100) / 100, deliveryFee: fee, etaMinutes: minutes, receiptId };
+    const price = { purchases: paid, deliveryFee: fee, etaMinutes: minutes, receiptId };
     await moveTo(ctx, order, "with_driver", admin._id, { price });
     await notify(ctx, order._id, "customer", `طلبك في الطريق، جهّز ${priceTotal(price)} ج.م كاش`);
   },
@@ -91,10 +113,16 @@ const endings = {
 } as const;
 
 export const finish = mutation({
-  args: { orderId: v.id("specialOrders"), status: v.union(v.literal("delivered"), v.literal("returned"), v.literal("cancelled")) },
-  handler: async (ctx, { orderId, status }) => {
+  args: {
+    orderId: v.id("specialOrders"),
+    status: v.union(v.literal("delivered"), v.literal("returned"), v.literal("cancelled")),
+    /** The cash the admin confirmed, so a price corrected meanwhile is never taken as collected. */
+    total: v.optional(v.number()),
+  },
+  handler: async (ctx, { orderId, status, total }) => {
     const { admin, order } = await requireOrder(ctx, orderId);
     await moveTo(ctx, order, status, admin._id);
+    if (total !== undefined && order.price !== undefined && priceTotal(order.price) !== total) throw new ConvexError(PRICE_CHANGED);
     await notify(ctx, order._id, "customer", endings[status]);
   },
 });

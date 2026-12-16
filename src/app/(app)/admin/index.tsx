@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
+import type { OrderStatus } from "@/convex/lib/orderStatus";
 import { shopNames } from "@/convex/lib/orders";
 import type { SpecialOrderSummary } from "@/convex/lib/specialOrderThread";
 import { priceTotal } from "@/convex/lib/specialOrders";
@@ -27,7 +27,8 @@ const timeFormat = cairoFormat({
   minute: "2-digit",
 });
 
-type ListView = "active" | "special" | "done";
+const listViews = ["active", "special", "done"] as const;
+type ListView = (typeof listViews)[number];
 type NormalOrder = FunctionReturnType<typeof api.admin.orders>[number];
 type Card = { kind: "order"; order: NormalOrder } | { kind: "special"; order: SpecialOrderSummary };
 type Lists = Record<"running" | "finished", SpecialOrderSummary[] | undefined> & { orders: NormalOrder[] | undefined };
@@ -42,21 +43,29 @@ function cardsFor(view: ListView, { orders, running, finished }: Lists): Card[] 
   ].sort((a, b) => b.order._creationTime - a.order._creationTime);
 }
 
+function withNewCount(label: string, orders: { status: OrderStatus }[] | undefined) {
+  const count = orders?.filter(({ status }) => status === "created").length;
+  return count ? `${label} (${count} جديد)` : label;
+}
+
 export default function AdminOrders() {
-  const [view, setView] = useState<ListView>("active");
-  const orders = useQuery(api.admin.orders, view === "special" ? "skip" : { view });
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const view = listViews.find((name) => name === tab) ?? "active";
+  const setView = (next: ListView) => router.setParams({ tab: next });
+  const active = useQuery(api.admin.orders, { view: "active" });
+  const done = useQuery(api.admin.orders, view === "done" ? { view: "done" } : "skip");
   const running = useQuery(api.adminSpecialOrders.list, { view: "active" });
   const finished = useQuery(api.adminSpecialOrders.list, view === "done" ? { view: "done" } : "skip");
-  const cards = cardsFor(view, { orders, running, finished });
+  const cards = cardsFor(view, { orders: view === "done" ? done : active, running, finished });
   const waited = useWaited(cards === undefined);
 
   return (
     <ScrollView contentContainerStyle={[styles.list, adminPage]}>
       <View style={styles.header}>
         <View style={styles.segments}>
-          <Segment label="طلبات شغالة" selected={view === "active"} onPress={() => setView("active")} />
+          <Segment label={withNewCount("شغالة", active)} selected={view === "active"} onPress={() => setView("active")} />
           <Segment
-            label={running?.length ? `طلبات خاصة (${running.length})` : "طلبات خاصة"}
+            label={withNewCount(running?.length ? `خاصة ${running.length}` : "خاصة", running)}
             selected={view === "special"}
             onPress={() => setView("special")}
           />

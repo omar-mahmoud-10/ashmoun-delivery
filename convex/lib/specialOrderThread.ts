@@ -3,7 +3,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { isFileOf, photoRejected } from "./files";
-import { canTransition, nextStatuses, statusLabels, type OrderStatus } from "./orderStatus";
+import { canTransition, nextStatuses, staleStatusMessage, type OrderStatus } from "./orderStatus";
 import { MAX_PHOTOS, MAX_TEXT, MAX_VOICE_SECONDS, type MessageContent } from "./specialOrders";
 
 export async function readSpecialOrderSettings(ctx: QueryCtx) {
@@ -140,9 +140,7 @@ export async function moveTo(
   by: Id<"users">,
   changes: Partial<Pick<Doc<"specialOrders">, "driver" | "price">> = {},
 ) {
-  if (!canTransition(order.status, status)) {
-    throw new ConvexError(`الطلب بقى ${statusLabels[order.status]}، مينفعش تعمل كده دلوقتي`);
-  }
+  if (!canTransition(order.status, status)) throw new ConvexError(staleStatusMessage(order.status));
   await ctx.db.patch(order._id, { ...changes, status, history: [...order.history, { status, at: Date.now(), by }] });
 }
 

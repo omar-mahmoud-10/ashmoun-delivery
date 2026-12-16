@@ -43,15 +43,24 @@ test("a cancel that loses the race to accept is refused, and a cancelled request
   await expect(asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId: cancelled, purchases: 50 })).rejects.toThrow("ملغي");
 });
 
-test("the price is set once, after accepting, with the fee from settings", async () => {
-  const { asCustomer, asAdmin, driverId, place } = await setup();
+test("a price with the driver is only corrected by an admin who saw it, and the order ends at the corrected total", async () => {
+  const { t, asCustomer, asAdmin, driverId, place } = await setup();
   const orderId = await place();
   await expect(asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 175 })).rejects.toThrow();
   await asAdmin.mutation(api.adminSpecialOrders.accept, { orderId, driverId });
-  await asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 175 });
-  await expect(asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 1750 })).rejects.toThrow("مع المندوب");
+  await asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 1750 });
+  await expect(asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 175 })).rejects.toThrow("مع المندوب");
+
+  await t.run(async (ctx) => ctx.db.patch((await ctx.db.query("deliverySettings").first())!._id, { fee: 30 }));
+  await asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 175, replaces: 1750 });
+  await expect(asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 1570, replaces: 1750 })).rejects.toThrow("عدّل السعر");
   const order = await asCustomer.query(api.specialOrders.get, { orderId });
   expect(order).toMatchObject({ status: "with_driver", price: { purchases: 175, deliveryFee: 10 } });
+
+  const deliver = (total: number) => asAdmin.mutation(api.adminSpecialOrders.finish, { orderId, status: "delivered", total });
+  await expect(deliver(1760)).rejects.toThrow("عدّل السعر");
+  await deliver(185);
+  await expect(asAdmin.mutation(api.adminSpecialOrders.setPrice, { orderId, purchases: 1, replaces: 175 })).rejects.toThrow("تم التسليم");
 });
 
 test("only the customer and staff reach a request, and nobody writes to it once it ends", async () => {

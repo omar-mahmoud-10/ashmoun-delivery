@@ -1,5 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v, type Infer } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
@@ -243,7 +244,7 @@ export const place = mutation({
     if (total !== args.expectedTotal) throw new ConvexError("الإجمالي اتغير، راجعه وأكد تاني");
     const payment = agreedPayment(paymentOptions(await readPayments(ctx), shops, total), args.payment);
 
-    return await ctx.db.insert("orders", {
+    const orderId = await ctx.db.insert("orders", {
       userId: user._id,
       shops: shops.map((shop) => ({ shopId: shop._id, name: shop.name })),
       removedShops: [],
@@ -262,6 +263,8 @@ export const place = mutation({
       history: [{ status: "created", at: now, by: user._id }],
       placeKey: args.key,
     });
+    await ctx.scheduler.runAfter(0, internal.push.notifyNewOrder, { orderId });
+    return orderId;
   },
 });
 

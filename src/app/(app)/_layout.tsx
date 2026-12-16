@@ -27,9 +27,7 @@ export default function AppLayout() {
         <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
         <Stack.Screen name="special/new" options={{ title: "" }} />
         <Stack.Screen name="special/[id]" options={{ title: "" }} />
-        <Stack.Protected guard={me?.isAdmin ?? false}>
-          <Stack.Screen name="admin" options={{ headerShown: false }} />
-        </Stack.Protected>
+        <Stack.Screen name="admin" options={{ headerShown: false }} />
         <Stack.Screen name="product/[id]" options={sheetOptions} />
         <Stack.Screen name="sign-in" options={sheetOptions} />
         <Stack.Screen name="checkout-note" options={sheetOptions} />

@@ -5,6 +5,7 @@ import type { messageContent } from "../schema";
 export const MAX_PHOTOS = 4;
 export const MAX_TEXT = 1000;
 export const MAX_VOICE_SECONDS = 120;
+export const MIN_PURCHASES = 1;
 export const MAX_PURCHASES = 50_000;
 
 export type MessageContent = Infer<typeof messageContent>;
