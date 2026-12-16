@@ -1,7 +1,6 @@
 import { usePathname } from "expo-router";
 import { useEffect, type PropsWithChildren } from "react";
 import { Keyboard, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 import { dismissQuestion, useQuestionStore } from "@/lib/confirm";
@@ -26,10 +25,8 @@ export function QuestionHost() {
 
   return (
     <Layer label={`${title} ${message}`}>
-      <Animated.View entering={FadeIn.duration(180)} style={styles.scrim}>
-        <View style={styles.flex} onStartShouldSetResponder={() => true} onResponderRelease={() => answer(false)} />
-      </Animated.View>
-      <Animated.View entering={FadeInDown.duration(220)} style={[styles.panel, { paddingBottom: insets.bottom + space.xl }]}>
+      <View style={styles.scrim} onStartShouldSetResponder={() => true} onResponderRelease={() => answer(false)} />
+      <View style={[styles.panel, { paddingBottom: insets.bottom + space.xl }]}>
         <ScrollView style={styles.text} contentContainerStyle={styles.textContent}>
           {/* react-native-web's Modal focuses the first focusable view, which would be the confirm button. */}
           <View tabIndex={-1}>
@@ -43,7 +40,7 @@ export function QuestionHost() {
           <Button kind={kind} label={confirmLabel} onPress={() => answer(true)} />
           <Button kind="secondary" label={cancelLabel} style={styles.cancel} onPress={() => answer(false)} />
         </View>
-      </Animated.View>
+      </View>
     </Layer>
   );
 }
@@ -53,14 +50,13 @@ function Layer({ label, children }: PropsWithChildren<{ label: string }>) {
   const content = <View style={styles.layer}>{children}</View>;
   if (Platform.OS === "ios") return <FullWindowOverlay>{content}</FullWindowOverlay>;
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent aria-label={label} onRequestClose={dismissQuestion}>
+    <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent aria-label={label} onRequestClose={dismissQuestion}>
       {content}
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   layer: { flex: 1, justifyContent: "flex-end" },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
   panel: {
