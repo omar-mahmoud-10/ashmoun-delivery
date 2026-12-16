@@ -20,12 +20,23 @@ Expo SDK 58 (Expo Router, TypeScript), Convex (database, functions, auth), and E
 - **Special orders ("اطلب أي حاجة"):** customers ask for anything outside the catalog in a chat, with text, up to 4 photos or a voice note. Staff accept and pick a driver in one step, and the request opens in the driver's WhatsApp chat. The driver buys it and phones in the price; typing that price adds the normal delivery fee, sends the order on its way and tells the customer how much cash to prepare. While the driver has the order, an admin can correct a mistyped price, and the customer is told the new total. Customers never approve a price and can cancel only until staff accept. The service has its own weekly hours and pause, under مواعيد الطلبات الخاصة, and stays closed until an admin saves them. The seed opens it every day. Pausing delivery closes it too.
 
 ## Run locally
+The backend runs on your machine, so testing uses none of the Convex plan's monthly allowance:
 ```sh
 pnpm install
-pnpm exec convex dev        # first run: creates .env.local with EXPO_PUBLIC_CONVEX_URL
+pnpm exec convex deployment create erensafty:ashmoun-delivery:local --select   # writes .env.local
+pnpm exec convex dev            # leave it running, and use a second terminal for the rest
+pnpm exec convex env list --deployment dev --include-values | pnpm exec convex env set   # copies the auth keys from the shared dev backend
 pnpm exec convex run seed:run   # delivery settings, drivers, the demo catalog and Home banners and sections (skips what exists)
-pnpm start                  # press w for web, or open a dev build
+pnpm start                      # press w for web, or open a dev build
 ```
+
+Each checkout gets its own empty backend. The Android emulator reaches it, and Metro, through the ports in `EXPO_PUBLIC_CONVEX_URL` and `pnpm start`:
+```sh
+adb reverse tcp:3210 tcp:3210
+adb reverse tcp:8081 tcp:8081
+```
+
+The shared dev backend serves the `preview` builds and the hosted web preview.
 
 Convex Auth needs these deployment env vars: `JWT_PRIVATE_KEY`, `JWKS` and `SITE_URL`. See https://labs.convex.dev/auth/setup.
 

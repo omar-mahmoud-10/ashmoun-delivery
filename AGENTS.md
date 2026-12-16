@@ -29,6 +29,7 @@ The project targets Android and web for now. This section overrides any global r
 
 - **iOS: skip it.** Don't build for iOS, claim or boot a simulator, or capture iOS screenshots or recordings. Don't list missing iOS evidence in a PR, under Still open or in a reply.
 - **Web: the default.** Check and capture every change in the web version of the app. For a branch, run it locally (`pnpm web`). Once merged, use the hosted preview, which CI deploys from `main`: https://ashmoun-delivery--preview.expo.app.
+- **Backend: local.** Test against a Convex backend on this machine, set up as in the README's "Run locally", on web and on the emulator. Don't create a cloud dev deployment for a branch or test against the shared dev backend: every photo they serve counts against the plan's 1 GB of monthly downloads.
 - **Android emulator: only when web can't show it.** Use it for the keyboard, safe areas, sheets, navigation, native modules (maps, location, notifications, image picker) and other platform-specific code.
 - Keep shared code working on iOS: don't remove iOS code or config because it goes unchecked.
 
