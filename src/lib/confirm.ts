@@ -8,7 +8,7 @@ type Ask = {
   kind?: "danger" | "primary";
 };
 
-export type Question = Required<Ask> & { answer: (yes: boolean) => void };
+export type Question = Required<Ask> & { askedAt: number; answer: (yes: boolean) => void };
 
 export const useQuestionStore = create<{ question: Question | null }>(() => ({ question: null }));
 
@@ -25,6 +25,7 @@ export function confirm({ cancelLabel = "لا، رجوع", kind = "danger", ...a
       ...ask,
       cancelLabel,
       kind,
+      askedAt: Date.now(),
       answer: (yes) => {
         useQuestionStore.setState((state) => (state.question === question ? { question: null } : state));
         resolve(yes);

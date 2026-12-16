@@ -7,6 +7,9 @@ import { dismissQuestion, useQuestionStore } from "@/lib/confirm";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
+import { webNoOutline } from "./text-field";
+
+const DOUBLE_TAP_MS = 500;
 
 /** Shows the question `confirm` asks, above every screen, sheet and full-screen map. */
 export function QuestionHost() {
@@ -21,15 +24,15 @@ export function QuestionHost() {
   }, [question]);
 
   if (!question) return null;
-  const { title, message, confirmLabel, cancelLabel, kind, answer } = question;
+  const { title, message, confirmLabel, cancelLabel, kind, askedAt, answer } = question;
 
   return (
     <Layer label={`${title} ${message}`}>
       <View style={styles.scrim} onStartShouldSetResponder={() => true} onResponderRelease={() => answer(false)} />
-      <View style={[styles.panel, { paddingBottom: insets.bottom + space.xl }]}>
-        <ScrollView style={styles.text} contentContainerStyle={styles.textContent}>
+      <View style={[styles.panel, { paddingBottom: insets.bottom + space.md }]}>
+        <ScrollView style={[styles.text, webNoOutline]} contentContainerStyle={styles.textContent}>
           {/* react-native-web's Modal focuses the first focusable view, which would be the confirm button. */}
-          <View tabIndex={-1}>
+          <View tabIndex={-1} style={webNoOutline}>
             <AppText variant="title" accessibilityRole="header">
               {title}
             </AppText>
@@ -37,8 +40,8 @@ export function QuestionHost() {
           <AppText tone="mutedInk">{message}</AppText>
         </ScrollView>
         <View style={styles.buttons}>
-          <Button kind={kind} label={confirmLabel} onPress={() => answer(true)} />
-          <Button kind="secondary" label={cancelLabel} style={styles.cancel} onPress={() => answer(false)} />
+          <Button kind={kind} label={confirmLabel} onPress={() => Date.now() - askedAt > DOUBLE_TAP_MS && answer(true)} />
+          <Button kind="neutral" label={cancelLabel} onPress={() => answer(false)} />
         </View>
       </View>
     </Layer>
@@ -74,5 +77,4 @@ const styles = StyleSheet.create({
   text: { flexGrow: 0, flexShrink: 1 },
   textContent: { gap: space.xs },
   buttons: { gap: space.sm },
-  cancel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
 });
