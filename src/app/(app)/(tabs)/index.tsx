@@ -1,24 +1,22 @@
 import { useQuery } from "convex/react";
-import { router } from "expo-router";
 import { use } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { css, cubicBezier, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
-import { AppText } from "@/components/app-text";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
 import { DishCardSkeleton } from "@/components/dish-card";
-import { BANNER_MAX_WIDTH, BANNER_PEEK, BannerCarousel } from "@/components/home/banner-carousel";
+import { BannerCarousel, BannerCarouselSkeleton } from "@/components/home/banner-carousel";
+import { CategoryRow, CategoryRowSkeleton } from "@/components/home/category-row";
 import { DeliveryPausedBanner } from "@/components/home/delivery-paused-banner";
 import { HomeHeader, HomeStatusBar } from "@/components/home/home-header";
 import { LiveOrderBanner, LiveSpecialOrderBanner } from "@/components/home/live-order-banner";
 import { SectionRail } from "@/components/home/section-rail";
 import { SpecialOrderCard } from "@/components/home/special-order-card";
-import { PhotoBox } from "@/components/photo-box";
 import { ShopCardSkeleton } from "@/components/shop-card";
-import { FadeInView, Placeholder, Skeleton, SkeletonLine, useWaited } from "@/components/skeleton";
+import { FadeInView, Placeholder, SkeletonLine, useWaited } from "@/components/skeleton";
 import { ArrivingContext } from "@/lib/start";
 import { useNow } from "@/lib/use-now";
-import { radius, space } from "@/theme";
+import { space } from "@/theme";
 
 export default function Home() {
   const now = useNow();
@@ -47,25 +45,8 @@ export default function Home() {
             <HomeSkeleton />
           ) : (
             <FadeInView when={waited} style={styles.content}>
+              <CategoryRow categories={categories} />
               <BannerCarousel banners={home.banners} />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.circles}
-                style={styles.bleed}>
-                {categories.map((c) => (
-                  <Pressable
-                    key={c._id}
-                    accessibilityRole="link"
-                    onPress={() => router.push({ pathname: "/category/[id]", params: { id: c._id } })}
-                    style={({ pressed }) => [styles.category, pressed && styles.pressed]}>
-                    <PhotoBox imageUrl={c.imageUrl} size={64} style={styles.circle} />
-                    <AppText variant="caption" numberOfLines={1}>
-                      {c.name}
-                    </AppText>
-                  </Pressable>
-                ))}
-              </ScrollView>
               {home.sections.map((section) => (
                 <SectionRail key={section._id} section={section} now={now} />
               ))}
@@ -81,25 +62,15 @@ export default function Home() {
 function HomeSkeleton() {
   return (
     <Placeholder style={styles.content}>
-      <View style={styles.bannersSkeleton}>
-        <Skeleton radius={radius.lg} style={styles.bannerSkeleton} />
-        <Skeleton width={BANNER_PEEK - space.md} radius={radius.lg} />
-      </View>
-      <View style={[styles.circles, styles.bleed]}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <View key={i} style={styles.category}>
-            <Skeleton width={64} height={64} radius={32} />
-            <SkeletonLine variant="caption" width={48} />
-          </View>
-        ))}
-      </View>
+      <CategoryRowSkeleton />
+      <BannerCarouselSkeleton />
       {(["dish", "shop", "dish"] as const).map((kind, i) => (
         <View key={i} style={styles.railSkeleton}>
           <View style={styles.railHeaderSkeleton}>
             <SkeletonLine variant="title" width={140} />
             <SkeletonLine variant="caption" width={40} />
           </View>
-          <View style={[styles.circles, styles.bleed]}>
+          <View style={styles.rowSkeleton}>
             {[0, 1, 2].map((j) =>
               kind === "dish" ? (
                 <DishCardSkeleton key={j} style={styles.dishSkeleton} />
@@ -118,14 +89,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.lg },
   top: { marginHorizontal: -space.lg, marginTop: -space.lg },
-  pressed: { opacity: 0.85 },
-  bleed: { marginHorizontal: -space.lg },
-  circles: { flexDirection: "row", gap: space.md, paddingHorizontal: space.lg },
-  category: { width: 72, alignItems: "center", gap: space.xs },
-  circle: { borderRadius: 32 },
+  rowSkeleton: { flexDirection: "row", gap: space.md },
   content: { gap: space.lg },
-  bannersSkeleton: { flexDirection: "row", gap: space.md },
-  bannerSkeleton: { flex: 1, aspectRatio: 2, maxWidth: BANNER_MAX_WIDTH },
   railSkeleton: { gap: space.sm },
   railHeaderSkeleton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   dishSkeleton: { width: 150 },

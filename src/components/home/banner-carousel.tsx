@@ -1,16 +1,20 @@
 import type { FunctionReturnType } from "convex/server";
-import { router } from "expo-router";
-import { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions } from "react-native";
+import { router, useIsFocused } from "expo-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import type { api } from "@/convex/_generated/api";
 import { PhotoBox } from "@/components/photo-box";
+import { Skeleton } from "@/components/skeleton";
 import { radius, space } from "@/theme";
 
 type Banner = FunctionReturnType<typeof api.home.home>["banners"][number];
 
-export const BANNER_MAX_WIDTH = 520;
-export const BANNER_PEEK = 28;
-const WEB = Platform.OS === "web";
+const MAX_WIDTH = 520;
+const GAP = 6;
+const CLONES = 2;
+const ADVANCE_MS = 4000;
+const SETTLE_MS = 100;
 
 function open({ link }: Banner) {
   switch (link.kind) {
@@ -29,42 +33,110 @@ function open({ link }: Banner) {
 
 export function BannerCarousel({ banners }: { banners: Banner[] }) {
   const window = useWindowDimensions();
+  const focused = useIsFocused();
+  const reduceMotion = useReducedMotion();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [measured, setMeasured] = useState<number | null>(null);
-  if (banners.length === 0) return null;
-  const inset = WEB ? 0 : space.lg;
+  const [shown, setShown] = useState(0);
+  const [held, setHeld] = useState(false);
+
+  const count = banners.length;
+  const loops = count > 1;
   const width = measured ?? window.width;
-  const pageWidth = Math.min(BANNER_MAX_WIDTH, width - inset * 2 - (banners.length > 1 ? BANNER_PEEK : 0));
+  const slideWidth = Math.min(MAX_WIDTH, width - space.lg * 2);
+  const interval = slideWidth + GAP;
+  const inset = (width - slideWidth) / 2;
+
+  // Slots run left to right with the first banner rightmost, so every platform counts the offset from the left.
+  const lastSlot = count - 1 + (loops ? CLONES : 0);
+  const bannerAt = (slot: number) => (((lastSlot - slot) % count) + count) % count;
+  const slots = Array.from({ length: loops ? count + CLONES * 2 : count }, (_, slot) => slot);
+  const slot = lastSlot - (shown % Math.max(count, 1));
+  const advancing = loops && focused && !held && !reduceMotion;
+
+  useLayoutEffect(() => {
+    scroller.current?.scrollTo({ x: slot * interval, animated: false });
+  }, [slot, interval]);
+
+  useEffect(() => {
+    if (!advancing) return;
+    const timer = setInterval(() => scroller.current?.scrollTo({ x: (slot - 1) * interval, animated: true }), ADVANCE_MS);
+    return () => clearInterval(timer);
+  }, [advancing, slot, interval]);
+
+  useEffect(() => () => clearTimeout(settling.current), []);
+
+  if (count === 0) return null;
+
+  const settle = (offset: number) => {
+    const reached = Math.round(offset / interval);
+    if (Math.abs(offset - reached * interval) < 2) setShown(bannerAt(reached));
+  };
+
   return (
     <ScrollView
+      ref={scroller}
       horizontal
+      scrollEnabled={loops}
       showsHorizontalScrollIndicator={false}
-      pagingEnabled={WEB}
-      snapToInterval={pageWidth + space.md}
+      pagingEnabled={Platform.OS === "web"}
+      snapToInterval={interval}
       decelerationRate="fast"
       disableIntervalMomentum
+      scrollEventThrottle={16}
       onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}
-      contentContainerStyle={[styles.row, !WEB && styles.inset]}
-      style={!WEB && styles.bleed}>
-      {banners.map((banner, index) => (
-        <Pressable
-          key={banner._id}
-          accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
-          accessibilityLabel={`عرض ${index + 1} من ${banners.length}`}
-          disabled={banner.link.kind === "none"}
-          onPress={() => open(banner)}
-          style={({ pressed }) => [styles.slide, { width: pageWidth }, pressed && styles.pressed]}>
-          <PhotoBox imageUrl={banner.imageUrl} style={styles.photo} />
-        </Pressable>
-      ))}
+      onScroll={(e) => {
+        const offset = e.nativeEvent.contentOffset.x;
+        clearTimeout(settling.current);
+        settling.current = setTimeout(() => settle(offset), SETTLE_MS);
+      }}
+      onTouchStart={() => setHeld(true)}
+      onTouchEnd={() => setHeld(false)}
+      onTouchCancel={() => setHeld(false)}
+      onScrollBeginDrag={() => setHeld(true)}
+      onScrollEndDrag={() => setHeld(false)}
+      contentContainerStyle={{ paddingRight: width - interval }}
+      style={styles.scroller}>
+      {slots.map((s) => {
+        const index = bannerAt(s);
+        const banner = banners[index];
+        if (banner === undefined) return null;
+        const clone = s < lastSlot - count + 1 || s > lastSlot;
+        return (
+          <View key={s} aria-hidden={clone} pointerEvents="box-none" style={{ width: interval }}>
+            <Pressable
+              accessibilityRole={banner.link.kind === "none" ? "image" : "link"}
+              accessibilityLabel={`عرض ${index + 1} من ${count}`}
+              disabled={banner.link.kind === "none"}
+              tabIndex={clone ? -1 : undefined}
+              onPress={() => open(banner)}
+              style={({ pressed }) => [styles.slide, { width: slideWidth, left: inset }, pressed && styles.pressed]}>
+              <PhotoBox imageUrl={banner.imageUrl} style={styles.photo} />
+            </Pressable>
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
 
+export function BannerCarouselSkeleton() {
+  return (
+    <View style={styles.skeleton}>
+      <Skeleton radius={radius.lg} style={styles.sliceSkeleton} />
+      <Skeleton radius={radius.lg} style={styles.slideSkeleton} />
+      <Skeleton radius={radius.lg} style={styles.sliceSkeleton} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  bleed: { marginHorizontal: -space.lg },
-  row: { gap: space.md },
-  inset: { paddingHorizontal: space.lg },
+  scroller: { direction: "ltr", marginHorizontal: -space.lg },
   slide: { aspectRatio: 2, borderRadius: radius.lg, overflow: "hidden" },
   photo: { ...StyleSheet.absoluteFill, borderRadius: 0 },
   pressed: { opacity: 0.9 },
+  skeleton: { flexDirection: "row", gap: GAP, marginHorizontal: -space.lg },
+  sliceSkeleton: { width: space.lg - GAP, flexGrow: 1 },
+  slideSkeleton: { width: MAX_WIDTH, flexShrink: 1, aspectRatio: 2 },
 });
