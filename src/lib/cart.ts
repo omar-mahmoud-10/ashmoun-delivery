@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { isOpenAt } from "@/convex/lib/hours";
 import { MAX_QUANTITY } from "@/convex/lib/pricing";
+import { posthog } from "@/lib/analytics";
 import { haptics } from "@/lib/haptics";
 import { forgetMissing, isPending, useOrderAttempts } from "@/lib/order-attempt";
 import { prepayProblem } from "@/lib/payment";
@@ -99,6 +100,14 @@ export const useCart = create<CartState>()(
                 )
               : [...state.lines, { ...line, key }],
           };
+        });
+        posthog?.capture("dish added to cart", {
+          shop_id: line.shop.id,
+          shop_name: line.shop.name,
+          dish_id: line.productId,
+          dish_name: line.name,
+          unit_price: line.unitPrice,
+          quantity: line.quantity,
         });
       },
       setQuantity: (key, quantity) => {

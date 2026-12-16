@@ -15,6 +15,7 @@ import { PhotoBox } from "@/components/photo-box";
 import { ShopStatusPill, shopState } from "@/components/shop-status";
 import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
+import { posthog } from "@/lib/analytics";
 import { useEtaMinutes } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
 import { card, colors, radius, space, type IconName } from "@/theme";
@@ -29,6 +30,11 @@ export default function Shop() {
   const { id, dish, q } = useLocalSearchParams<{ id: string; dish?: string; q?: string }>();
   const data = useQuery(api.catalog.shop, { shopId: id });
   const waited = useWaited(data === undefined);
+  const shopId = data?.shop._id;
+  const shopName = data?.shop.name;
+  useEffect(() => {
+    if (shopId && shopName) posthog?.capture("shop viewed", { shop_id: shopId, shop_name: shopName });
+  }, [shopId, shopName]);
 
   return (
     <View style={styles.screen}>

@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api";
 import { OrderCheck } from "@/components/order-check";
 import { sheetOptions } from "@/components/sheet";
 import { SUPPORT_PHONE } from "@/constants";
+import { useAnalytics } from "@/lib/analytics";
 import { usePushNotifications } from "@/lib/push";
 import { stackScreenOptions } from "@/theme";
 
@@ -14,6 +15,7 @@ export const unstable_settings = { anchor: "(tabs)" };
 export default function AppLayout() {
   const { isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
+  useAnalytics();
   usePushNotifications(me?._id, me?.isAdmin === true);
   return (
     <>
