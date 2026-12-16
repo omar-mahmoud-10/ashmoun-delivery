@@ -35,6 +35,11 @@ pnpm exec convex run seed:run '{"replace": true}'            # photos from main
 pnpm exec convex run seed:run '{"replace": true, "ref": "my-branch"}'
 ```
 
+Home shows a category's cut-out picture, or its photo when it has none. To add the demo cut-outs to a catalog seeded before they existed, without changing anything else:
+```sh
+pnpm exec convex run seed:addCutouts
+```
+
 ### Make an admin
 Sign up in the app, then run:
 ```sh
