@@ -2,14 +2,16 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { MAX_PHOTOS, priceTotal, specialOrderArrival } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { isActive } from "@/components/order-status";
+import { FadeInView, useWaited } from "@/components/skeleton";
 import { ChatScreen } from "@/components/special/chat-screen";
+import { ChatSkeleton } from "@/components/special/chat-skeleton";
 import { ReplyComposer } from "@/components/special/reply-composer";
 import { StaffStatusPill } from "@/components/special/special-status";
 import { Thread } from "@/components/special/thread";
@@ -30,24 +32,28 @@ export default function AdminSpecialOrder() {
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
   const reply = useMutation(api.adminSpecialOrders.reply);
 
-  if (order === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  const waited = useWaited(order === undefined);
+
+  if (order === undefined) return <ChatSkeleton orderId={id} viewer="staff" />;
   if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
 
   return (
-    <ChatScreen
-      ownMessages={order.messages.filter((message) => message.from === "staff").length}
-      bar={<StaffBar order={order} />}
-      footer={
-        isActive(order.status) ? (
-          <ReplyComposer send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
-        ) : (
-          <Rating rating={order.rating} status={order.status} />
-        )
-      }>
-      <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
-      <Details order={order} />
-      <Thread order={order} viewer="staff" />
-    </ChatScreen>
+    <FadeInView when={waited}>
+      <ChatScreen
+        ownMessages={order.messages.filter((message) => message.from === "staff").length}
+        bar={<StaffBar order={order} />}
+        footer={
+          isActive(order.status) ? (
+            <ReplyComposer send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
+          ) : (
+            <Rating rating={order.rating} status={order.status} />
+          )
+        }>
+        <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
+        <Details order={order} />
+        <Thread order={order} viewer="staff" />
+      </ChatScreen>
+    </FadeInView>
   );
 }
 
@@ -115,7 +121,7 @@ function Actions({ order }: { order: SpecialOrderThread }) {
       kind={status === "delivered" ? "primary" : "danger"}
       size="compact"
       label={label}
-      loading={busy === status}
+      busy={busy === status && "بنحدّث الطلب"}
       disabled={busy !== null}
       onPress={() => void end(status)}
     />
@@ -218,7 +224,6 @@ function Rating({ rating, status }: Pick<SpecialOrderThread, "rating" | "status"
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
   grow: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

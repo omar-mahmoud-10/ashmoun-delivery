@@ -1,7 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation } from "convex/react";
 import Constants from "expo-constants";
-import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { router } from "expo-router";
@@ -16,26 +15,21 @@ const useLastNotificationResponse =
   Platform.OS === "web" ? () => null : Notifications.useLastNotificationResponse;
 
 async function currentPushToken() {
-  if (Platform.OS === "web" || !Device.isDevice) return null;
-  if (!(await Notifications.getPermissionsAsync()).granted) return null;
+  if (Platform.OS === "web" || !(await Notifications.getPermissionsAsync()).granted) return null;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   return projectId ? (await Notifications.getExpoPushTokenAsync({ projectId })).data : null;
 }
 
 async function getPushToken() {
-  if (Platform.OS === "web" || !Device.isDevice) return null;
+  if (Platform.OS === "web") return null;
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("orders", {
       name: "حالة الطلبات",
       importance: AndroidImportance.HIGH,
     });
   }
-  const current = await Notifications.getPermissionsAsync();
-  const status = current.granted ? "granted" : (await Notifications.requestPermissionsAsync()).status;
-  if (status !== "granted") return null;
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  if (!projectId) return null;
-  return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  if (!(await Notifications.getPermissionsAsync()).granted) await Notifications.requestPermissionsAsync();
+  return currentPushToken();
 }
 
 // Registers this device for order-status pushes and opens the order when a push is tapped,

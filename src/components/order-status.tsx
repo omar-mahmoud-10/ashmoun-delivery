@@ -78,13 +78,15 @@ export const orderSteps: Steps = [
   { icon: "home", label: "وصل" },
 ];
 
-export function OrderSteps({ status, steps }: { status: ActiveStatus | "delivered"; steps: Steps }) {
-  const reached = status === "delivered" ? steps.length : stepOf[status];
+export function OrderSteps({ status, steps }: { status?: ActiveStatus | "delivered"; steps: Steps }) {
+  const reached = status === undefined ? 0 : status === "delivered" ? steps.length : stepOf[status];
   const cell = 100 / steps.length;
   return (
-    <View style={styles.steps} accessibilityLabel={`الخطوة ${reached} من ${steps.length}: ${steps[reached - 1].label}`}>
+    <View
+      style={styles.steps}
+      accessibilityLabel={reached === 0 ? undefined : `الخطوة ${reached} من ${steps.length}: ${steps[reached - 1].label}`}>
       <View style={[styles.track, { left: `${cell / 2}%`, right: `${cell / 2}%` }]}>
-        <View style={[styles.trackDone, { width: `${((reached - 1) / (steps.length - 1)) * 100}%` }]} />
+        <View style={[styles.trackDone, { width: `${(Math.max(0, reached - 1) / (steps.length - 1)) * 100}%` }]} />
       </View>
       {steps.map((step, index) => {
         const done = index < reached;

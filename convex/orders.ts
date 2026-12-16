@@ -6,6 +6,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { normalizeOrder, updateOrder, type Order } from "./lib/orders";
+import { closeOrderKey, requireOpenKey } from "./lib/orderKeys";
 import { isShopOpen } from "./lib/hours";
 import { canCustomerCancel } from "./lib/orderStatus";
 import {
@@ -39,28 +40,65 @@ const cartItems = v.array(
   }),
 );
 
+type CartLine = Infer<typeof cartItems>[number];
+
+async function readLine(ctx: QueryCtx, line: CartLine) {
+  const product = await ctx.db.get(line.productId);
+  if (product === null) {
+    return {
+      kind: "bad" as const,
+      name: "منتج اتشال من المنيو",
+      label: "اتشال من المنيو",
+      message: "فيه منتج في السلة اتشال من المنيو، شيله وكمل",
+    };
+  }
+  const { name, imageUrl } = product;
+  const shop = await ctx.db.get(product.shopId);
+  if (shop === null) {
+    return { kind: "bad" as const, name, imageUrl, label: "محله مش متاح", message: `المحل بتاع ${name} مش متاح دلوقتي، شيله وكمل` };
+  }
+  if (!product.available) {
+    return { kind: "bad" as const, name, imageUrl, label: "خلص", message: `${name} خلص، شيله وكمل` };
+  }
+  const priced = priceLine(product, line.selections);
+  if (priced.kind === "invalid") {
+    return { kind: "bad" as const, name, imageUrl, label: "اختياراته اتغيرت", message: `اختيارات ${name} اتغيرت، شيله وضيفه تاني` };
+  }
+  return { kind: "ok" as const, product, shop, priced, imageUrl };
+}
+
+type BadLine = { index: number; name: string; label: string; message: string };
+
+function badLinesMessage(badLines: BadLine[]) {
+  if (badLines.length === 1) return badLines[0].message;
+  return `${[...new Set(badLines.map((l) => l.name))].join("، ")} مش متاحين دلوقتي، شيلهم وكمل`;
+}
+
 // The one place cart lines are priced, shared by the live quote and by place().
-async function priceCart(ctx: QueryCtx, lines: Infer<typeof cartItems>) {
+async function priceCart(ctx: QueryCtx, lines: CartLine[]) {
   if (lines.length === 0) throw new ConvexError("السلة فاضية");
   if (lines.length > MAX_LINES) throw new ConvexError("الطلب كبير، قسمه على أكتر من طلب");
   const shops = new Map<Id<"shops">, Doc<"shops">>();
   const items = [];
+  const badLines: BadLine[] = [];
+  const unitPrices = [];
   const imageUrls = [];
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     if (!Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > MAX_QUANTITY) {
       throw new ConvexError("كمية غير صحيحة");
     }
-    const product = await ctx.db.get(line.productId);
-    if (product === null) throw new ConvexError("فيه منتج في السلة اتشال من المنيو، شيله وكمل");
-    const shop = shops.get(product.shopId) ?? (await ctx.db.get(product.shopId));
-    if (shop === null) throw new ConvexError(`المحل بتاع ${product.name} مش متاح دلوقتي، شيله وكمل`);
-    shops.set(shop._id, shop);
-    if (!product.available) throw new ConvexError(`${product.name} مش متاح دلوقتي`);
-    const priced = priceLine(product, line.selections);
-    if (priced.kind === "invalid") throw new ConvexError(`اختيارات ${product.name} اتغيرت، شيله وضيفه تاني`);
+    const read = await readLine(ctx, line);
+    imageUrls.push(read.imageUrl ?? null);
+    if (read.kind === "bad") {
+      unitPrices.push(null);
+      badLines.push({ index, name: read.name, label: read.label, message: read.message });
+      continue;
+    }
+    const { product, shop, priced } = read;
     const note = line.note?.trim() ?? "";
     if (note.length > MAX_DISH_NOTE) throw new ConvexError(`ملاحظة ${product.name} لازم تكون أقل من ${MAX_DISH_NOTE} حرف`);
-    imageUrls.push(product.imageUrl ?? null);
+    shops.set(shop._id, shop);
+    unitPrices.push(priced.unitPrice);
     items.push({
       productId: product._id,
       shopId: shop._id,
@@ -73,7 +111,7 @@ async function priceCart(ctx: QueryCtx, lines: Infer<typeof cartItems>) {
     });
   }
   const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  return { items, subtotal, shops: [...shops.values()], imageUrls };
+  return { items, subtotal, shops: [...shops.values()], badLines, unitPrices, imageUrls };
 }
 
 function agreedPayment(options: PaymentOptions, choice: PaymentChoice | undefined): OrderPayment {
@@ -94,7 +132,27 @@ function agreedPayment(options: PaymentOptions, choice: PaymentChoice | undefine
   return choice.timing === "door" ? choice : { ...choice, transfer: { state: "awaiting" }, refunded: 0 };
 }
 
+async function withCharges(ctx: QueryCtx, { subtotal, shops, unitPrices, imageUrls }: Awaited<ReturnType<typeof priceCart>>) {
+  const delivery = await readDelivery(ctx);
+  const extraShopsFee = extraShopsCharge(delivery.extraShopFee, shops.length);
+  const total = subtotal + delivery.fee + extraShopsFee;
+  return {
+    unitPrices,
+    imageUrls,
+    subtotal,
+    deliveryFee: delivery.fee,
+    extraShopsFee,
+    total,
+    payment: paymentOptions(await readPayments(ctx), shops, total),
+    // The client decides open/closed from these so the answer follows the clock.
+    shops: shops.map((shop) => ({ id: shop._id, name: shop.name, hours: shop.hours, paused: shop.paused })),
+    deliveryPaused: delivery.paused,
+    etaMinutes: etaMinutes(shops, delivery.minutes),
+  };
+}
+
 /**
+ * `badLines` are the lines that can't be ordered and `rest` prices the others; older app builds read only `message`.
  * `shopId` and the top-level `hours` and `paused` serve app builds from before carts could mix
  * shops, which send the cart's one shop and read its state from the top of the answer.
  */
@@ -102,23 +160,20 @@ export const quote = query({
   args: { items: cartItems, shopId: v.optional(v.id("shops")) },
   handler: async (ctx, args) => {
     try {
-      const { items, subtotal, shops, imageUrls } = await priceCart(ctx, args.items);
-      const delivery = await readDelivery(ctx);
-      const extraShopsFee = extraShopsCharge(delivery.extraShopFee, shops.length);
-      const total = subtotal + delivery.fee + extraShopsFee;
+      const cart = await priceCart(ctx, args.items);
+      const { shops, badLines } = cart;
+      const priced = shops.length === 0 ? undefined : await withCharges(ctx, cart);
+      if (priced === undefined || badLines.length > 0) {
+        return {
+          kind: "invalid" as const,
+          message: badLinesMessage(badLines),
+          badLines: badLines.map(({ index, label }) => ({ index, label })),
+          rest: priced,
+        };
+      }
       return {
         kind: "ok" as const,
-        unitPrices: items.map((i) => i.unitPrice),
-        imageUrls,
-        subtotal,
-        deliveryFee: delivery.fee,
-        extraShopsFee,
-        total,
-        payment: paymentOptions(await readPayments(ctx), shops, total),
-        // The client decides open/closed from these so the answer follows the clock.
-        shops: shops.map((shop) => ({ id: shop._id, name: shop.name, hours: shop.hours, paused: shop.paused })),
-        deliveryPaused: delivery.paused,
-        etaMinutes: etaMinutes(shops, delivery.minutes),
+        ...priced,
         ...(args.shopId === undefined ? {} : { hours: shops[0].hours, paused: shops[0].paused }),
       };
     } catch (error) {
@@ -127,6 +182,24 @@ export const quote = query({
       }
       throw error;
     }
+  },
+});
+
+function placedWith(ctx: QueryCtx, userId: Id<"users">, key: string) {
+  return ctx.db
+    .query("orders")
+    .withIndex("by_user_place_key", (q) => q.eq("userId", userId).eq("placeKey", key))
+    .first();
+}
+
+/** The order sent with `key`, for an app that never got the answer. Null means it never arrived, and is refused if it still does. */
+export const settle = mutation({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const user = await requireUser(ctx);
+    const order = await placedWith(ctx, user._id, key);
+    if (order === null) await closeOrderKey(ctx, user._id, key);
+    return order?._id ?? null;
   },
 });
 
@@ -140,9 +213,16 @@ export const place = mutation({
     payment: v.optional(paymentChoice),
     /** Sent by app builds from before carts could mix shops; each item's product names its shop. */
     shopId: v.optional(v.id("shops")),
+    /** One per order the customer means to place: sending it again returns the order it already placed. Missing from older app builds. */
+    key: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
+    if (args.key !== undefined) {
+      const existing = await placedWith(ctx, user._id, args.key);
+      if (existing !== null) return existing._id;
+      await requireOpenKey(ctx, user._id, args.key);
+    }
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await ctx.db.get(args.addressId);
     if (address === null || address.userId !== user._id) throw new ConvexError("العنوان غير موجود");
@@ -153,7 +233,8 @@ export const place = mutation({
     const note = args.note.trim();
     if (note.length > MAX_NOTE) throw new ConvexError(`الملاحظات لازم تكون أقل من ${MAX_NOTE} حرف`);
 
-    const { items, subtotal, shops } = await priceCart(ctx, args.items);
+    const { items, subtotal, shops, badLines } = await priceCart(ctx, args.items);
+    if (badLines.length > 0) throw new ConvexError(badLinesMessage(badLines));
     const now = Date.now();
     for (const shop of shops) {
       if (shop.paused) throw new ConvexError(`${shop.name} واقف استقبال طلبات مؤقتاً`);
@@ -180,6 +261,7 @@ export const place = mutation({
       payment,
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
+      placeKey: args.key,
     });
     await ctx.scheduler.runAfter(0, internal.push.notifyNewOrder, { orderId });
     return orderId;

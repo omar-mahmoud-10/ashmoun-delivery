@@ -6,11 +6,13 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import { isShopOpen } from "@/convex/lib/hours";
 import { MAX_QUANTITY } from "@/convex/lib/pricing";
 import { addToCart, useCart, usePlainLine } from "@/lib/cart";
+import { rememberDish, type DishShop } from "@/lib/opened-dish";
 import { colors, formatPrice, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Counter } from "./counter";
 import { PhotoBox } from "./photo-box";
 import { Pill } from "./pill";
+import { Skeleton, SkeletonLine } from "./skeleton";
 
 type Props = {
   product: Doc<"products">;
@@ -26,8 +28,6 @@ type Props = {
   nameLines?: number;
   style?: StyleProp<ViewStyle>;
 };
-
-type DishShop = Pick<Doc<"shops">, "_id" | "name" | "hours" | "paused">;
 
 const NAME_LINE_HEIGHT = 26;
 
@@ -50,7 +50,8 @@ export function pairs<T>(items: T[]) {
   return rows;
 }
 
-function openSheet(product: Doc<"products">) {
+function openSheet(product: Doc<"products">, shop: DishShop) {
+  rememberDish({ product, shop });
   router.push({ pathname: "/product/[id]", params: { id: product._id } });
 }
 
@@ -64,7 +65,7 @@ export function DishAction({ product, shop, now, showClosed = false, onPhoto = f
   const orderable = product.available && isShopOpen(shop, now);
 
   function add() {
-    if (hasOptions) return openSheet(product);
+    if (hasOptions) return openSheet(product, shop);
     addToCart({
       shop: { id: shop._id, name: shop.name },
       productId: product._id,
@@ -121,7 +122,7 @@ export function DishCard({ product, shop, now, subtitle, showClosed = false, onO
           accessibilityRole="link"
           accessibilityLabel={product.name}
           disabled={onOpen === undefined && !product.available}
-          onPress={onOpen ?? (() => openSheet(product))}
+          onPress={onOpen ?? (() => openSheet(product, shop))}
           style={({ pressed }) => [styles.top, pressed && styles.pressed]}>
           <PhotoBox
             imageUrl={product.imageUrl}
@@ -147,6 +148,19 @@ export function DishCard({ product, shop, now, subtitle, showClosed = false, onO
       <AppText variant="subtitle" tone={product.available ? "primary" : "muted"}>
         {priceLabel(product)}
       </AppText>
+    </View>
+  );
+}
+
+export function DishCardSkeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.card, style]}>
+      <View style={styles.top}>
+        <Skeleton radius={radius.md} style={styles.photo} />
+        <SkeletonLine variant="subtitle" width="80%" />
+        <SkeletonLine variant="caption" width="55%" />
+      </View>
+      <SkeletonLine variant="subtitle" width={64} />
     </View>
   );
 }

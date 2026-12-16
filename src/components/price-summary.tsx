@@ -20,7 +20,7 @@ export function PriceSummary({ subtotal, deliveryFee, extraShops }: Props) {
     <View style={styles.card}>
       <Row label="المجموع" value={subtotal === undefined ? "..." : formatPrice(subtotal)} />
       <Row label="التوصيل" value={deliveryFee === undefined ? "..." : formatPrice(deliveryFee)} />
-      {extraShops && extraShops.count > 0 ? (
+      {extraShops && extraShops.fee > 0 ? (
         <Row label={`${shopCount(extraShops.count)} زيادة`} value={formatPrice(extraShops.fee)} />
       ) : null}
       <View style={styles.divider} />

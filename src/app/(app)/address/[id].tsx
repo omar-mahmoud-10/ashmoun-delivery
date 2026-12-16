@@ -1,15 +1,17 @@
 import { useMutation, useQuery } from "convex/react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { AddressForm } from "@/components/address-form";
 import { AppText } from "@/components/app-text";
 import { Sheet } from "@/components/sheet";
+import { Placeholder, Skeleton, SkeletonLine, useWaited } from "@/components/skeleton";
+import { DELIVERY_AREA } from "@/constants";
 import { errorMessage } from "@/lib/errors";
 import { useSpecialAddress } from "@/lib/special-orders";
 import { showToast } from "@/lib/toast";
-import { colors } from "@/theme";
+import { radius, space } from "@/theme";
 
 export default function EditAddress() {
   const { id, special } = useLocalSearchParams<{ id: string; special?: Id<"specialOrders"> }>();
@@ -17,6 +19,7 @@ export default function EditAddress() {
   const addresses = useQuery(api.addresses.mine);
   const remove = useMutation(api.addresses.remove);
   const restore = useMutation(api.addresses.restore);
+  const waited = useWaited(addresses === undefined);
   const address = addresses?.find((a) => a._id === id);
 
   async function onDelete({ _id, _creationTime, userId, ...fields }: Doc<"addresses">) {
@@ -39,8 +42,26 @@ export default function EditAddress() {
 
   if (addresses === undefined) {
     return (
-      <Sheet>
-        <ActivityIndicator color={colors.primary} />
+      <Sheet
+        footer={
+          <Placeholder style={styles.footer}>
+            <Skeleton height={50} radius={radius.md} />
+            <View style={styles.delete}>
+              <SkeletonLine variant="caption" width={80} />
+            </View>
+          </Placeholder>
+        }>
+        <View>
+          <AppText variant="title">تعديل العنوان</AppText>
+          <AppText tone="muted">{DELIVERY_AREA}</AppText>
+        </View>
+        <Placeholder style={styles.form}>
+          <View style={styles.field}>
+            <SkeletonLine variant="caption" width={64} />
+            <Skeleton height={86} radius={radius.md} />
+          </View>
+          <Skeleton height={81} radius={radius.md} />
+        </Placeholder>
       </Sheet>
     );
   }
@@ -56,6 +77,7 @@ export default function EditAddress() {
       key={address._id}
       title="تعديل العنوان"
       address={address}
+      fadeIn={waited}
       submitLabel="حفظ"
       onSaved={(addressId) => {
         router.back();
@@ -66,3 +88,10 @@ export default function EditAddress() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  footer: { gap: space.sm },
+  delete: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  form: { gap: space.xl },
+  field: { gap: space.xs },
+});

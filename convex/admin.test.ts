@@ -113,22 +113,22 @@ test("a device's push token belongs to whoever signed in last, and is dropped on
   await expect(asCustomer.mutation(api.users.savePushToken, { token: "garbage" })).rejects.toThrow();
 });
 
-test("pushes announce the status that triggered them and forget unregistered devices", async () => {
+test("pushes announce the status that triggered them and forget devices reported gone at once or in a receipt", async () => {
   vi.useFakeTimers();
   const { t, asCustomer, asAdmin, orderId, driverId } = await setup();
-  await asCustomer.mutation(api.users.savePushToken, { token: "ExponentPushToken[live]" });
-  await asCustomer.mutation(api.users.savePushToken, { token: "ExponentPushToken[gone]" });
+  for (const device of ["live", "gone", "goneLater"]) {
+    await asCustomer.mutation(api.users.savePushToken, { token: `ExponentPushToken[${device}]` });
+  }
+  const gone = { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } };
   const bodies: string[] = [];
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+    if (url.endsWith("/getReceipts")) {
+      const { ids }: { ids: string[] } = JSON.parse(init.body);
+      return Response.json({ data: Object.fromEntries(ids.map((id) => [id, id.endsWith("[goneLater]") ? gone : { status: "ok" }])) });
+    }
     const messages: { to: string; body: string }[] = JSON.parse(init.body);
     bodies.push(...messages.filter((m) => m.to.endsWith("[live]")).map((m) => m.body));
-    return new Response(
-      JSON.stringify({
-        data: messages.map((m) =>
-          m.to.endsWith("[gone]") ? { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } : { status: "ok" },
-        ),
-      }),
-    );
+    return Response.json({ data: messages.map(({ to }) => (to.endsWith("[gone]") ? gone : { status: "ok", id: to })) });
   });
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "confirmed" });
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "with_driver", driverId });

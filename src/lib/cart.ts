@@ -7,7 +7,9 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { isOpenAt } from "@/convex/lib/hours";
 import { MAX_QUANTITY } from "@/convex/lib/pricing";
 import { haptics } from "@/lib/haptics";
+import { forgetMissing, isPending, useOrderAttempts } from "@/lib/order-attempt";
 import { prepayProblem } from "@/lib/payment";
+import { showToast } from "@/lib/toast";
 
 export type CartSelection = { groupKey: string; optionKeys: string[] };
 
@@ -67,13 +69,25 @@ function isSingleShopCart(state: unknown): state is SingleShopCart {
   );
 }
 
+export function cartIsWaiting() {
+  if (!isPending(useOrderAttempts.getState().cart)) return false;
+  showToast({ message: "السلة مقفولة لحد ما نتأكد من طلبك", icon: "time" });
+  return true;
+}
+
 export const useCart = create<CartState>()(
   persist(
     (set) => ({
       lines: [],
       note: "",
-      setNote: (note) => set({ note }),
-      add: (line) =>
+      setNote: (note) => {
+        if (cartIsWaiting()) return;
+        forgetMissing("cart");
+        set({ note });
+      },
+      add: (line) => {
+        if (cartIsWaiting()) return;
+        forgetMissing("cart");
         set((state) => {
           const key = lineKey(line.productId, line.selections, line.note);
           const existing = state.lines.find((l) => l.key === key);
@@ -85,21 +99,28 @@ export const useCart = create<CartState>()(
                 )
               : [...state.lines, { ...line, key }],
           };
-        }),
-      setQuantity: (key, quantity) =>
+        });
+      },
+      setQuantity: (key, quantity) => {
+        if (cartIsWaiting()) return;
+        forgetMissing("cart");
         set((state) => ({
           lines:
             quantity <= 0
               ? state.lines.filter((l) => l.key !== key)
               : state.lines.map((l) => (l.key === key ? { ...l, quantity: Math.min(MAX_QUANTITY, quantity) } : l)),
-        })),
-      clear: () => set({ lines: [], note: "" }),
+        }));
+      },
+      clear: () => {
+        useOrderAttempts.setState({ cart: null });
+        set({ lines: [], note: "" });
+      },
     }),
     {
       name: "cart",
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ lines: state.lines }),
+      partialize: ({ lines, note }) => ({ lines, note }),
       migrate: (persisted) => {
         if (!isSingleShopCart(persisted) || persisted.shop === null) return { lines: [] };
         const shop = persisted.shop;
@@ -147,6 +168,10 @@ export function shopUnavailable(shop: QuotedShop, now: number) {
   return null;
 }
 
+export function pricedLines(quote: ReturnType<typeof useCartQuote>) {
+  return quote?.kind === "invalid" ? quote.rest : quote;
+}
+
 export function cartProblem(quote: ReturnType<typeof useCartQuote>, now: number) {
   if (quote === undefined) return null;
   if (quote.kind === "invalid") return quote.message;
@@ -158,9 +183,21 @@ export function cartProblem(quote: ReturnType<typeof useCartQuote>, now: number)
   return prepayProblem(quote.payment, quote.shops);
 }
 
+export const OVER_LIMIT = `أقصى كمية من الصنف ${MAX_QUANTITY}`;
+
+export function goesOverLimit(line: Omit<CartLine, "key">) {
+  const key = lineKey(line.productId, line.selections, line.note);
+  const inCart = useCart.getState().lines.find((l) => l.key === key)?.quantity ?? 0;
+  return inCart + line.quantity > MAX_QUANTITY;
+}
+
 export function addToCart(line: Omit<CartLine, "key">) {
+  if (cartIsWaiting()) return false;
   haptics.tap();
+  const overLimit = goesOverLimit(line);
   useCart.getState().add(line);
+  if (overLimit) showToast({ message: OVER_LIMIT, icon: "alert-circle" });
+  return true;
 }
 
 export function usePlainLine(productId: Id<"products">) {
