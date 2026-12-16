@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { etaMinutes, extraShopsCharge, readDelivery } from "./lib/delivery";
-import { normalizeOrder, updateOrder } from "./lib/orders";
+import { normalizeOrder } from "./lib/orders";
 import {
   arrivals,
   arrivedTotal,
@@ -25,6 +25,7 @@ import { checkDriver } from "./lib/drivers";
 import { normalizePhone } from "./lib/phone";
 import { activeStatuses, canTransition, doneStatuses, newThenOldest, orderStatus, staleStatusMessage, statusLabels, type OrderStatus } from "./lib/orderStatus";
 import { requireAdmin } from "./lib/session";
+import { updateOrder } from "./lib/updateOrder";
 
 export const orders = query({
   args: { view: v.union(v.literal("active"), v.literal("done")) },

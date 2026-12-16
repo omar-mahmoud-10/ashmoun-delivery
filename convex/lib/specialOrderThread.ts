@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { captureSpecialOrderStatus } from "./analytics";
 import { isFileOf, photoRejected } from "./files";
 import { canTransition, nextStatuses, staleStatusMessage, type OrderStatus } from "./orderStatus";
 import { MAX_PHOTOS, MAX_TEXT, MAX_VOICE_SECONDS, type MessageContent } from "./specialOrders";
@@ -142,6 +143,7 @@ export async function moveTo(
 ) {
   if (!canTransition(order.status, status)) throw new ConvexError(staleStatusMessage(order.status));
   await ctx.db.patch(order._id, { ...changes, status, history: [...order.history, { status, at: Date.now(), by }] });
+  await captureSpecialOrderStatus(ctx, { ...order, ...changes, status });
 }
 
 export async function notify(ctx: MutationCtx, orderId: Id<"specialOrders">, to: "customer" | "staff", body: string) {

@@ -1,16 +1,14 @@
-import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { refundDue, refundTargets, type PaymentChoice } from "./lib/payment";
-import schema from "./schema";
 import { seedTestCatalog } from "./test.catalog";
-import { modules } from "./test.setup";
+import { createTest } from "./test.setup";
 
 const WALLET = "01055555555";
 
 async function setup() {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   await t.run(seedTestCatalog);
   const ids = await t.run(async (ctx) => {
     const customerId = await ctx.db.insert("users", { name: "سارة", phone: "01012345678", role: "customer" });
@@ -180,4 +178,28 @@ test("an order that chose a transfer at the door can't be delivered without sayi
   await expect(asAdmin.mutation(api.admin.setStatus, { orderId, status: "delivered" })).rejects.toThrow("دفع إزاي");
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "delivered", paidBy: "cash" });
   expect((await read(orderId)).payment).toEqual({ timing: "door", method: "wallet", paidBy: "cash" });
+});
+
+test("analytics hears of each status once, under the customer, with nothing that says who or where they are", async () => {
+  const { t, asAdmin, asCustomer, customerId, addressId, report, milk, rings, burger } = await setup();
+  await asAdmin.mutation(api.payments.update, { limit: 60, wallet: { on: true, account: WALLET } });
+  const send = () =>
+    asCustomer.mutation(api.orders.place, {
+      addressId, note: "الدور التالت", expectedTotal: 82, payment: prepaid, key: "one",
+      items: [milk, rings].map((productId) => ({ productId, quantity: 1, selections: [] })),
+    });
+  const orderId = await send();
+  await send();
+  await asAdmin.mutation(api.admin.reviewTransfer, { orderId, arrived: 82, reportedAt: await report(orderId) });
+  await asAdmin.mutation(api.admin.removeShop, { orderId, shopId: burger });
+  await asAdmin.mutation(api.admin.setStatus, { orderId, status: "cancelled" });
+
+  const scheduled = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+  const sent = scheduled.flatMap(({ args: [args] }) => (args.distinctId === undefined ? [] : [args]));
+  expect(sent.map(({ distinctId, properties }) => [distinctId, JSON.parse(properties).status])).toEqual([
+    [customerId, "created"],
+    [customerId, "confirmed"],
+    [customerId, "cancelled"],
+  ]);
+  expect(JSON.stringify(sent)).not.toMatch(/سارة|مدير|01\d{9}|شارع|الدور/);
 });

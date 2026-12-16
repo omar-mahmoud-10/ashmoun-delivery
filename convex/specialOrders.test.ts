@@ -1,10 +1,8 @@
-import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
-import schema from "./schema";
 import { everyDay, h } from "./seed";
 import { seedTestCatalog } from "./test.catalog";
-import { modules } from "./test.setup";
+import { createTest } from "./test.setup";
 
 const NOON = Date.UTC(2026, 0, 14, 10);
 
@@ -12,7 +10,7 @@ beforeEach(() => vi.useFakeTimers({ now: NOON }));
 afterEach(() => vi.useRealTimers());
 
 async function setup() {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   await t.run(seedTestCatalog);
   const ids = await t.run(async (ctx) => {
     const customerId = await ctx.db.insert("users", { name: "سارة", phone: "01012345678", role: "customer" });

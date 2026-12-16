@@ -1,7 +1,9 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
+import type { WithoutSystemFields } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { captureSpecialOrderStatus } from "./lib/analytics";
 import { readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { isShopOpen } from "./lib/hours";
@@ -91,7 +93,7 @@ export const place = mutation({
     const now = Date.now();
     if (settings === null || !isShopOpen(settings, now)) throw new ConvexError("الطلبات الخاصة مقفولة دلوقتي");
 
-    const orderId = await ctx.db.insert("specialOrders", {
+    const order = {
       userId: user._id,
       customerName: user.name,
       customerPhone: user.phone ?? "",
@@ -99,7 +101,9 @@ export const place = mutation({
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
       placeKey: key,
-    });
+    } satisfies WithoutSystemFields<Doc<"specialOrders">>;
+    const orderId = await ctx.db.insert("specialOrders", order);
+    await captureSpecialOrderStatus(ctx, { ...order, _id: orderId });
     await addMessages(ctx, { _id: orderId, status: "created" }, { from: "customer", by: user._id }, messages);
     await notify(ctx, orderId, "staff", `طلب خاص جديد: ${messagesSnippet(messages)}`);
     return orderId;

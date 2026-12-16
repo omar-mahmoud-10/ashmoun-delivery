@@ -1,12 +1,10 @@
-import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api } from "./_generated/api";
-import schema from "./schema";
 import { seedTestCatalog } from "./test.catalog";
-import { modules } from "./test.setup";
+import { createTest } from "./test.setup";
 
 test("order again uses today's prices and options and leaves out a sold-out dish", async () => {
-  const t = convexTest(schema, modules);
+  const t = createTest();
   await t.run(seedTestCatalog);
   const { userId, orderId } = await t.run(async (ctx) => {
     const userId = await ctx.db.insert("users", { name: "سارة", phone: "01012345678" });
