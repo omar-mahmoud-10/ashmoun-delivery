@@ -3,6 +3,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useCart } from "./cart";
 
 vi.mock("@/lib/haptics", () => ({ haptics: {} }));
+vi.mock("@/lib/toast", () => ({ showToast: () => {} }));
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} },
 }));

@@ -13,6 +13,7 @@ import { AppText } from "./app-text";
 import { Button } from "./button";
 import { canPickOnMap, PinPicker, PinPreview, type Point } from "./pin-map";
 import { Sheet } from "./sheet";
+import { FadeInView } from "./skeleton";
 import { TextField } from "./text-field";
 
 type LocationState =
@@ -26,12 +27,13 @@ type LocationState =
 type Props = {
   title: string;
   address?: Doc<"addresses">;
+  fadeIn?: boolean;
   submitLabel: string;
   onSaved: (addressId: Id<"addresses">) => void;
   onDelete?: () => void;
 };
 
-export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: Props) {
+export function AddressForm({ title, address, fadeIn = false, submitLabel, onSaved, onDelete }: Props) {
   const create = useMutation(api.addresses.create);
   const update = useMutation(api.addresses.update);
   const [street, setStreet] = useState(address?.street ?? "");
@@ -91,9 +93,9 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
   return (
     <Sheet
       footer={
-        <>
+        <FadeInView when={fadeIn} style={styles.footer}>
           {error ? <AppText tone="danger">{error}</AppText> : null}
-          <Button label={submitLabel} loading={saving} onPress={save} />
+          <Button label={submitLabel} busy={saving && "بنحفظ العنوان"} onPress={save} />
           {onDelete ? (
             <Pressable accessibilityRole="button" onPress={onDelete} disabled={saving} style={styles.delete}>
               <AppText variant="caption" tone="dangerInk">
@@ -101,35 +103,37 @@ export function AddressForm({ title, address, submitLabel, onSaved, onDelete }: 
               </AppText>
             </Pressable>
           ) : null}
-        </>
+        </FadeInView>
       }>
       <View>
         <AppText variant="title">{title}</AppText>
         <AppText tone="muted">{DELIVERY_AREA}</AppText>
       </View>
-      <TextField
-        label="العنوان"
-        placeholder="مثلاً: آخر شارع المدرسة، قدام جامع النور، الدور التاني"
-        value={street}
-        onChangeText={(text) => {
-          setStreet(text);
-          setError(null);
-        }}
-        maxLength={300}
-        multiline
-      />
-      {savedOutside && location.kind === "none" ? (
-        <AppText variant="caption" tone="dangerInk">
-          المكان القديم بره منطقة التوصيل، حدده تاني أو اكتفي بالوصف
-        </AppText>
-      ) : null}
-      {!canPickOnMap ? (
-        <LocationButton state={location} onPress={() => void locate()} />
-      ) : point ? (
-        <PinPreview point={point} onPress={pick} />
-      ) : (
-        <MapButton onPress={pick} />
-      )}
+      <FadeInView when={fadeIn} style={styles.fields}>
+        <TextField
+          label="العنوان"
+          placeholder="مثلاً: آخر شارع المدرسة، قدام جامع النور، الدور التاني"
+          value={street}
+          onChangeText={(text) => {
+            setStreet(text);
+            setError(null);
+          }}
+          maxLength={300}
+          multiline
+        />
+        {savedOutside && location.kind === "none" ? (
+          <AppText variant="caption" tone="dangerInk">
+            المكان القديم بره منطقة التوصيل، حدده تاني أو اكتفي بالوصف
+          </AppText>
+        ) : null}
+        {!canPickOnMap ? (
+          <LocationButton state={location} onPress={() => void locate()} />
+        ) : point ? (
+          <PinPreview point={point} onPress={pick} />
+        ) : (
+          <MapButton onPress={pick} />
+        )}
+      </FadeInView>
       {picking ? (
         <PinPicker
           initial={point}
@@ -218,6 +222,8 @@ function LocationButton({ state, onPress }: { state: LocationState; onPress: () 
 }
 
 const styles = StyleSheet.create({
+  fields: { gap: space.xl },
+  footer: { gap: space.sm },
   locate: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.md },
   locateIdle: { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.primary, backgroundColor: colors.surface },
   locateDone: { backgroundColor: colors.successSoft },

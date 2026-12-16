@@ -4,5 +4,6 @@ import { toLatinDigits } from "@/convex/lib/phone";
 export function cleanNumber(text: string) {
   return toLatinDigits(text)
     .replace(/[٫,]/g, ".")
-    .replace(/[^\d.]/g, "");
+    .replace(/[−–]/g, "-")
+    .replace(/[^\d.-]/g, "");
 }

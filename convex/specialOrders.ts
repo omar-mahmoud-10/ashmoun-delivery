@@ -1,10 +1,11 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { readDelivery } from "./lib/delivery";
 import { OUTSIDE_DELIVERY_AREA, pinnedOutside } from "./lib/deliveryArea";
 import { isShopOpen } from "./lib/hours";
+import { closeOrderKey, requireOpenKey } from "./lib/orderKeys";
 import { canCustomerCancel } from "./lib/orderStatus";
 import { requireUser } from "./lib/session";
 import {
@@ -50,10 +51,38 @@ export const generateUploadUrl = mutation({
   },
 });
 
-export const place = mutation({
-  args: { addressId: v.id("addresses"), messages: v.array(messageContent) },
-  handler: async (ctx, { addressId, messages }) => {
+function placedWith(ctx: QueryCtx, userId: Id<"users">, key: string) {
+  return ctx.db
+    .query("specialOrders")
+    .withIndex("by_user_place_key", (q) => q.eq("userId", userId).eq("placeKey", key))
+    .first();
+}
+
+/** The request sent with `key`, for an app that never got the answer. Null means it never arrived, and is refused if it still does. */
+export const settle = mutation({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
     const user = await requireUser(ctx);
+    const order = await placedWith(ctx, user._id, key);
+    if (order === null) await closeOrderKey(ctx, user._id, key);
+    return order?._id ?? null;
+  },
+});
+
+export const place = mutation({
+  args: {
+    addressId: v.id("addresses"),
+    messages: v.array(messageContent),
+    /** One per request the customer means to send: sending it again returns the order it already placed. Missing from older app builds. */
+    key: v.optional(v.string()),
+  },
+  handler: async (ctx, { addressId, messages, key }) => {
+    const user = await requireUser(ctx);
+    if (key !== undefined) {
+      const existing = await placedWith(ctx, user._id, key);
+      if (existing !== null) return existing._id;
+      await requireOpenKey(ctx, user._id, key);
+    }
     if (!user.name) throw new ConvexError("اكتب اسمك الأول");
     const address = await deliveryAddress(ctx, user._id, addressId);
     if ((await readDelivery(ctx)).paused) throw new ConvexError("التوصيل واقف دلوقتي");
@@ -69,6 +98,7 @@ export const place = mutation({
       address,
       status: "created",
       history: [{ status: "created", at: now, by: user._id }],
+      placeKey: key,
     });
     await addMessages(ctx, { _id: orderId, status: "created" }, { from: "customer", by: user._id }, messages);
     await notify(ctx, orderId, "staff", `طلب خاص جديد: ${messagesSnippet(messages)}`);

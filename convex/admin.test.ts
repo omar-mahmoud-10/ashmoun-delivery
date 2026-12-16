@@ -90,7 +90,7 @@ test("removing a shop drops its items and recalculates the totals, but never the
   await expect(asAdmin.mutation(api.admin.removeShop, { orderId, shopId: market })).rejects.toThrow("آخر محل");
 });
 
-test("admin.orders lists active orders oldest first and finished ones separately", async () => {
+test("admin.orders lists active orders and finished ones separately", async () => {
   const { asAdmin, orderId } = await setup();
   expect((await asAdmin.query(api.admin.orders, { view: "active" })).map((o) => o._id)).toEqual([orderId]);
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "cancelled" });
@@ -113,22 +113,22 @@ test("a device's push token belongs to whoever signed in last, and is dropped on
   await expect(asCustomer.mutation(api.users.savePushToken, { token: "garbage" })).rejects.toThrow();
 });
 
-test("pushes announce the status that triggered them and forget unregistered devices", async () => {
+test("pushes announce the status that triggered them and forget devices reported gone at once or in a receipt", async () => {
   vi.useFakeTimers();
   const { t, asCustomer, asAdmin, orderId, driverId } = await setup();
-  await asCustomer.mutation(api.users.savePushToken, { token: "ExponentPushToken[live]" });
-  await asCustomer.mutation(api.users.savePushToken, { token: "ExponentPushToken[gone]" });
+  for (const device of ["live", "gone", "goneLater"]) {
+    await asCustomer.mutation(api.users.savePushToken, { token: `ExponentPushToken[${device}]` });
+  }
+  const gone = { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } };
   const bodies: string[] = [];
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+    if (url.endsWith("/getReceipts")) {
+      const { ids }: { ids: string[] } = JSON.parse(init.body);
+      return Response.json({ data: Object.fromEntries(ids.map((id) => [id, id.endsWith("[goneLater]") ? gone : { status: "ok" }])) });
+    }
     const messages: { to: string; body: string }[] = JSON.parse(init.body);
     bodies.push(...messages.filter((m) => m.to.endsWith("[live]")).map((m) => m.body));
-    return new Response(
-      JSON.stringify({
-        data: messages.map((m) =>
-          m.to.endsWith("[gone]") ? { status: "error", message: "gone", details: { error: "DeviceNotRegistered" } } : { status: "ok" },
-        ),
-      }),
-    );
+    return Response.json({ data: messages.map(({ to }) => (to.endsWith("[gone]") ? gone : { status: "ok", id: to })) });
   });
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "confirmed" });
   await asAdmin.mutation(api.admin.setStatus, { orderId, status: "with_driver", driverId });
@@ -141,8 +141,38 @@ test("pushes announce the status that triggered them and forget unregistered dev
   vi.useRealTimers();
 });
 
+test("a new order is pushed to admins only, and opens the admin page", async () => {
+  vi.useFakeTimers();
+  const { t, asCustomer, asAdmin, addressId, milk, milkTotal } = await setup();
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  await asCustomer.mutation(api.users.savePushToken, { token: "ExponentPushToken[customer]" });
+  await asAdmin.mutation(api.users.savePushToken, { token: "ExponentPushToken[admin]" });
+  const sent: { to: string; data: Record<string, string> }[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
+    sent.push(...JSON.parse(init.body));
+    return new Response(JSON.stringify({ data: sent.map(() => ({ status: "ok" })) }));
+  });
+  const items = [{ productId: milk, quantity: 1, selections: [] }];
+  const adminOrderId = await asCustomer.mutation(api.orders.place, { addressId, note: "", items, expectedTotal: milkTotal });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(sent.map(({ to, data }) => ({ to, data }))).toEqual([{ to: "ExponentPushToken[admin]", data: { adminOrderId } }]);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("a driver phone can only be added once", async () => {
   const { asAdmin } = await setup();
   await asAdmin.mutation(api.admin.addDriver, { name: "كريم", phone: "01234567890" });
   await expect(asAdmin.mutation(api.admin.addDriver, { name: "كريم تاني", phone: "+20 123 456 7890" })).rejects.toThrow("قبل كده");
+});
+
+test("correcting a driver's number reaches the order being delivered, and can't take another driver's number", async () => {
+  const { t, asAdmin, asCustomer, orderId, driverId } = await setup();
+  const otherPhone = await t.run(async (ctx) => (await ctx.db.query("drivers").collect()).find((d) => d._id !== driverId)!.phone);
+  await asAdmin.mutation(api.admin.setStatus, { orderId, status: "confirmed" });
+  await asAdmin.mutation(api.admin.setStatus, { orderId, status: "with_driver", driverId });
+  await asAdmin.mutation(api.admin.updateDriver, { driverId, name: "محمود حسن علي", phone: "01200000000" });
+  const order = await asCustomer.query(api.orders.get, { orderId });
+  expect(order?.driver).toEqual({ name: "محمود حسن علي", phone: "01200000000" });
+  await expect(asAdmin.mutation(api.admin.updateDriver, { driverId, name: "محمود", phone: otherPhone })).rejects.toThrow("فيه مندوب بالرقم ده");
 });

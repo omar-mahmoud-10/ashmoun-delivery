@@ -71,7 +71,7 @@ export function BannerEditor({ banner, index, count, shops, sections }: Props) {
         />
       ) : null}
       <View style={styles.footer}>
-        <ToggleRow label="ظاهر في الرئيسية" value={banner.visible} onValueChange={(visible) => save(update({ bannerId, visible }))} />
+        <ToggleRow label={banner.visible ? "ظاهر في الرئيسية" : "مخفي من الرئيسية"} value={banner.visible} onValueChange={(visible) => save(update({ bannerId, visible }))} />
         <RowActions
           name={name}
           first={index === 0}

@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useCart } from "./cart";
+import { cartIsWaiting, goesOverLimit, OVER_LIMIT, useCart } from "./cart";
 import { errorMessage } from "./errors";
 import { haptics } from "./haptics";
 import { showToast } from "./toast";
@@ -38,7 +38,7 @@ export function useOrderAgain() {
   const [pendingId, setPendingId] = useState<Id<"orders"> | null>(null);
 
   async function orderAgain(orderId: Id<"orders">) {
-    if (pendingId !== null) return;
+    if (pendingId !== null || cartIsWaiting()) return;
     setPendingId(orderId);
     try {
       const { lines, leftOut, changed = [], hadNotes }: Reorder = await convex.query(api.reorder.lines, { orderId });
@@ -49,10 +49,16 @@ export function useOrderAgain() {
         return;
       }
       haptics.tap();
+      const overLimit = lines.some(goesOverLimit);
       for (const line of lines) useCart.getState().add(line);
       router.push("/cart");
       showToast({
-        message: ["اتضاف للسلة", ...missing, ...(hadNotes ? ["اكتب ملاحظات الأصناف تاني لو محتاجها"] : [])].join(" · "),
+        message: [
+          "اتضاف للسلة",
+          ...(overLimit ? [OVER_LIMIT] : []),
+          ...missing,
+          ...(hadNotes ? ["اكتب ملاحظات الأصناف تاني لو محتاجها"] : []),
+        ].join(" · "),
         icon: "cart",
         action,
       });

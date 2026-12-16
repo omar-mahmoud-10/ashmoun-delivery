@@ -42,6 +42,16 @@ export function expectedArrival(order: {
   return confirmedAt === undefined ? null : confirmedAt + order.etaMinutes * 60_000;
 }
 
+export function staleStatusMessage(status: OrderStatus) {
+  return `الطلب بقى ${statusLabels[status]}، مينفعش تعمل كده دلوقتي`;
+}
+
+type Listed = { status: OrderStatus; _creationTime: number };
+
+export function newThenOldest(a: Listed, b: Listed) {
+  return Number(b.status === "created") - Number(a.status === "created") || a._creationTime - b._creationTime;
+}
+
 export const statusLabels: Record<OrderStatus, string> = {
   created: "تم الإنشاء",
   confirmed: "مؤكد",

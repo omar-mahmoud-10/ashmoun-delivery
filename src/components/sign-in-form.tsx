@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState, type ComponentRef, type PropsWithChildren } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import Animated, { css, Easing, FadeIn, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
+import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import Animated, { css, Easing, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
 import { normalizePhone, toLatinDigits } from "@/convex/lib/phone";
 import { errorMessage } from "@/lib/errors";
@@ -11,6 +11,7 @@ import { useNow } from "@/lib/use-now";
 import { colors, fonts, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
+import { Dots } from "./dots";
 import { Sheet } from "./sheet";
 import { TextField, webNoOutline } from "./text-field";
 
@@ -31,7 +32,7 @@ export function SignInForm({ ordering }: { ordering: boolean }) {
         ) : me?.name === "" ? (
           <NameForm ordering={ordering} />
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <Dots color={colors.primary} size={8} />
         )}
       </LayoutAnimationConfig>
     </Sheet>
@@ -167,7 +168,7 @@ function PhoneCodeForm({ ordering }: { ordering: boolean }) {
           />
         </View>
         {error ? <ErrorLine message={error} /> : null}
-        <Button label={reuse ? "كمل بالكود اللي وصلك" : "ابعتلي الكود"} loading={submitting} onPress={requestCode} />
+        <Button label={reuse ? "كمل بالكود اللي وصلك" : "ابعتلي الكود"} busy={submitting && "بنبعت الكود"} onPress={requestCode} />
       </StepView>
     );
   }
@@ -203,7 +204,7 @@ function PhoneCodeForm({ ordering }: { ordering: boolean }) {
           if (digits.length === CODE_LENGTH) void verify(step.phone, digits);
         }}
       />
-      {submitting ? <ActivityIndicator color={colors.primary} /> : null}
+      {submitting ? <Dots color={colors.primary} size={8} /> : null}
       {error ? <ErrorLine message={error} /> : null}
       {step.resent && !error ? (
         <AppText variant="caption" tone="muted" style={styles.center}>
@@ -240,7 +241,7 @@ function StepView({ step, back = false, children }: PropsWithChildren<{ step: nu
       </View>
       <Animated.View
         key={step}
-        entering={reduceMotion ? FadeIn.duration(200) : slide.duration(240).easing(easeOut)}
+        entering={reduceMotion ? undefined : slide.duration(240).easing(easeOut)}
         style={styles.form}>
         {children}
       </Animated.View>
@@ -348,7 +349,7 @@ function NameForm({ ordering }: { ordering: boolean }) {
         onSubmitEditing={submit}
       />
       {error ? <ErrorLine message={error} /> : null}
-      <Button label={ordering ? "كمل للعنوان" : "كمل"} loading={submitting} onPress={submit} />
+      <Button label={ordering ? "كمل للعنوان" : "كمل"} busy={submitting && "بنحفظ"} onPress={submit} />
     </StepView>
   );
 }

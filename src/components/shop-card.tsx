@@ -1,13 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useEtaMinutes } from "@/lib/eta";
 import { card, colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
-import { DishCard } from "./dish-card";
+import { DishCard, DishCardSkeleton } from "./dish-card";
 import { PhotoBox } from "./photo-box";
 import { ShopStatusPill, shopState } from "./shop-status";
+import { Skeleton, SkeletonLine } from "./skeleton";
 
 const MAX_DISHES = 6;
 
@@ -78,8 +79,28 @@ export function ShopCard({ shop, now, dishes = [] }: Props) {
   );
 }
 
+export function ShopCardSkeleton({ dishes = false, style }: { dishes?: boolean; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.card, styles.clipped, style]}>
+      <Skeleton height={dishes ? 100 : 150} radius={0} />
+      <View style={styles.body}>
+        <SkeletonLine variant="subtitle" width="50%" />
+        <SkeletonLine variant="caption" width="75%" />
+      </View>
+      {dishes ? (
+        <View style={styles.dishes}>
+          {[0, 1, 2].map((i) => (
+            <DishCardSkeleton key={i} style={styles.dish} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: card,
+  clipped: { overflow: "hidden" },
   pressed: { opacity: 0.9 },
   cover: {
     height: 150,

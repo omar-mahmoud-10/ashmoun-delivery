@@ -1,6 +1,8 @@
 import { Image } from "expo-image";
+import { useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors, radius } from "@/theme";
+import { Shimmer } from "./skeleton";
 
 type Props = {
   imageUrl?: string;
@@ -10,16 +12,22 @@ type Props = {
 };
 
 export function PhotoBox({ imageUrl, size, style }: Props) {
+  const [settledUrl, setSettledUrl] = useState<string>();
   return (
     <View style={[styles.box, size !== undefined && { width: size, height: size }, style]}>
       {imageUrl === undefined ? null : (
-        <Image
-          source={imageUrl}
-          contentFit="cover"
-          transition={150}
-          accessibilityIgnoresInvertColors
-          style={StyleSheet.absoluteFill}
-        />
+        <>
+          {settledUrl === imageUrl ? null : <Shimmer />}
+          <Image
+            source={imageUrl}
+            contentFit="cover"
+            transition={{ duration: 250, skipOnCacheHit: "memory" }}
+            onLoad={() => setSettledUrl(imageUrl)}
+            onError={() => setSettledUrl(imageUrl)}
+            accessibilityIgnoresInvertColors
+            style={StyleSheet.absoluteFill}
+          />
+        </>
       )}
     </View>
   );

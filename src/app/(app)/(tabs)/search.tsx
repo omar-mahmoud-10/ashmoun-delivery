@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useConvexConnectionState, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from "react";
@@ -15,7 +15,7 @@ import { DishAction, priceLabel } from "@/components/dish-card";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
 import { ShopStatusPill } from "@/components/shop-status";
-import { Skeleton } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonRow, useWaited } from "@/components/skeleton";
 import { useEtaMinutes } from "@/lib/eta";
 import { addDraftText } from "@/lib/special-draft";
 import { useSpecialClosed } from "@/lib/special-orders";
@@ -35,8 +35,6 @@ export default function Search() {
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const results = useQuery(api.catalog.search, term === "" ? "skip" : { text: term });
   const [shown, setShown] = useState<{ term: string; groups: Group[] }>();
-  const connection = useConvexConnectionState();
-  const offline = !connection.isWebSocketConnected && connection.connectionRetries > 0;
   const typing = query.trim() !== "";
   if (!typing && shown !== undefined) setShown(undefined);
   if (typing && results !== undefined && results !== shown?.groups) setShown({ term, groups: results });
@@ -72,15 +70,11 @@ export default function Search() {
       {!typing ? (
         <CategoryGrid />
       ) : shown === undefined ? (
-        offline ? (
-          <Offline />
-        ) : (
-          <ResultsSkeleton />
-        )
+        <ResultsSkeleton />
       ) : (
-        <View style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
+        <FadeInView when style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
           <Results term={shown.term} groups={shown.groups} onClear={() => changeQuery("")} />
-        </View>
+        </FadeInView>
       )}
       <CartBar />
     </View>
@@ -89,22 +83,20 @@ export default function Search() {
 
 function ResultsSkeleton() {
   return (
-    <View style={styles.list} aria-busy>
+    <Placeholder style={styles.list}>
       {[0, 1].map((i) => (
-        <Skeleton key={i} height={200} radius={radius.lg} />
+        <View key={i} style={styles.box}>
+          <View style={styles.skeletonRow}>
+            <SkeletonRow mark={48} />
+          </View>
+          {[0, 1].map((j) => (
+            <View key={j} style={[styles.skeletonRow, styles.dishLine]}>
+              <SkeletonRow mark={56} />
+            </View>
+          ))}
+        </View>
       ))}
-    </View>
-  );
-}
-
-function Offline() {
-  return (
-    <View style={styles.empty}>
-      <Ionicons name="cloud-offline-outline" size={40} color={colors.muted} />
-      <AppText tone="muted" style={styles.emptyText}>
-        مفيش إنترنت، هنكمل البحث أول ما النت يرجع
-      </AppText>
-    </View>
+    </Placeholder>
   );
 }
 
@@ -257,38 +249,51 @@ function Highlighted({ text, term, ...props }: HighlightedProps) {
 
 function CategoryGrid() {
   const categories = useQuery(api.catalog.categories);
+  const waited = useWaited(categories === undefined);
 
   if (categories === undefined) {
     return (
-      <View style={[styles.list, styles.skeletonGrid]}>
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} width="48%" height={140} radius={radius.lg} />
-        ))}
+      <View style={styles.list}>
+        <AppText variant="title">الأقسام</AppText>
+        <Placeholder style={styles.tiles}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={styles.row}>
+              {[0, 1].map((j) => (
+                <View key={j} style={styles.tile}>
+                  <Skeleton height={110} radius={radius.lg} />
+                  <SkeletonLine variant="subtitle" width="55%" />
+                </View>
+              ))}
+            </View>
+          ))}
+        </Placeholder>
       </View>
     );
   }
 
   return (
-    <FlatList
-      data={categories}
-      numColumns={2}
-      keyExtractor={(c) => c._id}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.list}
-      columnWrapperStyle={styles.row}
-      ListHeaderComponent={<AppText variant="title">الأقسام</AppText>}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push({ pathname: "/category/[id]", params: { id: item._id } })}
-          style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-          <PhotoBox imageUrl={item.imageUrl} style={styles.tilePhoto} />
-          <AppText variant="subtitle" numberOfLines={1}>
-            {item.name}
-          </AppText>
-        </Pressable>
-      )}
-    />
+    <FadeInView when={waited}>
+      <FlatList
+        data={categories}
+        numColumns={2}
+        keyExtractor={(c) => c._id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
+        columnWrapperStyle={styles.row}
+        ListHeaderComponent={<AppText variant="title">الأقسام</AppText>}
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: "/category/[id]", params: { id: item._id } })}
+            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+            <PhotoBox imageUrl={item.imageUrl} style={styles.tilePhoto} />
+            <AppText variant="subtitle" numberOfLines={1}>
+              {item.name}
+            </AppText>
+          </Pressable>
+        )}
+      />
+    </FadeInView>
   );
 }
 
@@ -297,7 +302,9 @@ const styles = StyleSheet.create({
   searchRow: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs },
   list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.md },
   row: { flexDirection: "row", gap: space.md },
-  skeletonGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  tiles: { gap: space.md },
+  skeletonRow: { padding: space.md },
+  dishLine: { borderTopWidth: 1, borderTopColor: colors.border },
   tile: { flex: 1, gap: space.xs },
   tilePhoto: { height: 110, borderRadius: radius.lg },
   pressed: { opacity: 0.85 },
