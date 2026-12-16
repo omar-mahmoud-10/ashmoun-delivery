@@ -7,8 +7,9 @@ import { AppText } from "@/components/app-text";
 import { LinkRow } from "@/components/link-row";
 import { SignedOut } from "@/components/signed-out";
 import { SupportRows } from "@/components/support-rows";
-import { SUPPORT_PHONE } from "@/constants";
+import { DELETE_ACCOUNT_URL, PRIVACY_URL, SUPPORT_PHONE } from "@/constants";
 import { useCart } from "@/lib/cart";
+import { openPage } from "@/lib/links";
 import { useSignOut } from "@/lib/push";
 import { clearDrafts } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
@@ -35,6 +36,7 @@ export default function Profile() {
     <View style={styles.group}>
       {SUPPORT_PHONE ? <SupportRows /> : null}
       <LinkRow icon="information-circle" title="عن توصيل بركة السبع" onPress={() => router.push("/about")} />
+      <LinkRow icon="shield-checkmark" title="سياسة الخصوصية" onPress={() => openPage(PRIVACY_URL)} />
     </View>
   );
 
@@ -94,6 +96,7 @@ export default function Profile() {
       ) : null}
       <View style={styles.group}>
         <LinkRow icon="log-out" title="تسجيل الخروج" danger onPress={() => void onSignOut()} />
+        <LinkRow icon="trash" title="حذف الحساب" danger onPress={() => openPage(DELETE_ACCOUNT_URL)} />
       </View>
     </ScrollView>
   );
