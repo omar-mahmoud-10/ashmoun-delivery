@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { OrderCheck } from "@/components/order-check";
 import { sheetOptions } from "@/components/sheet";
+import { SUPPORT_PHONE } from "@/constants";
 import { usePushNotifications } from "@/lib/push";
 import { stackScreenOptions } from "@/theme";
 
@@ -31,6 +32,9 @@ export default function AppLayout() {
         <Stack.Screen name="product/[id]" options={sheetOptions} />
         <Stack.Screen name="sign-in" options={sheetOptions} />
         <Stack.Screen name="checkout-note" options={sheetOptions} />
+        <Stack.Protected guard={SUPPORT_PHONE !== ""}>
+          <Stack.Screen name="help" options={sheetOptions} />
+        </Stack.Protected>
         <Stack.Protected guard={isAuthenticated}>
           <Stack.Screen name="addresses" options={sheetOptions} />
           <Stack.Screen name="address-new" options={sheetOptions} />

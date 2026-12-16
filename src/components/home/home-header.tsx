@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
-import { DELIVERY_CITY } from "@/constants";
+import { DELIVERY_CITY, SUPPORT_PHONE } from "@/constants";
 import { colors, fonts, radius, space } from "@/theme";
 
 export function HomeStatusBar() {
@@ -35,22 +35,33 @@ export function HomeHeader() {
     <View>
       <View style={styles.overscroll} />
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole={isAuthenticated ? "button" : "text"}
-          accessibilityHint={isAuthenticated ? "يفتح عناوينك" : undefined}
-          disabled={!isAuthenticated}
-          onPress={() => router.push("/addresses")}
-          style={({ pressed }) => [styles.address, pressed && styles.pressed]}>
-          <AppText variant="caption" tone="onPrimary" style={styles.label}>
-            {label}
-          </AppText>
-          <View style={styles.placeRow}>
-            <AppText tone="onPrimary" numberOfLines={1} style={styles.place}>
-              {place}
+        <View style={styles.topRow}>
+          <Pressable
+            accessibilityRole={isAuthenticated ? "button" : "text"}
+            accessibilityHint={isAuthenticated ? "يفتح عناوينك" : undefined}
+            disabled={!isAuthenticated}
+            onPress={() => router.push("/addresses")}
+            style={({ pressed }) => [styles.address, pressed && styles.pressed]}>
+            <AppText variant="caption" tone="onPrimary" style={styles.label}>
+              {label}
             </AppText>
-            {isAuthenticated ? <Ionicons name="chevron-down" size={16} color={colors.onPrimary} /> : null}
-          </View>
-        </Pressable>
+            <View style={styles.placeRow}>
+              <AppText tone="onPrimary" numberOfLines={1} style={styles.place}>
+                {place}
+              </AppText>
+              {isAuthenticated ? <Ionicons name="chevron-down" size={16} color={colors.onPrimary} /> : null}
+            </View>
+          </Pressable>
+          {SUPPORT_PHONE ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="محتاج مساعدة؟"
+              onPress={() => router.push("/help")}
+              style={({ pressed }) => [styles.help, pressed && styles.pressed]}>
+              <Ionicons name="headset" size={22} color={colors.primary} />
+            </Pressable>
+          ) : null}
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="دور على أكلة أو محل"
@@ -124,7 +135,16 @@ const styles = StyleSheet.create({
   statusBar: { backgroundColor: colors.primary },
   overscroll: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 1000, backgroundColor: colors.primary },
   header: { backgroundColor: colors.primary, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, gap: space.sm },
-  address: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start", maxWidth: "100%" },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+  address: { minHeight: 44, justifyContent: "center", flexShrink: 1 },
+  help: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
   label: { fontSize: 12, lineHeight: 16, opacity: 0.82 },
   placeRow: { flexDirection: "row", alignItems: "center", gap: space.xs },
   place: { flexShrink: 1, fontFamily: fonts.bold },
