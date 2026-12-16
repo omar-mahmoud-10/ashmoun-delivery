@@ -3,7 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useRef, useState, type ComponentRef } from "react";
-import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
@@ -30,9 +30,10 @@ import { ReceivingAccount } from "@/components/receiving-account";
 import { SignedOut } from "@/components/signed-out";
 import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonRow, useWaited } from "@/components/skeleton";
 import { StarRating } from "@/components/star-rating";
+import { SupportRows } from "@/components/support-rows";
 import { TransferCard } from "@/components/transfer-card";
 import { Unavailable } from "@/components/unavailable";
-import { SUPPORT_WHATSAPP } from "@/constants";
+import { SUPPORT_PHONE } from "@/constants";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
 import { arrivalLabel, isLate } from "@/lib/eta";
@@ -111,10 +112,6 @@ function helpTitle(order: Order, now: number) {
   }
   if (confirmIsSlow(order, now)) return "التأكيد اتأخر؟";
   return status === "confirmed" || status === "with_driver" ? "محتاج تغير حاجة في الطلب؟" : null;
-}
-
-function supportLink(order: Order) {
-  return `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`طلب ${orderCode(order._id)} من ${shopNames(order.shops)}`)}`;
 }
 
 function backTo(accounts: ArrivedMoney[]) {
@@ -447,20 +444,13 @@ export default function OrderTracking() {
             </View>
           </View>
 
-          {SUPPORT_WHATSAPP && help ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(supportLink(order))}
-              style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}>
-              <Ionicons name="logo-whatsapp" size={20} color={colors.primary} />
-              <View style={styles.grow}>
-                <AppText variant="subtitle">{help}</AppText>
-                <AppText variant="caption" tone="muted">
-                  كلمنا واتساب وهنساعدك
-                </AppText>
-              </View>
-              <Ionicons name="chevron-back" size={18} color={colors.faint} />
-            </Pressable>
+          {SUPPORT_PHONE && help ? (
+            <View style={styles.help}>
+              <AppText variant="subtitle" style={styles.helpTitle}>
+                {help}
+              </AppText>
+              <SupportRows message={`طلب ${orderCode(order._id)} من ${shopNames(order.shops)}`} />
+            </View>
           ) : null}
 
           {canCustomerCancel(order.status) ? (
@@ -533,6 +523,8 @@ const styles = StyleSheet.create({
   heroNoteLate: { opacity: 1, fontFamily: fonts.bold },
   body: { padding: space.lg, gap: space.md },
   card: { gap: space.sm, padding: space.lg, ...card },
+  help: { ...card, overflow: "hidden", paddingBottom: space.sm },
+  helpTitle: { paddingHorizontal: space.lg, paddingTop: space.lg },
   center: { alignItems: "center" },
   centerText: { textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: space.md },

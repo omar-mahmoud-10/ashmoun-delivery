@@ -1,16 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { router } from "expo-router";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
+import { LinkRow } from "@/components/link-row";
 import { SignedOut } from "@/components/signed-out";
-import { SUPPORT_WHATSAPP } from "@/constants";
+import { SupportRows } from "@/components/support-rows";
+import { SUPPORT_PHONE } from "@/constants";
 import { useCart } from "@/lib/cart";
 import { useSignOut } from "@/lib/push";
 import { clearDrafts } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
-import { card, colors, radius, space, type IconName } from "@/theme";
+import { card, colors, space } from "@/theme";
 
 export default function Profile() {
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -31,15 +33,8 @@ export default function Profile() {
 
   const help = (
     <View style={styles.group}>
-      {SUPPORT_WHATSAPP ? (
-        <Row
-          icon="logo-whatsapp"
-          title="كلمنا واتساب"
-          subtitle="مشكلة في طلب؟ بنرد بسرعة"
-          onPress={() => void Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}`)}
-        />
-      ) : null}
-      <Row icon="information-circle" title="عن توصيل بركة السبع" onPress={() => router.push("/about")} />
+      {SUPPORT_PHONE ? <SupportRows /> : null}
+      <LinkRow icon="information-circle" title="عن توصيل بركة السبع" onPress={() => router.push("/about")} />
     </View>
   );
 
@@ -78,55 +73,29 @@ export default function Profile() {
 
       {me?.name === "" ? (
         <View style={styles.group}>
-          <Row icon="person" title="اكتب اسمك" subtitle="عشان المندوب يعرف يسأل عليك" onPress={() => router.push("/sign-in")} />
+          <LinkRow icon="person" title="اكتب اسمك" subtitle="عشان المندوب يعرف يسأل عليك" onPress={() => router.push("/sign-in")} />
         </View>
       ) : null}
 
       <View style={styles.group}>
-        <Row
+        <LinkRow
           icon="location"
           title="عناويني"
           subtitle={addresses?.length ? addresses.map((a) => a.street).join(" · ") : undefined}
           onPress={() => router.push("/addresses")}
         />
-        <Row icon="receipt" title="طلباتي" onPress={() => router.navigate("/orders")} />
+        <LinkRow icon="receipt" title="طلباتي" onPress={() => router.navigate("/orders")} />
       </View>
       {help}
       {me?.isAdmin ? (
         <View style={styles.group}>
-          <Row icon="construct" title="لوحة التحكم" subtitle="بتظهر للأدمن بس" onPress={() => router.push("/admin")} />
+          <LinkRow icon="construct" title="لوحة التحكم" subtitle="بتظهر للأدمن بس" onPress={() => router.push("/admin")} />
         </View>
       ) : null}
       <View style={styles.group}>
-        <Row icon="log-out" title="تسجيل الخروج" danger onPress={() => void onSignOut()} />
+        <LinkRow icon="log-out" title="تسجيل الخروج" danger onPress={() => void onSignOut()} />
       </View>
     </ScrollView>
-  );
-}
-
-type RowProps = { icon: IconName; title: string; subtitle?: string; danger?: boolean; onPress: () => void };
-
-function Row({ icon, title, subtitle, danger = false, onPress }: RowProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
-        <Ionicons name={icon} size={20} color={danger ? colors.dangerInk : colors.primary} />
-      </View>
-      <View style={styles.flex}>
-        <AppText variant="subtitle" tone={danger ? "dangerInk" : "ink"}>
-          {title}
-        </AppText>
-        {subtitle ? (
-          <AppText variant="caption" tone="muted" numberOfLines={1}>
-            {subtitle}
-          </AppText>
-        ) : null}
-      </View>
-      {danger ? null : <Ionicons name="chevron-back" size={18} color={colors.faint} />}
-    </Pressable>
   );
 }
 
@@ -146,15 +115,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   group: { ...card, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  pressed: { backgroundColor: colors.background },
-  rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primarySoft,
-  },
-  rowIconDanger: { backgroundColor: colors.dangerSoft },
 });
