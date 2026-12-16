@@ -1,12 +1,27 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useConvexAuth, useQuery } from "convex/react";
 import { router, Stack } from "expo-router";
-import { Pressable, StyleSheet } from "react-native";
+import type { PropsWithChildren } from "react";
+import { ActivityIndicator, Pressable, StyleSheet } from "react-native";
+import { api } from "@/convex/_generated/api";
 import { sheetOptions } from "@/components/sheet";
+import { SignedOut } from "@/components/signed-out";
+import { Unavailable } from "@/components/unavailable";
 import { colors, space, stackScreenOptions } from "@/theme";
+
+function AdminOnly({ children }: PropsWithChildren) {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
+  if (!isLoading && !isAuthenticated) {
+    return <SignedOut icon="lock-closed" title="سجل الدخول عشان تفتح لوحة التحكم" message="الصفحة دي للأدمن بس، وهترجعلها بعد ما تدخل." />;
+  }
+  if (me === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  return me?.isAdmin ? children : <Unavailable message="الصفحة دي للأدمن بس" />;
+}
 
 export default function AdminLayout() {
   return (
-    <Stack screenOptions={stackScreenOptions}>
+    <Stack screenOptions={stackScreenOptions} screenLayout={({ children }) => <AdminOnly>{children}</AdminOnly>}>
       <Stack.Screen
         name="index"
         options={{
@@ -40,4 +55,5 @@ export default function AdminLayout() {
 
 const styles = StyleSheet.create({
   back: { padding: space.sm },
+  loading: { marginTop: space.xxl },
 });

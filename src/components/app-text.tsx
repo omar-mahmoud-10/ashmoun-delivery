@@ -4,7 +4,7 @@ import { colors, fonts } from "@/theme";
 // Strings with only digits or emoji would otherwise resolve to LTR on web (dir="auto").
 const styles = StyleSheet.create({ base: { writingDirection: "rtl" } });
 
-const variants = StyleSheet.create({
+export const textVariants = StyleSheet.create({
   display: { fontFamily: fonts.black, fontSize: 28, lineHeight: 42 },
   title: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 32 },
   subtitle: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 26 },
@@ -13,7 +13,7 @@ const variants = StyleSheet.create({
 });
 
 type Props = TextProps & {
-  variant?: keyof typeof variants;
+  variant?: keyof typeof textVariants;
   tone?:
     | "ink"
     | "muted"
@@ -38,7 +38,7 @@ export function AppText({ variant = "body", tone = "ink", style, ...props }: Pro
   return (
     <Text
       {...props}
-      style={[styles.base, variants[variant], { color: colors[tone] }, style, enlarged && naturalLine]}
+      style={[styles.base, textVariants[variant], { color: colors[tone] }, style, enlarged && naturalLine]}
     />
   );
 }

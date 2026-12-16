@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "493519913573",
+    "project_id": "ashmoun-delivery-b6e95",
+    "storage_bucket": "ashmoun-delivery-b6e95.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:493519913573:android:0d80d62d814a8dc2623c8c",
+        "android_client_info": {
+          "package_name": "com.mohamedsafty.ashmoundelivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgllfFKrPc977xlYO7IhLUzKboLa69oWU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

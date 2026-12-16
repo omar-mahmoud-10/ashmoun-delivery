@@ -218,7 +218,7 @@ function SenderForm({ ref, order, payment, reported, onDone, canGoBack, disabled
       {error ? <AppText tone="danger">{error}</AppText> : null}
       <Button
         label={payment.transfer.state === "sent" ? "احفظ التعديل" : arrivedTotal(payment) > 0 ? "حوّلت الباقي" : "حوّلت الفلوس"}
-        loading={sending}
+        busy={sending && "بنسجل التحويل"}
         disabled={disabled || sender.trim() === ""}
         onPress={() => void submit()}
       />

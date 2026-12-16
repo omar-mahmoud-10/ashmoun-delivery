@@ -2,8 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef, type Ref } from "react";
-import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import { MAX_TEXT } from "@/convex/lib/specialOrders";
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { MAX_PHOTOS, MAX_TEXT } from "@/convex/lib/specialOrders";
+import { Dots } from "@/components/dots";
 import { webNoOutline } from "@/components/text-field";
 import { offerSettings } from "@/lib/permissions";
 import { addPhotos, isEmptyDraft, pickPhotos, takePhoto, type Draft } from "@/lib/special-draft";
@@ -18,6 +19,7 @@ type Props = {
   onChange: (update: (draft: Draft) => Draft) => void;
   onSend: () => void;
   sending: boolean;
+  locked?: boolean;
   /** Whether it is still too early to send, for a draft that is ready. */
   loading?: boolean;
   /** How many more photos the draft can hold, counting those already in it. */
@@ -26,7 +28,7 @@ type Props = {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-export function Composer({ draft, onChange, onSend, sending, loading = false, photoLimit, withVoice = false, ref }: Props) {
+export function Composer({ draft, onChange, onSend, sending, locked = false, loading = false, photoLimit, withVoice = false, ref }: Props) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -35,10 +37,11 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
   const room = photoLimit - draft.photos.length;
 
   async function addFrom(source: () => Promise<LocalFile[]>) {
-    if (room <= 0) return showToast({ message: "وصلت لآخر عدد صور في الطلب", tone: "error" });
+    if (room <= 0) return showToast({ message: `وصلت لأقصى عدد، ${MAX_PHOTOS} صور`, tone: "error" });
     try {
       const photos = await source();
       if (photos.length > 0) onChange((latest) => addPhotos(latest, photos, photoLimit));
+      if (photos.length > room) showToast({ message: `أقصى عدد ${MAX_PHOTOS} صور، والباقي ماتضافش`, tone: "error" });
     } catch {
       showToast({ message: "مقدرناش نفتح الصور، حاول تاني", tone: "error" });
     }
@@ -141,6 +144,7 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
           onChangeText={(text) => onChange((latest) => ({ ...latest, text }))}
           maxLength={MAX_TEXT}
           multiline
+          editable={!locked}
           {...webRows}
           style={[styles.input, webNoOutline, webGrowWithText]}
         />
@@ -166,7 +170,7 @@ export function Composer({ draft, onChange, onSend, sending, loading = false, ph
               onSend();
             }}
             style={({ pressed }) => [styles.send, empty && styles.off, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
+            {busy ? <Dots color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
           </Pressable>
         )}
       </View>

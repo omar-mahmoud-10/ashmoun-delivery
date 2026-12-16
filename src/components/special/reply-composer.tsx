@@ -1,35 +1,39 @@
-import { useState } from "react";
 import type { MessageContent } from "@/convex/lib/specialOrders";
 import { errorMessage } from "@/lib/errors";
 import { haptics } from "@/lib/haptics";
-import { emptyDraft, useDraftUpload, withoutSent } from "@/lib/special-draft";
+import { emptyDraft, updateReplyDraft, useDraftUpload, useReplyDrafts, useReplySending, withoutSent } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
 import { Composer } from "./composer";
 
-type Props = { send: (messages: MessageContent[]) => Promise<unknown>; photoLimit: number; withVoice?: boolean };
+type Props = {
+  orderId: string;
+  send: (messages: MessageContent[]) => Promise<unknown>;
+  photoLimit: number;
+  withVoice?: boolean;
+};
 
-export function ReplyComposer({ send, photoLimit, withVoice }: Props) {
+export function ReplyComposer({ orderId, send, photoLimit, withVoice }: Props) {
   const upload = useDraftUpload();
-  const [draft, setDraft] = useState(emptyDraft);
-  const [sending, setSending] = useState(false);
+  const draft = useReplyDrafts((drafts) => drafts[orderId]) ?? emptyDraft;
+  const sending = useReplySending((orders) => orders[orderId]) ?? false;
 
   async function onSend() {
-    setSending(true);
+    useReplySending.setState({ [orderId]: true });
     try {
       await send(await upload(draft));
       haptics.tap();
-      setDraft((latest) => withoutSent(latest, draft));
+      updateReplyDraft(orderId, (latest) => withoutSent(latest, draft));
     } catch (e) {
       showToast({ message: errorMessage(e, "الرسالة ماوصلتش، ابعتها تاني"), tone: "error" });
     } finally {
-      setSending(false);
+      useReplySending.setState({ [orderId]: false });
     }
   }
 
   return (
     <Composer
       draft={draft}
-      onChange={setDraft}
+      onChange={(update) => updateReplyDraft(orderId, update)}
       onSend={() => void onSend()}
       sending={sending}
       photoLimit={photoLimit}

@@ -1,9 +1,11 @@
 import * as WebBrowser from "expo-web-browser";
-import { Linking, Share } from "react-native";
+import { Linking, Platform, Share } from "react-native";
 import { normalizePhone } from "@/convex/lib/phone";
 import { showToast } from "@/lib/toast";
 
 export function callPhone(phone: string, who: string) {
+  // A browser can't say whether anything handled the call, and most desktops do nothing.
+  if (Platform.OS === "web") showToast({ message: `رقم ${who} ${phone}`, icon: "call" });
   Linking.openURL(`tel:${phone}`).catch(() =>
     showToast({ message: `الجهاز ده مش بيدعم الاتصال، رقم ${who} ${phone}`, tone: "error" }),
   );

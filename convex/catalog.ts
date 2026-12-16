@@ -83,7 +83,8 @@ const DISHES_PER_SHOP = 3;
 
 /**
  * Shops whose name or description matches come first, then shops by their best-matching dish, each with up to
- * three dishes (available first) and the ids of the rest. Every word of the query must start a word of the result.
+ * three dishes (available first) and the ids of the rest. Every word of the query must start a word of the result,
+ * or of its category: those shops come last.
  */
 export const search = query({
   args: { text: v.string() },
@@ -91,7 +92,8 @@ export const search = query({
     const terms = searchTerms(text);
     if (terms.length === 0) return [];
     const searchQuery = terms.join(" ");
-    const [shops, products] = await Promise.all([
+    const nameMatches = ({ name }: { name: string }) => matchesAllTerms(searchText({ name, description: "" }), terms);
+    const [shops, products, categories] = await Promise.all([
       ctx.db
         .query("shops")
         .withSearchIndex("search", (q) => q.search("searchText", searchQuery))
@@ -100,9 +102,17 @@ export const search = query({
         .query("products")
         .withSearchIndex("search", (q) => q.search("searchText", searchQuery))
         .take(SEARCH_PRODUCTS),
+      ctx.db.query("categories").collect(),
     ]);
+    const categoryShops = await Promise.all(
+      categories.filter(nameMatches).map(({ _id }) =>
+        ctx.db
+          .query("shops")
+          .withIndex("by_category", (q) => q.eq("categoryId", _id))
+          .take(SEARCH_SHOPS),
+      ),
+    );
     const matches = (doc: { searchText?: string }) => matchesAllTerms(doc.searchText ?? "", terms);
-    const nameMatches = ({ name }: { name: string }) => matchesAllTerms(searchText({ name, description: "" }), terms);
     const score = (dish: Doc<"products">) => Number(dish.available) * 2 + Number(nameMatches(dish));
 
     const dishesByShop = new Map<Id<"shops">, Doc<"products">[]>();
@@ -110,6 +120,7 @@ export const search = query({
     for (const product of products.filter(matches)) {
       dishesByShop.set(product.shopId, [...(dishesByShop.get(product.shopId) ?? []), product]);
     }
+    for (const shop of categoryShops.flat()) if (!dishesByShop.has(shop._id)) dishesByShop.set(shop._id, []);
 
     const rank = ([shopId, dishes]: [Id<"shops">, Doc<"products">[]]) => {
       const shop = shops.find((s) => s._id === shopId);

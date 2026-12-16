@@ -2,14 +2,16 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { MAX_PHOTOS, priceTotal, specialOrderArrival } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { isActive } from "@/components/order-status";
+import { FadeInView, useWaited } from "@/components/skeleton";
 import { ChatScreen } from "@/components/special/chat-screen";
+import { ChatSkeleton } from "@/components/special/chat-skeleton";
 import { ReplyComposer } from "@/components/special/reply-composer";
 import { StaffStatusPill } from "@/components/special/special-status";
 import { Thread } from "@/components/special/thread";
@@ -30,24 +32,29 @@ export default function AdminSpecialOrder() {
   const order = useQuery(api.adminSpecialOrders.get, { orderId: id });
   const reply = useMutation(api.adminSpecialOrders.reply);
 
-  if (order === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  const waited = useWaited(order === undefined);
+
+  if (order === undefined) return <ChatSkeleton orderId={id} viewer="staff" />;
   if (order === null) return <Unavailable message="الطلب ده مش موجود" />;
 
   return (
-    <ChatScreen
-      ownMessages={order.messages.filter((message) => message.from === "staff").length}
-      bar={<StaffBar order={order} />}
-      footer={
-        isActive(order.status) ? (
-          <ReplyComposer send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
-        ) : (
-          <Rating rating={order.rating} status={order.status} />
-        )
-      }>
-      <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
-      <Details order={order} />
-      <Thread order={order} viewer="staff" />
-    </ChatScreen>
+    <FadeInView when={waited}>
+      <ChatScreen
+        ownMessages={order.messages.filter((message) => message.from === "staff").length}
+        otherMessages={order.messages.filter((message) => message.from === "customer").length}
+        bar={<StaffBar order={order} />}
+        footer={
+          isActive(order.status) ? (
+            <ReplyComposer orderId={order._id} send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
+          ) : (
+            <Rating rating={order.rating} status={order.status} />
+          )
+        }>
+        <Stack.Screen options={{ title: `طلب خاص ${orderCode(order._id)}` }} />
+        <Details order={order} />
+        <Thread order={order} viewer="staff" />
+      </ChatScreen>
+    </FadeInView>
   );
 }
 
@@ -63,10 +70,19 @@ function StaffBar({ order }: { order: SpecialOrderThread }) {
         <StaffStatusPill order={order} now={now} />
       </View>
       {order.price ? (
-        <AppText variant="caption">
-          {isActive(order.status) ? "المطلوب كاش" : "الإجمالي"} {formatPrice(priceTotal(order.price))}
-          {arrival === null ? "" : ` · ${arrivalLabel(arrival, now)}`}
-        </AppText>
+        <View style={styles.row}>
+          <AppText variant="caption" style={styles.grow}>
+            {isActive(order.status) ? "المطلوب كاش" : "الإجمالي"} {formatPrice(priceTotal(order.price))}
+            {arrival === null ? "" : ` · ${arrivalLabel(arrival, now)}`}
+          </AppText>
+          {order.status === "with_driver" ? (
+            <DetailLink
+              icon="pencil"
+              label="عدّل السعر"
+              onPress={() => router.push({ pathname: "/admin/special/[id]/price", params: { id: order._id } })}
+            />
+          ) : null}
+        </View>
       ) : null}
       <Actions order={order} />
     </>
@@ -76,7 +92,7 @@ function StaffBar({ order }: { order: SpecialOrderThread }) {
 type Ending = "delivered" | "returned" | "cancelled";
 
 const endings = {
-  delivered: { title: "الطلب اتسلم؟", message: "المندوب سلم الطلب وقبض الكاش.", confirmLabel: "تم التسليم" },
+  delivered: { title: "الطلب اتسلم؟", message: "المندوب سلم الطلب.", confirmLabel: "تم التسليم" },
   returned: { title: "الطلب رجع؟", message: "العميل ماستلمش الطلب.", confirmLabel: "مرتجع" },
   cancelled: { title: "تلغي الطلب؟", message: "العميل هيوصله إشعار بالإلغاء.", confirmLabel: "إلغاء الطلب" },
 } as const;
@@ -85,12 +101,15 @@ function Actions({ order }: { order: SpecialOrderThread }) {
   const finish = useMutation(api.adminSpecialOrders.finish);
   const [busy, setBusy] = useState<Ending | null>(null);
   const params = { id: order._id };
+  const total = order.price && priceTotal(order.price);
 
   async function end(status: Ending) {
-    if (!(await confirm(endings[status]))) return;
+    const question = endings[status];
+    const message = status === "delivered" && total !== undefined ? `المندوب سلم الطلب وقبض ${formatPrice(total)} كاش.` : question.message;
+    if (!(await confirm({ ...question, message }))) return;
     setBusy(status);
     try {
-      await finish({ orderId: order._id, status });
+      await finish({ orderId: order._id, status, total });
     } catch (e) {
       showToast({ message: errorMessage(e), tone: "error" });
     } finally {
@@ -103,7 +122,7 @@ function Actions({ order }: { order: SpecialOrderThread }) {
       kind={status === "delivered" ? "primary" : "danger"}
       size="compact"
       label={label}
-      loading={busy === status}
+      busy={busy === status && "بنحدّث الطلب"}
       disabled={busy !== null}
       onPress={() => void end(status)}
     />
@@ -206,7 +225,6 @@ function Rating({ rating, status }: Pick<SpecialOrderThread, "rating" | "status"
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: space.xxl },
   grow: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },

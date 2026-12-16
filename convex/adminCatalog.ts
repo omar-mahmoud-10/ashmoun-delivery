@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx } from "./_generated/server";
 import { isFileOf, photoRejected } from "./lib/files";
-import { acceptedTransfers, transferMethod } from "./lib/payment";
+import { acceptedTransfers, roundMoney, transferMethod } from "./lib/payment";
+import { productPriceProblem } from "./lib/pricing";
 import { searchText } from "./lib/search";
 import { requireAdmin } from "./lib/session";
 
@@ -42,10 +43,12 @@ export const renameShop = mutation({
 
 export const updateProduct = mutation({
   args: { productId: v.id("products"), price: v.optional(v.number()), available: v.optional(v.boolean()) },
-  handler: async (ctx, { productId, price, available }) => {
+  handler: async (ctx, { productId, available, ...args }) => {
     await requireAdmin(ctx);
+    const price = args.price === undefined ? undefined : roundMoney(args.price);
     if (price !== undefined) {
-      if (!Number.isFinite(price) || price <= 0 || price > 100_000) throw new ConvexError("سعر غير صحيح");
+      const problem = productPriceProblem(price);
+      if (problem !== null) throw new ConvexError(problem);
       const product = await ctx.db.get(productId);
       if (product === null) throw new ConvexError("المنتج غير موجود");
       const largestDiscount = product.optionGroups.reduce((sum, group) => {

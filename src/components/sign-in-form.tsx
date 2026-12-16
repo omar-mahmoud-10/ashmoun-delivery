@@ -1,9 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useState, type PropsWithChildren } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import Animated, { css, Easing, FadeIn, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
+import { useEffect, useRef, useState, type ComponentRef, type PropsWithChildren } from "react";
+import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import Animated, { css, Easing, FadeInLeft, FadeInRight, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
 import { normalizePhone, toLatinDigits } from "@/convex/lib/phone";
 import { errorMessage } from "@/lib/errors";
@@ -11,6 +11,7 @@ import { useNow } from "@/lib/use-now";
 import { colors, fonts, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
+import { Dots } from "./dots";
 import { Sheet } from "./sheet";
 import { TextField, webNoOutline } from "./text-field";
 
@@ -20,18 +21,18 @@ const STEP_COUNT = 3;
 const CODE_MAX_AGE_MS = 10 * 60_000;
 const easeOut = Easing.bezier(0.23, 1, 0.32, 1);
 
-export function SignInForm({ checkout }: { checkout: boolean }) {
+export function SignInForm({ ordering }: { ordering: boolean }) {
   const { isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   return (
     <Sheet>
       <LayoutAnimationConfig skipEntering>
         {!isAuthenticated ? (
-          <PhoneCodeForm checkout={checkout} />
+          <PhoneCodeForm ordering={ordering} />
         ) : me?.name === "" ? (
-          <NameForm checkout={checkout} />
+          <NameForm ordering={ordering} />
         ) : (
-          <ActivityIndicator color={colors.primary} />
+          <Dots color={colors.primary} size={8} />
         )}
       </LayoutAnimationConfig>
     </Sheet>
@@ -39,11 +40,27 @@ export function SignInForm({ checkout }: { checkout: boolean }) {
 }
 
 type Sent = { phone: string; sentAt: number };
-type Step = { kind: "phone"; sent?: Sent; fromCode: boolean } | ({ kind: "code"; resent: boolean } & Sent);
+type Step = { kind: "phone"; sent?: Sent } | ({ kind: "code"; resent: boolean } & Sent);
 
-let lastSent: Sent | undefined;
+const SENT_KEY = "sign-in-sent";
+// A phone browser can reload the page while the customer is away reading the message.
+let lastSent = Platform.OS === "web" ? storedSent() : null;
 
-function live(sent: Sent | undefined) {
+function storedSent(): Sent | null {
+  const stored: unknown = JSON.parse(sessionStorage.getItem(SENT_KEY) ?? "null");
+  if (typeof stored !== "object" || stored === null || !("phone" in stored) || !("sentAt" in stored)) return null;
+  const { phone, sentAt } = stored;
+  return typeof phone === "string" && typeof sentAt === "number" ? { phone, sentAt } : null;
+}
+
+function rememberSent(sent: Sent | null) {
+  lastSent = sent;
+  if (Platform.OS !== "web") return;
+  if (sent) sessionStorage.setItem(SENT_KEY, JSON.stringify(sent));
+  else sessionStorage.removeItem(SENT_KEY);
+}
+
+function live(sent: Sent | null | undefined) {
   return sent && Date.now() - sent.sentAt < CODE_MAX_AGE_MS ? sent : undefined;
 }
 
@@ -61,9 +78,12 @@ function spaced(phone: string) {
   return `⁦${phone.slice(0, 3)} ${phone.slice(3, 7)} ${phone.slice(7)}⁩`;
 }
 
-function PhoneCodeForm({ checkout }: { checkout: boolean }) {
+function PhoneCodeForm({ ordering }: { ordering: boolean }) {
   const { signIn } = useAuthActions();
-  const [step, setStep] = useState<Step>(() => ({ kind: "phone", sent: live(lastSent), fromCode: false }));
+  const [step, setStep] = useState<Step>(() => {
+    const sent = live(lastSent);
+    return sent ? { kind: "code", ...sent, resent: false } : { kind: "phone" };
+  });
   const [phone, setPhone] = useState(() => live(lastSent)?.phone.slice(1) ?? "");
   const [phoneFocused, setPhoneFocused] = useState(false);
   const [code, setCode] = useState("");
@@ -75,9 +95,10 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
     setSubmitting(true);
     try {
       await signIn("phone", { phone: normalized });
-      lastSent = { phone: normalized, sentAt: Date.now() };
+      const sent = { phone: normalized, sentAt: Date.now() };
+      rememberSent(sent);
       setCode("");
-      setStep({ kind: "code", ...lastSent, resent: step.kind === "code" });
+      setStep({ kind: "code", ...sent, resent: step.kind === "code" });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -100,7 +121,7 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
     setSubmitting(true);
     try {
       await signIn("phone", { phone: sentTo, code: value });
-      lastSent = undefined;
+      rememberSent(null);
     } catch (e) {
       setError(errorMessage(e, "الكود غلط أو انتهى، جرب تاني أو اطلب كود جديد"));
       setCode("");
@@ -111,11 +132,11 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
   if (step.kind === "phone") {
     const reuse = live(step.sent)?.phone === parsePhone(phone);
     return (
-      <StepView step={1} back={step.fromCode}>
+      <StepView step={1} back={step.sent !== undefined}>
         <View>
           <AppText variant="title">ادخل برقم موبايلك</AppText>
           <AppText tone="muted">
-            {checkout ? "هنبعتلك كود في رسالة ونكمل طلبك على طول." : "هنبعتلك كود من 6 أرقام في رسالة. مفيش كلمة مرور."}
+            {ordering ? "هنبعتلك كود في رسالة ونكمل طلبك على طول." : "هنبعتلك كود من 6 أرقام في رسالة. مفيش كلمة مرور."}
           </AppText>
         </View>
         <View style={[styles.phoneField, phoneFocused && styles.focused, error !== null && styles.invalid]}>
@@ -147,7 +168,7 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
           />
         </View>
         {error ? <ErrorLine message={error} /> : null}
-        <Button label={reuse ? "كمل بالكود اللي وصلك" : "ابعتلي الكود"} loading={submitting} onPress={requestCode} />
+        <Button label={reuse ? "كمل بالكود اللي وصلك" : "ابعتلي الكود"} busy={submitting && "بنبعت الكود"} onPress={requestCode} />
       </StepView>
     );
   }
@@ -163,7 +184,7 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
             accessibilityLabel="تعديل الرقم"
             onPress={() => {
               setError(null);
-              setStep({ kind: "phone", sent: { phone: step.phone, sentAt: step.sentAt }, fromCode: true });
+              setStep({ kind: "phone", sent: { phone: step.phone, sentAt: step.sentAt } });
             }}
             hitSlop={12}
             style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
@@ -183,7 +204,7 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
           if (digits.length === CODE_LENGTH) void verify(step.phone, digits);
         }}
       />
-      {submitting ? <ActivityIndicator color={colors.primary} /> : null}
+      {submitting ? <Dots color={colors.primary} size={8} /> : null}
       {error ? <ErrorLine message={error} /> : null}
       {step.resent && !error ? (
         <AppText variant="caption" tone="muted" style={styles.center}>
@@ -198,8 +219,21 @@ function PhoneCodeForm({ checkout }: { checkout: boolean }) {
 function StepView({ step, back = false, children }: PropsWithChildren<{ step: number; back?: boolean }>) {
   const reduceMotion = useReducedMotion();
   const slide = back ? FadeInRight : FadeInLeft;
+  const form = useRef<ComponentRef<typeof View>>(null);
+
+  // On web, Reanimated hides an entering view until its animation starts, and a browser can't focus a hidden field.
+  useEffect(() => {
+    const element: unknown = form.current;
+    if (Platform.OS !== "web" || !(element instanceof HTMLElement)) return;
+    const focusField = () => element.querySelector("input")?.focus();
+    focusField();
+    if (element.contains(document.activeElement)) return;
+    element.addEventListener("animationstart", focusField, { once: true });
+    return () => element.removeEventListener("animationstart", focusField);
+  }, [step]);
+
   return (
-    <View style={styles.form}>
+    <View ref={form} style={styles.form}>
       <View accessible accessibilityLabel={`خطوة ${step} من ${STEP_COUNT}`} style={styles.dots}>
         {Array.from({ length: STEP_COUNT }, (_, i) => (
           <View key={i} style={[styles.dot, i + 1 < step && styles.dotDone, i + 1 === step && styles.dotCurrent]} />
@@ -207,7 +241,7 @@ function StepView({ step, back = false, children }: PropsWithChildren<{ step: nu
       </View>
       <Animated.View
         key={step}
-        entering={reduceMotion ? FadeIn.duration(200) : slide.duration(240).easing(easeOut)}
+        entering={reduceMotion ? undefined : slide.duration(240).easing(easeOut)}
         style={styles.form}>
         {children}
       </Animated.View>
@@ -275,7 +309,7 @@ function Resend({ sentAt, disabled, onPress }: { sentAt: number; disabled: boole
   return <Button kind="secondary" label="ابعت الكود تاني" disabled={disabled} onPress={onPress} />;
 }
 
-function NameForm({ checkout }: { checkout: boolean }) {
+function NameForm({ ordering }: { ordering: boolean }) {
   const saveName = useMutation(api.users.setName);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -315,7 +349,7 @@ function NameForm({ checkout }: { checkout: boolean }) {
         onSubmitEditing={submit}
       />
       {error ? <ErrorLine message={error} /> : null}
-      <Button label={checkout ? "كمل للعنوان" : "كمل"} loading={submitting} onPress={submit} />
+      <Button label={ordering ? "كمل للعنوان" : "كمل"} busy={submitting && "بنحفظ"} onPress={submit} />
     </StepView>
   );
 }

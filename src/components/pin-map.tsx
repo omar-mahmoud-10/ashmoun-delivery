@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Location from "expo-location";
 import { AppleMaps, GoogleMaps, type CameraMoveEvent } from "expo-maps";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Modal, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Modal, PixelRatio, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DELIVERY_AREA } from "@/constants";
 import { DELIVERY_BOUNDARY, inDeliveryArea, type Point } from "@/convex/lib/deliveryArea";
@@ -10,6 +10,7 @@ import { offerSettings } from "@/lib/permissions";
 import { colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { Button } from "./button";
+import { Dots } from "./dots";
 
 export type { Point };
 
@@ -190,7 +191,7 @@ function RoundButton({ icon, label, loading = false, onPress, style }: RoundButt
       onPress={onPress}
       disabled={loading}
       style={({ pressed }) => [styles.round, style, pressed && styles.pressed]}>
-      {loading ? <ActivityIndicator color={colors.primary} /> : <Ionicons name={icon} size={22} color={colors.ink} />}
+      {loading ? <Dots color={colors.primary} /> : <Ionicons name={icon} size={22} color={colors.ink} />}
     </Pressable>
   );
 }

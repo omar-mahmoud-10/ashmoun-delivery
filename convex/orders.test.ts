@@ -24,7 +24,7 @@ async function setup() {
     const shop = (name: string) => shops.find((s) => s.name === name)!;
     const product = (name: string) => products.find((p) => p.name === name)!._id;
     return {
-      userId, addressId, otherAddressId,
+      userId, otherId, addressId, otherAddressId,
       market: shop("ماركت البركة")._id,
       burger: shop("برجر الميدان")._id,
       sweets: shop("حلواني الشروق")._id,
@@ -92,6 +92,24 @@ describe("orders.place", () => {
 
     await t.run((ctx) => ctx.db.patch(settings, { paused: false, fee: 15 }));
     await expect(asUser.mutation(api.orders.place, { ...args, expectedTotal: 104 })).rejects.toThrow("الإجمالي اتغير");
+  });
+
+  test("places one order per key for the customer who sent it, and none once it has said the order never arrived", async () => {
+    const { t, asUser, otherId, addressId, otherAddressId, milk } = await setup();
+    const args = { addressId, note: "", items: [line(milk)], key: "k1" };
+    const orderId = await place(asUser, args);
+    await t.run((ctx) => ctx.db.patch(milk, { price: 99, available: false }));
+    expect(await place(asUser, args)).toBe(orderId);
+    await t.run((ctx) => ctx.db.patch(milk, { available: true }));
+    expect(await place(asUser, { ...args, key: "k2" })).not.toBe(orderId);
+
+    expect(await asUser.mutation(api.orders.settle, { key: "late" })).toBeNull();
+    await expect(place(asUser, { ...args, key: "late" })).rejects.toThrow("ماتسجلش");
+
+    const asOther = t.withIdentity({ subject: `${otherId}|session` });
+    expect(await place(asOther, { ...args, addressId: otherAddressId })).not.toBe(orderId);
+    expect(await asUser.mutation(api.orders.settle, { key: "k1" })).toBe(orderId);
+    expect(await asUser.query(api.orders.mine, {})).toHaveLength(2);
   });
 
   test("keeps each dish's note on its own order item", async () => {

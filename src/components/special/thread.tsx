@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image } from "expo-image";
 import { useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
 import { priceTotal } from "@/convex/lib/specialOrders";
 import { AppText } from "@/components/app-text";
+import { PhotoBox } from "@/components/photo-box";
 import { cairoFormat } from "@/lib/cairo-time";
 import { openPhoto } from "@/lib/links";
 import { colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -61,16 +61,30 @@ export function SystemLine({ children }: { children: ReactNode }) {
   );
 }
 
+const LINK = /(https?:\/\/(?:\([^\s()]*\)|[^\s()])*(?:\([^\s()]*\)|[^\s().,:;!?\]"'،؛؟»]))/gi;
+
+function ChatLink({ url }: { url: string }) {
+  return (
+    <AppText accessibilityRole="link" tone="primaryInk" style={styles.link} onPress={() => void Linking.openURL(url)}>
+      {url}
+    </AppText>
+  );
+}
+
 function Content({ message: { content }, voiceActive, onVoice }: { message: Message; voiceActive: boolean; onVoice: () => void }) {
   switch (content.kind) {
     case "text":
-      return <AppText selectable>{content.text}</AppText>;
+      return (
+        <AppText selectable>
+          {content.text.split(LINK).map((part, index) => (index % 2 === 0 ? part : <ChatLink key={index} url={part} />))}
+        </AppText>
+      );
     case "photos":
       return (
         <View style={styles.photos}>
           {content.urls.map((url) => (
             <Pressable key={url} accessibilityRole="imagebutton" accessibilityLabel="افتح الصورة" onPress={() => openPhoto(url)}>
-              <Image source={url} contentFit="cover" transition={150} style={content.urls.length === 1 ? styles.photo : styles.smallPhoto} />
+              <PhotoBox imageUrl={url} style={content.urls.length === 1 ? styles.photo : styles.smallPhoto} />
             </Pressable>
           ))}
         </View>
@@ -167,12 +181,13 @@ const styles = StyleSheet.create({
   system: { alignSelf: "center", maxWidth: "92%", paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: colors.border },
   systemText: { textAlign: "center" },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, maxWidth: 240 },
-  photo: { width: 220, height: 220, borderRadius: radius.md, backgroundColor: colors.border },
-  smallPhoto: { width: 112, height: 112, borderRadius: radius.sm, backgroundColor: colors.border },
+  photo: { width: 220, height: 220 },
+  smallPhoto: { width: 112, height: 112, borderRadius: radius.sm },
   price: { minWidth: 220, gap: space.xs },
   priceRow: { flexDirection: "row", justifyContent: "space-between", gap: space.lg },
   total: { paddingTop: space.xs, borderTopWidth: 1, borderTopColor: colors.border },
   receipt: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.xs },
   bold: { fontFamily: fonts.bold },
+  link: { textDecorationLine: "underline" },
   pressed: { opacity: 0.6 },
 });

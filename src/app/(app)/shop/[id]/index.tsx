@@ -9,11 +9,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
 import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
-import { DishCard, pairs } from "@/components/dish-card";
+import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import { matchesAllTerms, searchTerms, searchText } from "@/convex/lib/search";
 import { PhotoBox } from "@/components/photo-box";
 import { ShopStatusPill, shopState } from "@/components/shop-status";
-import { Skeleton } from "@/components/skeleton";
+import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, useWaited } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { useEtaMinutes } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
@@ -28,18 +28,22 @@ const BUTTON_SIZE = 44;
 export default function Shop() {
   const { id, dish, q } = useLocalSearchParams<{ id: string; dish?: string; q?: string }>();
   const data = useQuery(api.catalog.shop, { shopId: id });
+  const waited = useWaited(data === undefined);
 
   return (
-    <>
+    <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {data === undefined ? (
         <MenuSkeleton />
       ) : data === null ? (
         <Unavailable message="المحل ده مش متاح دلوقتي" />
       ) : (
-        <ShopMenu menu={data} focusDish={dish} query={q} />
+        <FadeInView when={waited}>
+          <ShopMenu menu={data} focusDish={dish} query={q} />
+        </FadeInView>
       )}
-    </>
+      {data === null ? null : <CartBar overSafeArea />}
+    </View>
   );
 }
 
@@ -50,16 +54,40 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   const insets = useSafeAreaInsets();
   const screenFocused = useIsFocused();
   const [pastCover, setPastCover] = useState(false);
-  const [pastTopBar, setPastTopBar] = useState(false);
+  const [barPinned, setBarPinned] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const sectionTops = useRef(new Map<string, number>());
   const dishRowTops = useRef(new Map<string, number>());
   const tabsHeight = useRef(0);
+  const headerHeight = useRef(Infinity);
+  const tapped = useRef<{ top: number; left: number } | null>(null);
   const [activeSection, setActiveSection] = useState(sections[0]?._id);
   const [highlightedDish, setHighlightedDish] = useState(focusDish);
   const state = shopState(shop, now);
   const statusBarOverlay = pastCover ? "backdrop" : shop.imageUrl ? "scrim" : null;
   const openSearch = () => router.push({ pathname: "/shop/[id]/search", params: { id: shop._id } });
+
+  function openSection(section: Menu["sections"][number]) {
+    setActiveSection(section._id);
+    const sectionTop = sectionTops.current.get(section._id);
+    if (sectionTop === undefined) return;
+    const top = sectionTop - tabsHeight.current;
+    tapped.current = { top, left: Infinity };
+    scroll.current?.scrollTo({ y: top, animated: true });
+  }
+
+  function followScroll(y: number, atEnd: boolean) {
+    if (tapped.current) {
+      const left = Math.abs(tapped.current.top - y);
+      if (left <= tapped.current.left) {
+        tapped.current.left = left;
+        return;
+      }
+      tapped.current = null;
+    }
+    const reached = sections.filter((s) => (sectionTops.current.get(s._id) ?? Infinity) <= y + tabsHeight.current + space.lg);
+    setActiveSection((atEnd ? sections : reached).at(-1)?._id ?? sections[0]?._id);
+  }
 
   function scrollToFocusedDish() {
     if (focusDish === undefined) return;
@@ -88,25 +116,16 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
         onScroll={(event) => {
           const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
           setPastCover(contentOffset.y > COVER_HEIGHT - INFO_OVERLAP);
-          setPastTopBar(contentOffset.y > space.md + BUTTON_SIZE);
-          const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - space.sm;
-          const y = contentOffset.y + tabsHeight.current + space.lg;
-          const current = atEnd ? sections.at(-1) : sections.filter((s) => (sectionTops.current.get(s._id) ?? Infinity) <= y).at(-1);
-          setActiveSection(current?._id ?? sections[0]?._id);
+          setBarPinned(contentOffset.y >= headerHeight.current - insets.top);
+          followScroll(contentOffset.y, contentOffset.y + layoutMeasurement.height >= contentSize.height - space.sm);
         }}>
-        <View>
+        <View onLayout={(e) => (headerHeight.current = e.nativeEvent.layout.height)}>
           <PhotoBox
             imageUrl={shop.imageUrl}
             style={[styles.cover, { height: COVER_HEIGHT + insets.top }]}
           />
           <View style={[styles.topBar, { top: insets.top + space.md }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="رجوع"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-              style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-              <Ionicons name="chevron-forward" size={22} color={colors.ink} />
-            </Pressable>
+            <BackButton style={styles.round} />
             <SearchButton onPress={openSearch} style={styles.round} />
           </View>
           <View style={styles.info}>
@@ -145,6 +164,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             scrollToFocusedDish();
           }}>
           <View style={styles.tabsBar}>
+            {barPinned ? <BackButton /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -156,11 +176,8 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
                   <Pressable
                     key={section._id}
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => {
-                      const top = sectionTops.current.get(section._id);
-                      if (top !== undefined) scroll.current?.scrollTo({ y: top - tabsHeight.current, animated: true });
-                    }}
+                    aria-selected={active}
+                    onPress={() => openSection(section)}
                     style={[styles.tab, active && styles.tabActive]}>
                     <AppText variant="subtitle" tone={active ? "primary" : "muted"}>
                       {section.name}
@@ -169,7 +186,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
                 );
               })}
             </ScrollView>
-            {pastTopBar ? <SearchButton onPress={openSearch} /> : null}
+            {barPinned ? <SearchButton onPress={openSearch} /> : null}
           </View>
         </View>
 
@@ -214,8 +231,19 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
           ]}
         />
       ) : null}
-      <CartBar overSafeArea />
     </View>
+  );
+}
+
+function BackButton({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="رجوع"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      style={({ pressed }) => [styles.barButton, style, pressed && styles.pressed]}>
+      <Ionicons name="chevron-forward" size={22} color={colors.ink} />
+    </Pressable>
   );
 }
 
@@ -225,7 +253,7 @@ function SearchButton({ onPress, style }: { onPress: () => void; style?: StylePr
       accessibilityRole="button"
       accessibilityLabel="دور في المنيو"
       onPress={onPress}
-      style={({ pressed }) => [styles.searchButton, style, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.barButton, style, pressed && styles.pressed]}>
       <Ionicons name="search" size={20} color={colors.ink} />
     </Pressable>
   );
@@ -250,14 +278,38 @@ function Stat({ icon, value, label }: { icon?: IconName; value: string; label: s
 function MenuSkeleton() {
   const insets = useSafeAreaInsets();
   return (
-    <View style={styles.skeleton} aria-busy>
-      <Skeleton height={COVER_HEIGHT + insets.top} radius={0} />
-      <View style={styles.skeletonBody}>
-        <Skeleton height={130} radius={radius.lg} />
-        <View style={styles.row}>
-          <Skeleton width="48%" height={190} radius={radius.lg} />
-          <Skeleton width="48%" height={190} radius={radius.lg} />
+    <View style={styles.skeleton}>
+      <Placeholder>
+        <Skeleton height={COVER_HEIGHT + insets.top} radius={0} />
+        <SkeletonCard style={styles.info}>
+          <SkeletonLine variant="title" width="60%" />
+          <SkeletonLine variant="caption" width="80%" />
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Skeleton width={56} height={46} />
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.stat}>
+              <Skeleton width={56} height={46} />
+            </View>
+          </View>
+        </SkeletonCard>
+        <View style={[styles.tabsBar, styles.tabs, styles.tabsSkeleton]}>
+          {[72, 56, 64].map((width) => (
+            <Skeleton key={width} width={width} height={20} />
+          ))}
         </View>
+        <View style={styles.section}>
+          {[0, 1].map((i) => (
+            <View key={i} style={styles.row}>
+              <DishCardSkeleton style={styles.cell} />
+              <DishCardSkeleton style={styles.cell} />
+            </View>
+          ))}
+        </View>
+      </Placeholder>
+      <View style={[styles.topBar, { top: insets.top + space.md }]}>
+        <BackButton style={styles.round} />
       </View>
     </View>
   );
@@ -277,7 +329,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surface,
   },
-  searchButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  barButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   info: { marginTop: -INFO_OVERLAP, marginBottom: space.md, marginHorizontal: space.lg, padding: space.lg, gap: space.sm, ...card },
   titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   name: { flex: 1 },
@@ -310,6 +362,6 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.lg },
   row: { flexDirection: "row", gap: space.md },
   cell: { flex: 1 },
-  skeleton: { flex: 1, backgroundColor: colors.background },
-  skeletonBody: { padding: space.lg, gap: space.lg },
+  tabsSkeleton: { minHeight: 49 },
+  skeleton: { flex: 1, overflow: "hidden", backgroundColor: colors.background },
 });

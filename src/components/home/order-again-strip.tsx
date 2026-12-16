@@ -1,8 +1,9 @@
 import { useConvexAuth, useQuery } from "convex/react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
 import { AppText } from "@/components/app-text";
+import { Dots } from "@/components/dots";
 import { ShopPhoto } from "@/components/order-status";
 import { useOrderAgain } from "@/lib/order-again";
 import { useNow } from "@/lib/use-now";
@@ -39,8 +40,8 @@ export function OrderAgainStrip() {
 
   return (
     <View style={styles.section}>
-      <AppText variant="subtitle">اطلب تاني</AppText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
+      <AppText variant="title">اطلب تاني</AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards} style={styles.bleed}>
         {recent.map((order) => (
           <Pressable
             key={order._id}
@@ -69,7 +70,7 @@ export function OrderAgainStrip() {
               </AppText>
               <View style={styles.pill}>
                 {pendingId === order._id ? (
-                  <ActivityIndicator size="small" color={colors.primaryInk} />
+                  <Dots color={colors.primaryInk} />
                 ) : (
                   <AppText variant="caption" tone="primaryInk" style={styles.pillLabel}>
                     اطلب تاني
@@ -86,7 +87,8 @@ export function OrderAgainStrip() {
 
 const styles = StyleSheet.create({
   section: { gap: space.sm },
-  cards: { gap: space.md },
+  bleed: { marginHorizontal: -space.lg },
+  cards: { gap: space.md, paddingHorizontal: space.lg },
   card: { width: 220, gap: space.sm, padding: space.md, ...card },
   pressed: { opacity: 0.85 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },

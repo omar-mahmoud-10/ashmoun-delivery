@@ -6,15 +6,17 @@ import { SignInForm } from "@/components/sign-in-form";
 
 export default function SignIn() {
   const { from } = useLocalSearchParams<{ from?: string }>();
+  const origin = from === "checkout" ? "/checkout" : from === "special" ? "/special/new" : undefined;
   const { isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   const done = isAuthenticated && Boolean(me?.name);
 
   useEffect(() => {
     if (!done) return;
-    if (router.canGoBack()) router.back();
+    if (origin) router.dismissTo(origin);
+    else if (router.canGoBack()) router.back();
     else router.replace("/");
-  }, [done]);
+  }, [done, origin]);
 
-  return <SignInForm checkout={from === "checkout"} />;
+  return <SignInForm ordering={origin !== undefined} />;
 }

@@ -1,7 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation } from "convex/react";
 import Constants from "expo-constants";
-import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { router } from "expo-router";
@@ -18,8 +17,7 @@ const useLastNotificationResponse =
   Platform.OS === "web" ? () => null : Notifications.useLastNotificationResponse;
 
 async function currentPushToken() {
-  if (Platform.OS === "web" || !Device.isDevice) return null;
-  if (!(await Notifications.getPermissionsAsync()).granted) return null;
+  if (Platform.OS === "web" || !(await Notifications.getPermissionsAsync()).granted) return null;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   return projectId ? (await Notifications.getExpoPushTokenAsync({ projectId })).data : null;
 }
@@ -61,8 +59,9 @@ export function usePushNotifications(userId: Id<"users"> | undefined, isAdmin: b
   useEffect(() => {
     if (!userId || !lastResponse) return;
     const data = lastResponse.notification.request.content.data ?? {};
-    const { orderId, specialOrderId, adminSpecialOrderId } = data;
+    const { orderId, adminOrderId, specialOrderId, adminSpecialOrderId } = data;
     if (typeof orderId === "string") router.push({ pathname: "/order/[id]", params: { id: orderId } });
+    else if (typeof adminOrderId === "string") router.push({ pathname: "/admin/order/[id]", params: { id: adminOrderId } });
     else if (typeof specialOrderId === "string") router.push({ pathname: "/special/[id]", params: { id: specialOrderId } });
     else if (typeof adminSpecialOrderId === "string") router.push({ pathname: "/admin/special/[id]", params: { id: adminSpecialOrderId } });
     Notifications.clearLastNotificationResponse();

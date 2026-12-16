@@ -3,12 +3,14 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { isOpenAt } from "@/convex/lib/hours";
 import type { SpecialOrderThread } from "@/convex/lib/specialOrderThread";
+import { priceTotal } from "@/convex/lib/specialOrders";
 import { nextOpeningTime } from "@/components/shop-status";
 import { errorMessage } from "@/lib/errors";
 import { mapLink, sendToDriver } from "@/lib/links";
 import { orderCode } from "@/lib/order-code";
 import { showToast } from "@/lib/toast";
 import { useNow } from "@/lib/use-now";
+import { formatPrice } from "@/theme";
 
 /** Why new special orders aren't taken now, null when they are, undefined while loading. */
 export function useSpecialClosed() {
@@ -60,7 +62,9 @@ function driverMessage(order: SpecialOrderThread) {
     `📍 ${street}`,
     ...(location ? [mapLink(location)] : []),
     "",
-    "بعد ما تشتري، كلمنا قول لنا السعر قبل ما تتحرك للعميل.",
+    order.price
+      ? `المطلوب كاش: ${formatPrice(priceTotal(order.price))}`
+      : "بعد ما تشتري، كلمنا قول لنا السعر قبل ما تتحرك للعميل.",
   ].join("\n");
 }
 
