@@ -107,7 +107,7 @@ function ProductSheet({ id }: { id: string }) {
 
   function add() {
     if (priced.kind !== "ok") return;
-    addToCart({
+    const added = addToCart({
       shop: { id: shop._id, name: shop.name },
       productId: product._id,
       name: product.name,
@@ -117,6 +117,7 @@ function ProductSheet({ id }: { id: string }) {
       unitPrice: priced.unitPrice,
       quantity,
     });
+    if (!added) return;
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: "/shop/[id]", params: { id: shop._id } });
   }

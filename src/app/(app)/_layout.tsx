@@ -2,6 +2,7 @@ import { useConvexAuth, useQuery } from "convex/react";
 import { Stack } from "expo-router";
 import { Platform } from "react-native";
 import { api } from "@/convex/_generated/api";
+import { OrderCheck } from "@/components/order-check";
 import { sheetOptions } from "@/components/sheet";
 import { usePushNotifications } from "@/lib/push";
 import { stackScreenOptions } from "@/theme";
@@ -14,26 +15,30 @@ export default function AppLayout() {
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
   usePushNotifications(isAuthenticated && me != null);
   return (
-    <Stack screenOptions={stackScreenOptions}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="shop/[id]/index" options={{ title: "" }} />
-      {/* On web, any presentation but a transparent one hides the menu below with display: none, which resets its scroll. */}
-      <Stack.Screen name="shop/[id]/search" options={{ presentation: Platform.OS === "web" ? "transparentModal" : "fullScreenModal", headerShown: false }} />
-      <Stack.Screen name="home-section/[id]" options={{ title: "" }} />
-      <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
-      <Stack.Screen name="special/new" options={{ title: "" }} />
-      <Stack.Screen name="special/[id]" options={{ title: "" }} />
-      <Stack.Protected guard={me?.isAdmin ?? false}>
-        <Stack.Screen name="admin" options={{ headerShown: false }} />
-      </Stack.Protected>
-      <Stack.Screen name="product/[id]" options={sheetOptions} />
-      <Stack.Screen name="sign-in" options={sheetOptions} />
-      <Stack.Screen name="checkout-note" options={sheetOptions} />
-      <Stack.Protected guard={isAuthenticated}>
-        <Stack.Screen name="addresses" options={sheetOptions} />
-        <Stack.Screen name="address-new" options={sheetOptions} />
-        <Stack.Screen name="address/[id]" options={sheetOptions} />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <OrderCheck />
+      <Stack screenOptions={stackScreenOptions}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="shop/[id]/index" options={{ title: "" }} />
+        {/* On web, any presentation but a transparent one hides the menu below with display: none, which resets its scroll. */}
+        <Stack.Screen name="shop/[id]/search" options={{ presentation: Platform.OS === "web" ? "transparentModal" : "fullScreenModal", headerShown: false }} />
+        <Stack.Screen name="home-section/[id]" options={{ title: "" }} />
+        <Stack.Screen name="checkout" options={{ title: "إتمام الطلب" }} />
+        <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
+        <Stack.Screen name="special/new" options={{ title: "" }} />
+        <Stack.Screen name="special/[id]" options={{ title: "" }} />
+        <Stack.Protected guard={me?.isAdmin ?? false}>
+          <Stack.Screen name="admin" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Screen name="product/[id]" options={sheetOptions} />
+        <Stack.Screen name="sign-in" options={sheetOptions} />
+        <Stack.Screen name="checkout-note" options={sheetOptions} />
+        <Stack.Protected guard={isAuthenticated}>
+          <Stack.Screen name="addresses" options={sheetOptions} />
+          <Stack.Screen name="address-new" options={sheetOptions} />
+          <Stack.Screen name="address/[id]" options={sheetOptions} />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }

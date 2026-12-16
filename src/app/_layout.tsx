@@ -12,11 +12,17 @@ import { LocaleProvider, Stack, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, type PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
+import { OfflineBar } from "@/components/offline-bar";
 import { StartScene } from "@/components/start/start-scene";
 import { ToastHost } from "@/components/toast-host";
+import { useCart } from "@/lib/cart";
+import { useOffline } from "@/lib/offline";
+import { useOrderAttempts } from "@/lib/order-attempt";
+import { useSpecialDraft } from "@/lib/special-draft";
 import { ArrivingContext, useStartPhase } from "@/lib/start";
 import { colors, stackScreenOptions } from "@/theme";
 
@@ -41,6 +47,8 @@ const secureStorage = {
   removeItem: SecureStore.deleteItemAsync,
 };
 
+const savedStores = [useCart, useSpecialDraft, useOrderAttempts];
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Cairo_400Regular,
@@ -50,19 +58,27 @@ export default function RootLayout() {
     Cairo_900Black,
   });
 
+  const [savedLoaded, setSavedLoaded] = useState(false);
+  useEffect(() => {
+    void Promise.all(savedStores.map((store) => store.persist.rehydrate())).then(() => setSavedLoaded(true));
+  }, []);
+
   useEffect(() => {
     for (const query of [api.home.home, api.catalog.categories, api.delivery.get, api.specialOrders.service]) {
       convex.prewarmQuery({ query, args: {}, extendSubscriptionFor: HOME_READY_FOR });
     }
   }, []);
 
-  if (!fontsLoaded && fontError === null) return null;
+  if (!savedLoaded || (!fontsLoaded && fontError === null)) return null;
 
   return (
     <ConvexAuthProvider client={convex} storage={Platform.OS === "web" ? undefined : secureStorage}>
       <WebFrame>
         <StatusBar style="dark" />
-        <RootStack />
+        <OfflineBar />
+        <SafeAreaProvider>
+          <RootStack />
+        </SafeAreaProvider>
         <ToastHost />
       </WebFrame>
     </ConvexAuthProvider>
@@ -93,7 +109,8 @@ function RootStack() {
     if (staleSession) void signOut();
   }, [staleSession, signOut]);
 
-  const phase = useStartPhase(!loading);
+  const offline = useOffline();
+  const phase = useStartPhase(!loading || offline);
   const leaving = phase === "leaving";
 
   return (
