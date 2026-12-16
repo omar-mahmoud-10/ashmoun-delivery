@@ -17,7 +17,6 @@ import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { StartScene } from "@/components/start/start-scene";
 import { ToastHost } from "@/components/toast-host";
-import { usePushNotifications } from "@/lib/push";
 import { ArrivingContext, useStartPhase } from "@/lib/start";
 import { colors, stackScreenOptions } from "@/theme";
 
@@ -93,9 +92,6 @@ function RootStack() {
   useEffect(() => {
     if (staleSession) void signOut();
   }, [staleSession, signOut]);
-
-  const signedIn = isAuthenticated && me != null;
-  usePushNotifications(signedIn);
 
   const phase = useStartPhase(!loading);
   const leaving = phase === "leaving";

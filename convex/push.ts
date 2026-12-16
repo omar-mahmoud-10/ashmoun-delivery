@@ -34,39 +34,80 @@ export const forgetTokens = internalMutation({
   },
 });
 
-type PushTicket = { status: "ok" } | { status: "error"; message: string; details?: { error?: string } };
+type PushError = { status: "error"; message: string; details?: { error?: string } };
+type PushTicket = { status: "ok"; id: string } | PushError;
+type PushReceipt = { status: "ok" } | PushError;
+
+function hasStatus(value: unknown) {
+  return typeof value === "object" && value !== null && "status" in value;
+}
 
 function hasTickets(body: unknown): body is { data: PushTicket[] } {
+  return typeof body === "object" && body !== null && "data" in body && Array.isArray(body.data) && body.data.every(hasStatus);
+}
+
+function hasReceipts(body: unknown): body is { data: Record<string, PushReceipt> } {
   return (
     typeof body === "object" &&
     body !== null &&
     "data" in body &&
-    Array.isArray(body.data) &&
-    body.data.every((t: unknown) => typeof t === "object" && t !== null && "status" in t)
+    typeof body.data === "object" &&
+    body.data !== null &&
+    Object.values(body.data).every(hasStatus)
   );
 }
+
+async function callExpo(path: "send" | "getReceipts", body: unknown): Promise<unknown> {
+  const response = await fetch(`https://exp.host/--/api/v2/push/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Expo push ${path} failed: ${response.status} ${await response.text()}`);
+  return await response.json();
+}
+
+async function handleErrors(ctx: ActionCtx, results: { token: string; result: PushTicket | PushReceipt | undefined }[]) {
+  const unregistered: string[] = [];
+  const failures: PushError[] = [];
+  for (const { token, result } of results) {
+    if (result?.status !== "error") continue;
+    if (result.details?.error === "DeviceNotRegistered") unregistered.push(token);
+    else failures.push(result);
+  }
+  if (unregistered.length > 0) await ctx.runMutation(internal.push.forgetTokens, { tokens: unregistered });
+  if (failures.length > 0) throw new Error(`Expo push failed: ${JSON.stringify(failures)}`);
+}
+
+// Expo has the delivery result from FCM or APNs about 15 minutes after a send.
+const RECEIPT_DELAY_MS = 15 * 60_000;
 
 type Push = { title: string; body: string; data: Record<string, string> };
 
 async function sendPush(ctx: ActionCtx, recipients: string[], push: Push) {
   if (recipients.length === 0) return;
-  const response = await fetch("https://exp.host/--/api/v2/push/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(recipients.map((to) => ({ to, ...push, sound: "default", channelId: "orders" }))),
-  });
-  if (!response.ok) throw new Error(`Expo push failed: ${response.status} ${await response.text()}`);
-  const body: unknown = await response.json();
+  const body = await callExpo(
+    "send",
+    recipients.map((to) => ({ to, ...push, sound: "default", channelId: "orders" })),
+  );
   if (!hasTickets(body)) throw new Error(`Unexpected Expo push response: ${JSON.stringify(body)}`);
-  const tickets = body.data;
-  const unregistered = recipients.filter((_, i) => {
-    const ticket = tickets[i];
-    return ticket?.status === "error" && ticket.details?.error === "DeviceNotRegistered";
-  });
-  if (unregistered.length > 0) await ctx.runMutation(internal.push.forgetTokens, { tokens: unregistered });
-  const failures = tickets.filter((t) => t.status === "error" && t.details?.error !== "DeviceNotRegistered");
-  if (failures.length > 0) throw new Error(`Expo push tickets failed: ${JSON.stringify(failures)}`);
+  const results = recipients.map((token, i) => ({ token, result: body.data[i] }));
+  const accepted = results.flatMap(({ token, result }) => (result?.status === "ok" ? [{ token, id: result.id }] : []));
+  if (accepted.length > 0) await ctx.scheduler.runAfter(RECEIPT_DELAY_MS, internal.push.checkReceipts, { accepted });
+  await handleErrors(ctx, results);
 }
+
+export const checkReceipts = internalAction({
+  args: { accepted: v.array(v.object({ token: v.string(), id: v.string() })) },
+  handler: async (ctx, { accepted }) => {
+    const body = await callExpo("getReceipts", { ids: accepted.map(({ id }) => id) });
+    if (!hasReceipts(body)) throw new Error(`Unexpected Expo receipts response: ${JSON.stringify(body)}`);
+    await handleErrors(
+      ctx,
+      accepted.map(({ token, id }) => ({ token, result: body.data[id] })),
+    );
+  },
+});
 
 export const notifyCustomer = internalAction({
   args: { orderId: v.id("orders"), body: v.string() },
