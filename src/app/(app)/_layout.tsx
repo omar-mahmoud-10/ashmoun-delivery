@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { OrderCheck } from "@/components/order-check";
 import { sheetOptions } from "@/components/sheet";
+import { usePushNotifications } from "@/lib/push";
 import { stackScreenOptions } from "@/theme";
 
 // Screens opened from a link still get the tabs underneath, so back always leads somewhere.
@@ -12,6 +13,7 @@ export const unstable_settings = { anchor: "(tabs)" };
 export default function AppLayout() {
   const { isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
+  usePushNotifications(isAuthenticated && me != null);
   return (
     <>
       <OrderCheck />

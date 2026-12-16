@@ -2,8 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef, type Ref } from "react";
-import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { MAX_TEXT } from "@/convex/lib/specialOrders";
+import { Dots } from "@/components/dots";
 import { webNoOutline } from "@/components/text-field";
 import { addPhotos, isEmptyDraft, pickPhotos, takePhoto, type Draft } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
@@ -164,7 +165,7 @@ export function Composer({ draft, onChange, onSend, sending, locked = false, loa
               onSend();
             }}
             style={({ pressed }) => [styles.send, empty && styles.off, pressed && styles.pressed]}>
-            {busy ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
+            {busy ? <Dots color={colors.onPrimary} /> : <Ionicons name="send" size={20} color={colors.onPrimary} style={styles.mirrored} />}
           </Pressable>
         )}
       </View>

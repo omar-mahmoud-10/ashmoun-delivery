@@ -13,16 +13,17 @@ import * as SecureStore from "expo-secure-store";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState, type PropsWithChildren } from "react";
-import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { OfflineBar } from "@/components/offline-bar";
+import { StartScene } from "@/components/start/start-scene";
 import { ToastHost } from "@/components/toast-host";
 import { useCart } from "@/lib/cart";
 import { useOffline } from "@/lib/offline";
 import { useOrderAttempts } from "@/lib/order-attempt";
-import { usePushNotifications } from "@/lib/push";
 import { useSpecialDraft } from "@/lib/special-draft";
+import { ArrivingContext, useStartPhase } from "@/lib/start";
 import { colors, stackScreenOptions } from "@/theme";
 
 export { ErrorBoundary } from "expo-router";
@@ -37,6 +38,8 @@ if (Platform.OS === "web") {
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 if (!convexUrl) throw new Error("EXPO_PUBLIC_CONVEX_URL is not set; run `pnpm exec convex dev`.");
 const convex = new ConvexReactClient(convexUrl, { unsavedChangesWarning: false });
+
+const HOME_READY_FOR = 30_000;
 
 const secureStorage = {
   getItem: SecureStore.getItemAsync,
@@ -60,13 +63,13 @@ export default function RootLayout() {
     void Promise.all(savedStores.map((store) => store.persist.rehydrate())).then(() => setSavedLoaded(true));
   }, []);
 
-  const ready = savedLoaded && (fontsLoaded || fontError !== null);
-
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
+    for (const query of [api.home.home, api.catalog.categories, api.delivery.get, api.specialOrders.service]) {
+      convex.prewarmQuery({ query, args: {}, extendSubscriptionFor: HOME_READY_FOR });
+    }
+  }, []);
 
-  if (!ready) return null;
+  if (!savedLoaded || (!fontsLoaded && fontError === null)) return null;
 
   return (
     <ConvexAuthProvider client={convex} storage={Platform.OS === "web" ? undefined : secureStorage}>
@@ -106,20 +109,23 @@ function RootStack() {
     if (staleSession) void signOut();
   }, [staleSession, signOut]);
 
-  const signedIn = isAuthenticated && me != null;
-  usePushNotifications(signedIn);
-
   const offline = useOffline();
-  const [started, setStarted] = useState(false);
-  if (!started && (!loading || offline)) setStarted(true);
-  if (!started) return <ActivityIndicator style={styles.root} color={colors.primary} />;
+  const phase = useStartPhase(!loading || offline);
+  const leaving = phase === "leaving";
 
   return (
-    <LocaleProvider direction="rtl">
-      <Stack screenOptions={stackScreenOptions}>
-        <Stack.Screen name="(app)" options={{ headerShown: false }} />
-      </Stack>
-    </LocaleProvider>
+    <>
+      {leaving || phase === "done" ? (
+        <ArrivingContext value={leaving}>
+          <LocaleProvider direction="rtl">
+            <Stack screenOptions={stackScreenOptions}>
+              <Stack.Screen name="(app)" options={{ headerShown: false }} />
+            </Stack>
+          </LocaleProvider>
+        </ArrivingContext>
+      ) : null}
+      {leaving || phase === "riding" ? <StartScene leaving={leaving} /> : null}
+    </>
   );
 }
 
