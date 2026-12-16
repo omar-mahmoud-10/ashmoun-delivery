@@ -50,6 +50,7 @@ export function Sheet({ children, footer }: Props) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboard();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const panelRef = useRef<ComponentRef<typeof View>>(null);
   const keyboardHeight = keyboard?.height ?? 0;
   const [panelHeight, setPanelHeight] = useState(0);
   const [scrolled, setScrolled] = useState(false);
@@ -69,11 +70,13 @@ export function Sheet({ children, footer }: Props) {
 
   useEffect(() => {
     if (!web) return;
-    const dialog = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1);
-    if (!dialog?.contains(document.activeElement)) dialog?.focus();
+    const dialog: unknown = panelRef.current;
+    if (!(dialog instanceof HTMLElement)) return;
+    if (!dialog.contains(document.activeElement)) dialog.focus();
     const onKey = (event: KeyboardEvent) => {
+      if ([...document.querySelectorAll('[role="dialog"]')].at(-1) !== dialog) return;
       if (event.key === "Escape") return router.back();
-      if (event.key === "Tab" && dialog) keepFocusInside(dialog, event);
+      if (event.key === "Tab") keepFocusInside(dialog, event);
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
@@ -84,6 +87,7 @@ export function Sheet({ children, footer }: Props) {
 
   const panel = (
     <View
+      ref={panelRef}
       style={[styles.panel, web && styles.webPanel, androidKeyboard && { height: panelHeight }]}
       onLayout={android && !keyboard ? (e) => setPanelHeight(e.nativeEvent.layout.height) : undefined}
       role={web ? "dialog" : undefined}

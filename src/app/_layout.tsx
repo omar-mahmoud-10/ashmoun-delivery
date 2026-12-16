@@ -17,6 +17,7 @@ import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { OfflineBar } from "@/components/offline-bar";
+import { QuestionHost } from "@/components/question-host";
 import { StartScene } from "@/components/start/start-scene";
 import { ToastHost } from "@/components/toast-host";
 import { useCart } from "@/lib/cart";
@@ -80,6 +81,7 @@ export default function RootLayout() {
           <RootStack />
         </SafeAreaProvider>
         <ToastHost />
+        <QuestionHost />
       </WebFrame>
     </ConvexAuthProvider>
   );
