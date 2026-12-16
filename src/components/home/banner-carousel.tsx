@@ -1,7 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import { router, useIsFocused } from "expo-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import type { api } from "@/convex/_generated/api";
 import { PhotoBox } from "@/components/photo-box";
@@ -42,6 +42,8 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
   const [shown, setShown] = useState(0);
   const [held, setHeld] = useState(false);
 
+  if (held && !focused) setHeld(false);
+
   const count = banners.length;
   const loops = count > 1;
   const width = measured ?? window.width;
@@ -52,17 +54,20 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
   // Slots run left to right with the first banner rightmost, so every platform counts the offset from the left.
   const lastSlot = count - 1 + (loops ? CLONES : 0);
   const bannerAt = (slot: number) => (((lastSlot - slot) % count) + count) % count;
-  const slots = Array.from({ length: loops ? count + CLONES * 2 : count }, (_, slot) => slot);
+  const slots = Array.from({ length: loops ? count + CLONES * 2 : count }, (_, i) => i).reverse();
   const slot = lastSlot - (shown % Math.max(count, 1));
   const advancing = loops && focused && !held && !reduceMotion;
 
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ x: slot * interval, animated: false });
-  }, [slot, interval]);
+  }, [slot, interval, count]);
 
   useEffect(() => {
     if (!advancing) return;
-    const timer = setInterval(() => scroller.current?.scrollTo({ x: (slot - 1) * interval, animated: true }), ADVANCE_MS);
+    const timer = setInterval(async () => {
+      if (!WEB && (await AccessibilityInfo.isScreenReaderEnabled())) return;
+      scroller.current?.scrollTo({ x: (slot - 1) * interval, animated: true });
+    }, ADVANCE_MS);
     return () => clearInterval(timer);
   }, [advancing, slot, interval]);
 
@@ -77,12 +82,13 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
 
   return (
     <ScrollView
+      key={count}
       ref={scroller}
       horizontal
-      scrollEnabled={loops}
+      scrollEnabled={WEB || loops}
       showsHorizontalScrollIndicator={false}
       pagingEnabled={WEB}
-      snapToInterval={interval}
+      snapToOffsets={slots.map((_, s) => s * interval)}
       decelerationRate="fast"
       disableIntervalMomentum
       scrollEventThrottle={16}
@@ -97,7 +103,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
       onTouchCancel={() => setHeld(false)}
       onScrollBeginDrag={() => setHeld(true)}
       onScrollEndDrag={() => setHeld(false)}
-      contentContainerStyle={{ paddingRight: width - interval }}
+      contentContainerStyle={[styles.slides, { paddingRight: width - interval }]}
       {...(WEB && { dir: "ltr" })}
       style={[styles.scroller, !WEB && styles.leftToRight]}>
       {slots.map((s) => {
@@ -112,6 +118,8 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
               accessibilityLabel={`عرض ${index + 1} من ${count}`}
               disabled={banner.link.kind === "none"}
               tabIndex={clone ? -1 : undefined}
+              onFocus={() => setHeld(true)}
+              onBlur={() => setHeld(false)}
               onPress={() => open(banner)}
               style={({ pressed }) => [styles.slide, { width: slideWidth, left: inset }, pressed && styles.pressed]}>
               <PhotoBox imageUrl={banner.imageUrl} style={styles.photo} />
@@ -136,6 +144,7 @@ export function BannerCarouselSkeleton() {
 const styles = StyleSheet.create({
   scroller: { marginHorizontal: -space.lg },
   leftToRight: { direction: "ltr" },
+  slides: { flexDirection: "row-reverse" },
   slide: { aspectRatio: 2, borderRadius: radius.lg, overflow: "hidden" },
   photo: { ...StyleSheet.absoluteFill, borderRadius: 0 },
   pressed: { opacity: 0.9 },
