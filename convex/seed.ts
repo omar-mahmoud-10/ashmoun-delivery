@@ -441,17 +441,23 @@ export const insertCutouts = internalMutation({
   },
 });
 
-async function upload(ctx: ActionCtx, ref: string, file: string) {
+async function download(ref: string, file: string) {
   const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${file}`);
   if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
-  return await ctx.storage.store(await response.blob());
+  return await response.blob();
 }
 
-async function fillCutouts(ctx: ActionCtx, ref: string): Promise<string[]> {
-  const uploads = await Promise.all(
+async function downloadCutouts(ref: string) {
+  return await Promise.all(
     catalog.categories.flatMap(({ name, cutout }) =>
-      cutout === undefined ? [] : [upload(ctx, ref, `${cutout}.webp`).then((storageId) => ({ category: name, storageId }))],
+      cutout === undefined ? [] : [download(ref, `${cutout}.webp`).then((picture) => ({ category: name, picture }))],
     ),
+  );
+}
+
+async function storeCutouts(ctx: ActionCtx, cutouts: Awaited<ReturnType<typeof downloadCutouts>>): Promise<string[]> {
+  const uploads = await Promise.all(
+    cutouts.map(async ({ category, picture }) => ({ category, storageId: await ctx.storage.store(picture) })),
   );
   return await ctx.runMutation(internal.seed.insertCutouts, { uploads });
 }
@@ -459,7 +465,7 @@ async function fillCutouts(ctx: ActionCtx, ref: string): Promise<string[]> {
 /** Gives the demo categories that have no cut-out picture one, and changes nothing else. */
 export const addCutouts = internalAction({
   args: { ref: v.optional(v.string()) },
-  handler: async (ctx, { ref = "main" }): Promise<string[]> => await fillCutouts(ctx, ref),
+  handler: async (ctx, { ref = "main" }): Promise<string[]> => await storeCutouts(ctx, await downloadCutouts(ref)),
 });
 
 // The photos are read from the public GitHub repo, so `ref` must be a pushed branch, tag or commit.
@@ -469,11 +475,15 @@ export const run = internalAction({
     const missing = replace ? { catalog: true, home: true } : await ctx.runQuery(internal.seed.missing, {});
     if (!missing.catalog && !missing.home) return "already seeded";
     const names = [...(missing.catalog ? imageNames(catalog) : []), ...(missing.home ? home.banners.map((b) => b.image) : [])];
+    const photos = await Promise.all(
+      [...new Set(names)].map(async (name) => ({ name, picture: await download(ref, `${name}.jpg`) })),
+    );
+    const cutouts = missing.catalog ? await downloadCutouts(ref) : [];
     const images = await Promise.all(
-      [...new Set(names)].map(async (name) => ({ name, storageId: await upload(ctx, ref, `${name}.jpg`) })),
+      photos.map(async ({ name, picture }) => ({ name, storageId: await ctx.storage.store(picture) })),
     );
     const result = await ctx.runMutation(internal.seed.replaceSeed, { replace, images });
-    if (missing.catalog) await fillCutouts(ctx, ref);
+    await storeCutouts(ctx, cutouts);
     return result;
   },
 });
