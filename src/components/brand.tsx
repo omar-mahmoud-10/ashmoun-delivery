@@ -10,7 +10,7 @@ export function Brand() {
         <Ionicons name="bicycle" size={38} color={colors.primary} />
       </View>
       <AppText variant="display">توصيل بركة السبع</AppText>
-      <AppText tone="muted">أكلك وطلباتك من محلات بركة السبع لحد باب البيت، والدفع عند الاستلام.</AppText>
+      <AppText tone="muted">أكلك وطلباتك من محلات بركة السبع لحد باب البيت.</AppText>
     </View>
   );
 }

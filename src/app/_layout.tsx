@@ -22,7 +22,7 @@ import { ToastHost } from "@/components/toast-host";
 import { useCart } from "@/lib/cart";
 import { useOffline } from "@/lib/offline";
 import { useOrderAttempts } from "@/lib/order-attempt";
-import { useSpecialDraft } from "@/lib/special-draft";
+import { clearDrafts, useReplyDrafts, useSpecialDraft } from "@/lib/special-draft";
 import { ArrivingContext, useStartPhase } from "@/lib/start";
 import { colors, stackScreenOptions } from "@/theme";
 
@@ -47,7 +47,7 @@ const secureStorage = {
   removeItem: SecureStore.deleteItemAsync,
 };
 
-const savedStores = [useCart, useSpecialDraft, useOrderAttempts];
+const savedStores = [useCart, useSpecialDraft, useReplyDrafts, useOrderAttempts];
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -106,7 +106,9 @@ function RootStack() {
   const staleSession = isAuthenticated && me === null;
 
   useEffect(() => {
-    if (staleSession) void signOut();
+    if (!staleSession) return;
+    clearDrafts();
+    void signOut();
   }, [staleSession, signOut]);
 
   const offline = useOffline();

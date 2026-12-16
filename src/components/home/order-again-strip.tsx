@@ -40,8 +40,8 @@ export function OrderAgainStrip() {
 
   return (
     <View style={styles.section}>
-      <AppText variant="subtitle">اطلب تاني</AppText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
+      <AppText variant="title">اطلب تاني</AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards} style={styles.bleed}>
         {recent.map((order) => (
           <Pressable
             key={order._id}
@@ -87,7 +87,8 @@ export function OrderAgainStrip() {
 
 const styles = StyleSheet.create({
   section: { gap: space.sm },
-  cards: { gap: space.md },
+  bleed: { marginHorizontal: -space.lg },
+  cards: { gap: space.md, paddingHorizontal: space.lg },
   card: { width: 220, gap: space.sm, padding: space.md, ...card },
   pressed: { opacity: 0.85 },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },

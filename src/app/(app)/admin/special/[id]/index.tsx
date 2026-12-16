@@ -41,10 +41,11 @@ export default function AdminSpecialOrder() {
     <FadeInView when={waited}>
       <ChatScreen
         ownMessages={order.messages.filter((message) => message.from === "staff").length}
+        otherMessages={order.messages.filter((message) => message.from === "customer").length}
         bar={<StaffBar order={order} />}
         footer={
           isActive(order.status) ? (
-            <ReplyComposer send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
+            <ReplyComposer orderId={order._id} send={(messages) => reply({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS} />
           ) : (
             <Rating rating={order.rating} status={order.status} />
           )

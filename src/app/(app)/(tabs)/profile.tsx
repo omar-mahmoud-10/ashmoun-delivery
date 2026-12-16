@@ -8,6 +8,7 @@ import { SignedOut } from "@/components/signed-out";
 import { SUPPORT_WHATSAPP } from "@/constants";
 import { useCart } from "@/lib/cart";
 import { useSignOut } from "@/lib/push";
+import { clearDrafts } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
 import { card, colors, radius, space, type IconName } from "@/theme";
 
@@ -24,6 +25,7 @@ export default function Profile() {
       return showToast({ message: "مقدرناش نخرجك، جرب تاني", icon: "alert-circle", tone: "error" });
     }
     useCart.getState().clear();
+    clearDrafts();
     showToast({ message: "خرجت من حسابك", icon: "log-out" });
   }
 

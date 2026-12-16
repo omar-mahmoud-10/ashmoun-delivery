@@ -51,10 +51,16 @@ export default function SpecialOrder() {
     <FadeInView when={waited}>
       <ChatScreen
         ownMessages={order.messages.filter((message) => message.from === "customer").length}
+        otherMessages={order.messages.filter((message) => message.from === "staff").length}
         bar={<StatusBar order={order} />}
         footer={
           isActive(order.status) ? (
-            <ReplyComposer send={(messages) => send({ orderId: order._id, messages })} photoLimit={MAX_PHOTOS - sentPhotos} withVoice />
+            <ReplyComposer
+              orderId={order._id}
+              send={(messages) => send({ orderId: order._id, messages })}
+              photoLimit={MAX_PHOTOS - sentPhotos}
+              withVoice
+            />
           ) : (
             <Ended order={order} />
           )

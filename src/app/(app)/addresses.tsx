@@ -62,41 +62,43 @@ export default function Addresses() {
       ) : null}
       {addresses?.length === 0 ? <AppText tone="muted">لسه مفيش عناوين محفوظة</AppText> : null}
       {addresses && addresses.length > 0 ? (
-      <FadeInView when={waited} style={styles.list}>
-        {addresses.map((address) => {
-          const selected = address._id === selectedId;
-          return (
-            <View key={address._id} style={[styles.row, selected && styles.rowOn]}>
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                onPress={() => void pick(address)}
-                style={({ pressed }) => [styles.pick, pressed && styles.pressed]}>
-                <View style={[styles.radio, selected && styles.radioOn]}>
-                  {selected ? <View style={styles.radioDot} /> : null}
+        <FadeInView when={waited}>
+          <View role="radiogroup" aria-label="العنوان" style={styles.list}>
+            {addresses.map((address) => {
+              const selected = address._id === selectedId;
+              return (
+                <View key={address._id} style={[styles.row, selected && styles.rowOn]}>
+                  <Pressable
+                    accessibilityRole="radio"
+                    aria-checked={selected}
+                    onPress={() => void pick(address)}
+                    style={({ pressed }) => [styles.pick, pressed && styles.pressed]}>
+                    <View style={[styles.radio, selected && styles.radioOn]}>
+                      {selected ? <View style={styles.radioDot} /> : null}
+                    </View>
+                    <View style={styles.body}>
+                      <AppText variant={selected ? "subtitle" : "body"} numberOfLines={3}>
+                        {address.street}
+                      </AppText>
+                      {pinnedOutside(address) ? (
+                        <AppText variant="caption" tone="dangerInk">
+                          بره منطقة التوصيل
+                        </AppText>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`تعديل ${address.street}`}
+                    onPress={() => router.replace({ pathname: "/address/[id]", params: { id: address._id, special } })}
+                    style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+                    <Ionicons name="pencil" size={18} color={colors.primary} />
+                  </Pressable>
                 </View>
-                <View style={styles.body}>
-                  <AppText variant={selected ? "subtitle" : "body"} numberOfLines={3}>
-                    {address.street}
-                  </AppText>
-                  {pinnedOutside(address) ? (
-                    <AppText variant="caption" tone="dangerInk">
-                      بره منطقة التوصيل
-                    </AppText>
-                  ) : null}
-                </View>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`تعديل ${address.street}`}
-                onPress={() => router.replace({ pathname: "/address/[id]", params: { id: address._id, special } })}
-                style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
-                <Ionicons name="pencil" size={18} color={colors.primary} />
-              </Pressable>
-            </View>
-          );
-        })}
-      </FadeInView>
+              );
+            })}
+          </View>
+        </FadeInView>
       ) : null}
     </Sheet>
   );

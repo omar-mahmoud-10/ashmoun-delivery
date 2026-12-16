@@ -3,7 +3,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { Image } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef, type Ref } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import { MAX_TEXT } from "@/convex/lib/specialOrders";
+import { MAX_PHOTOS, MAX_TEXT } from "@/convex/lib/specialOrders";
 import { Dots } from "@/components/dots";
 import { webNoOutline } from "@/components/text-field";
 import { addPhotos, isEmptyDraft, pickPhotos, takePhoto, type Draft } from "@/lib/special-draft";
@@ -36,10 +36,11 @@ export function Composer({ draft, onChange, onSend, sending, locked = false, loa
   const room = photoLimit - draft.photos.length;
 
   async function addFrom(source: () => Promise<LocalFile[]>) {
-    if (room <= 0) return showToast({ message: "وصلت لآخر عدد صور في الطلب", tone: "error" });
+    if (room <= 0) return showToast({ message: `وصلت لأقصى عدد، ${MAX_PHOTOS} صور`, tone: "error" });
     try {
       const photos = await source();
       if (photos.length > 0) onChange((latest) => addPhotos(latest, photos, photoLimit));
+      if (photos.length > room) showToast({ message: `أقصى عدد ${MAX_PHOTOS} صور، والباقي ماتضافش`, tone: "error" });
     } catch {
       showToast({ message: "مقدرناش نفتح الصور، حاول تاني", tone: "error" });
     }

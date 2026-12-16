@@ -34,7 +34,7 @@ import { Unavailable } from "@/components/unavailable";
 import { SUPPORT_WHATSAPP } from "@/constants";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errors";
-import { arrivalLabel } from "@/lib/eta";
+import { arrivalLabel, isLate } from "@/lib/eta";
 import { callPhone } from "@/lib/links";
 import { useOrderAgain } from "@/lib/order-again";
 import { orderCode } from "@/lib/order-code";
@@ -59,13 +59,26 @@ function endedNote(order: Order) {
   return due > 0 ? `هنرجعلك ${formatPrice(due)}` : `رجعنالك ${formatPrice(refunded)}`;
 }
 
+const SLOW_CONFIRM_MS = 10 * 60_000;
+
+function confirmIsSlow(order: Order, now: number) {
+  return order.status === "created" && order.payment.timing === "door" && now - order._creationTime >= SLOW_CONFIRM_MS;
+}
+
+function arrivalIsLate(order: Order, now: number) {
+  const arrival = expectedArrival(order);
+  return arrival !== null && isLate(arrival, now);
+}
+
 function heroNote(order: Order, now: number) {
   const names = shopNames(order.shops);
   switch (order.status) {
     case "created":
       return order.payment.timing === "prepaid"
         ? `${formatPrice(leftToTransfer(order.payment, order.total))} · ${methodNames[order.payment.method]}`
-        : "في العادة بياخد دقيقتين";
+        : confirmIsSlow(order, now)
+          ? "التأكيد اتأخر عن العادي، وطلبك لسه معانا"
+          : "في العادة بياخد دقيقتين";
     case "delivered": {
       const at = order.history.findLast((h) => h.status === "delivered")?.at;
       return at === undefined ? names : `${timeFormat(at)} · ${names}`;
@@ -75,7 +88,9 @@ function heroNote(order: Order, now: number) {
     case "confirmed":
     case "with_driver": {
       const arrival = expectedArrival(order);
-      return arrival === null ? names : `${arrivalLabel(arrival, now)} · ${names}`;
+      if (arrival === null) return names;
+      const callDriver = order.status === "with_driver" && order.driver && isLate(arrival, now) ? "، كلم المندوب" : "";
+      return `${arrivalLabel(arrival, now)}${callDriver} · ${names}`;
     }
     case "returned":
       return endedNote(order) ?? names;
@@ -86,13 +101,14 @@ function heroNote(order: Order, now: number) {
   }
 }
 
-function helpTitle(order: Order) {
+function helpTitle(order: Order, now: number) {
   const { status, payment } = order;
   if (payment.timing === "prepaid") {
     const { state } = payment.transfer;
     const short = state === "awaiting" && arrivals(payment).length > 0;
     if (state === "sent" || state === "not_found" || short || refundDue(order) > 0) return "مشكلة في التحويل؟";
   }
+  if (confirmIsSlow(order, now)) return "التأكيد اتأخر؟";
   return status === "confirmed" || status === "with_driver" ? "محتاج تغير حاجة في الطلب؟" : null;
 }
 
@@ -191,7 +207,7 @@ export default function OrderTracking() {
   const driver = order.status === "with_driver" ? order.driver : undefined;
   const reordering = pendingId === order._id;
   const payment = paymentLine(order);
-  const help = helpTitle(order);
+  const help = helpTitle(order, now);
   const doorTransfer =
     order.status === "with_driver" && order.payment.timing === "door" && order.payment.method !== "cash"
       ? order.payment.method
@@ -237,7 +253,7 @@ export default function OrderTracking() {
             <AppText variant="title" tone="onPrimary" accessibilityRole="header">
               {look.title}
             </AppText>
-            <AppText tone="onPrimary" style={styles.heroNote}>
+            <AppText tone="onPrimary" style={[styles.heroNote, arrivalIsLate(order, now) && styles.heroNoteLate]}>
               {heroNote(order, now)}
             </AppText>
           </FadeInView>
@@ -261,7 +277,11 @@ export default function OrderTracking() {
                         {shop.name}
                       </AppText>
                     ) : null}
-                    <StarRating rating={shop.rating} onRate={(stars) => rate({ orderId: order._id, shopId: shop.shopId, stars })} />
+                    <StarRating
+                      label={`تقييم ${shop.name}`}
+                      rating={shop.rating}
+                      onRate={(stars) => rate({ orderId: order._id, shopId: shop.shopId, stars })}
+                    />
                   </View>
                 ))}
               </View>
@@ -487,6 +507,7 @@ const styles = StyleSheet.create({
   heroSkeleton: { backgroundColor: colors.border },
   heroShape: { backgroundColor: "#E4D8CB" },
   heroNote: { opacity: 0.9, textAlign: "center" },
+  heroNoteLate: { opacity: 1, fontFamily: fonts.bold },
   body: { padding: space.lg, gap: space.md },
   card: { gap: space.sm, padding: space.lg, ...card },
   center: { alignItems: "center" },

@@ -19,15 +19,42 @@ export function isEmptyDraft({ text, photos, voice }: Draft) {
   return text.trim() === "" && photos.length === 0 && voice === null;
 }
 
+// Browser file URLs stop working after a reload.
+const storedDraft = (draft: Draft): Draft => (Platform.OS === "web" ? { ...emptyDraft, text: draft.text } : draft);
+
 /** The new request being written. It outlives the screen, so signing in or leaving the app keeps it. */
 export const useSpecialDraft = create<Draft>()(
   persist(() => emptyDraft, {
     name: "special-draft",
     storage: createJSONStorage(() => AsyncStorage),
-    // Browser file URLs stop working after a reload.
-    partialize: (draft) => (Platform.OS === "web" ? { ...emptyDraft, text: draft.text } : draft),
+    partialize: storedDraft,
   }),
 );
+
+/** Replies being written in special order chats, by order id. */
+export const useReplyDrafts = create<Record<string, Draft>>()(
+  persist((): Record<string, Draft> => ({}), {
+    name: "reply-drafts",
+    storage: createJSONStorage(() => AsyncStorage),
+    partialize: (drafts) => Object.fromEntries(Object.entries(drafts).map(([orderId, draft]) => [orderId, storedDraft(draft)])),
+  }),
+);
+
+export function updateReplyDraft(orderId: string, update: (draft: Draft) => Draft) {
+  useReplyDrafts.setState(({ [orderId]: draft = emptyDraft, ...others }) => {
+    const updated = update(draft);
+    return isEmptyDraft(updated) ? others : { ...others, [orderId]: updated };
+  }, true);
+}
+
+/** Forgets everything typed for a special order, so the next person to use the device doesn't see it. */
+export function clearDrafts() {
+  useSpecialDraft.setState(emptyDraft);
+  useReplyDrafts.setState({}, true);
+}
+
+/** Whether an order's reply is on its way. Kept outside the screen, so leaving it mid-send and coming back can't send twice. */
+export const useReplySending = create<Record<string, boolean>>(() => ({}));
 
 export function addDraftText(text: string) {
   useSpecialDraft.setState((draft) => {

@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useEtaMinutes } from "@/lib/eta";
-import { card, colors, formatPrice, radius, space } from "@/theme";
+import { card, colors, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { DishCard, DishCardSkeleton } from "./dish-card";
 import { PhotoBox } from "./photo-box";
@@ -23,7 +23,6 @@ export function ShopCard({ shop, now, dishes = [] }: Props) {
   const open = shopState(shop, now) === "open";
   const etaMinutes = useEtaMinutes(shop.prepMinutes);
   const shown = dishes.slice(0, MAX_DISHES);
-  const details = [shop.minOrder ? `أقل طلب ${formatPrice(shop.minOrder)}` : "", shop.description].filter(Boolean).join(" · ");
   return (
     <View style={styles.card}>
       <Pressable
@@ -62,9 +61,9 @@ export function ShopCard({ shop, now, dishes = [] }: Props) {
               <ShopStatusPill shop={shop} now={now} />
             )}
           </View>
-          {details ? (
+          {shop.description ? (
             <AppText variant="caption" tone="muted" numberOfLines={1}>
-              {details}
+              {shop.description}
             </AppText>
           ) : null}
         </View>

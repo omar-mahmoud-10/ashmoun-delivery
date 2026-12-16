@@ -9,14 +9,14 @@ import { expectedArrival } from "@/convex/lib/orderStatus";
 import { specialOrderArrival } from "@/convex/lib/specialOrders";
 import { isActive, needsTransfer, orderLook, orderProgress, ProgressBar, type ActiveStatus } from "@/components/order-status";
 import { specialLook } from "@/components/special/special-status";
-import { arrivalLabel } from "@/lib/eta";
+import { arrivalLabel, isLate } from "@/lib/eta";
 import { useNow } from "@/lib/use-now";
 import { colors, fonts, radius, space, type IconName } from "@/theme";
 
 export function LiveOrderBanner() {
   const { isAuthenticated } = useConvexAuth();
   const orders = useQuery(api.orders.mine, isAuthenticated ? {} : "skip");
-  const order = orders?.find((o) => isActive(o.status));
+  const order = orders?.find(needsTransfer) ?? orders?.find((o) => isActive(o.status));
   if (!order || !isActive(order.status)) return null;
   const look = orderLook(order);
   return (
@@ -76,7 +76,7 @@ function Banner({ icon, title, about, arrival, status, action, onPress }: Banner
           <AppText variant="subtitle" tone="onPrimary">
             {title}
           </AppText>
-          <AppText variant="caption" tone="onPrimary" numberOfLines={1} style={styles.sub}>
+          <AppText variant="caption" tone="onPrimary" numberOfLines={1} style={arrival !== null && isLate(arrival, now) ? styles.late : styles.sub}>
             {arrival === null ? about : `${arrivalLabel(arrival, now)} · ${about}`}
           </AppText>
         </View>
@@ -97,6 +97,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   body: { flex: 1 },
   sub: { opacity: 0.75 },
+  late: { fontFamily: fonts.bold },
   track: { paddingHorizontal: space.md, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.primary },
   trackLabel: { fontFamily: fonts.bold },
 });

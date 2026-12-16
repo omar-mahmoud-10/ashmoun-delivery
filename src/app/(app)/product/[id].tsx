@@ -24,11 +24,11 @@ import { colors, formatPrice, radius, space } from "@/theme";
 type Selected = Record<string, string[]>;
 
 export default function Product() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <ProductSheet key={id} id={id} />;
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
+  return <ProductSheet key={id} id={id} from={from} />;
 }
 
-function ProductSheet({ id }: { id: string }) {
+function ProductSheet({ id, from }: { id: string; from?: string }) {
   const [opened] = useState(() => rememberedDish(id));
   const live = useQuery(api.catalog.product, { productId: id });
   const data = live === undefined ? opened : live;
@@ -118,7 +118,8 @@ function ProductSheet({ id }: { id: string }) {
       quantity,
     });
     if (!added) return;
-    if (router.canGoBack()) router.back();
+    if (from === "reorder") router.dismissTo("/cart");
+    else if (router.canGoBack()) router.back();
     else router.replace({ pathname: "/shop/[id]", params: { id: shop._id } });
   }
 
@@ -182,13 +183,15 @@ function ProductSheet({ id }: { id: string }) {
               </View>
               {group.options.map((option) => {
                 const isOn = (selected[group.key] ?? []).includes(option.key);
+                const full = !single && !isOn && picked >= group.max;
                 return (
                   <Pressable
                     key={option.key}
                     accessibilityRole={single ? "radio" : "checkbox"}
-                    accessibilityState={{ checked: isOn }}
+                    aria-checked={isOn}
+                    disabled={full}
                     onPress={() => toggle(group, option.key)}
-                    style={({ pressed }) => [styles.option, isOn && styles.optionOn, pressed && styles.pressed]}>
+                    style={({ pressed }) => [styles.option, isOn && styles.optionOn, full && styles.optionOff, pressed && styles.pressed]}>
                     <View style={[styles.mark, single && styles.markRound, isOn && styles.markOn]}>
                       {isOn ? (
                         single ? (
@@ -263,6 +266,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   optionOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionOff: { opacity: 0.45 },
   optionName: { flex: 1 },
   mark: {
     width: 22,
