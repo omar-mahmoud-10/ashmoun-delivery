@@ -128,7 +128,7 @@ export function SectionEditor({ section, index, count, shops, products }: Props)
       ) : (
         <Button kind="secondary" size="compact" label={isProducts ? "ضيف صنف" : "ضيف محل"} onPress={() => setPicking(true)} />
       )}
-      <ToggleRow label="ظاهر في الرئيسية" value={section.visible} onValueChange={(visible) => save(update({ sectionId, visible }))} />
+      <ToggleRow label={section.visible ? "ظاهر في الرئيسية" : "مخفي من الرئيسية"} value={section.visible} onValueChange={(visible) => save(update({ sectionId, visible }))} />
     </View>
   );
 }

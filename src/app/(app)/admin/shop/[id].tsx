@@ -2,24 +2,29 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { acceptedTransfers, methodNames, paymentOptions, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
+import { acceptedTransfers, methodNames, paymentOptions, roundMoney, TRANSFER_METHODS, type TransferMethod } from "@/convex/lib/payment";
+import { productPriceProblem } from "@/convex/lib/pricing";
 import { cleanNumber } from "@/lib/number-input";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Dots } from "@/components/dots";
+import { FormScreen } from "@/components/form-screen";
 import { PhotoBox } from "@/components/photo-box";
 import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
-import { TextField } from "@/components/text-field";
+import { TextField, webNoOutline } from "@/components/text-field";
 import { ToggleRow } from "@/components/toggle-row";
 import { Unavailable } from "@/components/unavailable";
 import { errorMessage } from "@/lib/errors";
 import { prepayProblem } from "@/lib/payment";
+import { showToast } from "@/lib/toast";
 import { usePhotoUpload } from "@/lib/upload";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
+
+const saved = { message: "التعديل اتحفظ", icon: "checkmark-circle" } as const;
 
 export default function AdminShopMenu() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,7 +35,7 @@ export default function AdminShopMenu() {
 
   return (
     <FadeInView when={waited}>
-      <ScrollView contentContainerStyle={[styles.content, adminPage]}>
+      <FormScreen contentStyle={[styles.content, adminPage]}>
         <Stack.Screen options={{ title: data.shop.name }} />
         <ShopName key={data.shop.name} shop={data.shop} />
         <ShopPayments shop={data.shop} />
@@ -44,7 +49,7 @@ export default function AdminShopMenu() {
             </AdminGrid>
           </View>
         ))}
-      </ScrollView>
+      </FormScreen>
     </FadeInView>
   );
 }
@@ -88,6 +93,7 @@ function ShopName({ shop }: { shop: Doc<"shops"> }) {
     setSaving(true);
     try {
       await renameShop({ shopId: shop._id, name });
+      showToast(saved);
     } catch (e) {
       setError(errorMessage(e));
       setSaving(false);
@@ -164,14 +170,16 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
   const [price, setPrice] = useState(String(product.price));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const parsed = Number(price);
-  const changed = price !== "" && Number.isFinite(parsed) && parsed !== product.price;
+  const typed = price === "" ? NaN : roundMoney(Number(price));
+  const changed = typed !== product.price;
+  const problem = changed ? productPriceProblem(typed) : null;
 
   async function save(change: { price: number } | { available: boolean }) {
     setError(null);
     setSaving(true);
     try {
       await updateProduct({ productId: product._id, ...change });
+      if ("price" in change) showToast(saved);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -186,6 +194,7 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
       const storageId = await uploadPhoto();
       const rejected = storageId === null ? null : await setProductPhoto({ productId: product._id, storageId });
       if (rejected) setError(rejected);
+      else if (storageId !== null) showToast(saved);
     } catch (e) {
       setError(errorMessage(e, "الصورة ماترفعتش، جرب تاني"));
     } finally {
@@ -228,13 +237,17 @@ function ProductRow({ product }: { product: Doc<"products"> }) {
           onChangeText={(text) => setPrice(cleanNumber(text))}
           returnKeyType="done"
           onSubmitEditing={() => {
-            if (changed) void save({ price: parsed });
+            if (changed && problem === null) void save({ price: typed });
           }}
-          style={styles.input}
+          style={[styles.input, problem !== null && [styles.invalid, webNoOutline]]}
         />
         <AppText tone="muted">ج.م</AppText>
-        {changed ? (
-          <Button kind="secondary" label="حفظ" busy={saving && "بنحفظ"} onPress={() => void save({ price: parsed })} />
+        {problem !== null ? (
+          <AppText tone="danger" style={styles.name}>
+            {problem}
+          </AppText>
+        ) : changed ? (
+          <Button kind="secondary" label="حفظ" busy={saving && "بنحفظ"} onPress={() => void save({ price: typed })} />
         ) : null}
       </View>
       {error ? <AppText tone="danger">{error}</AppText> : null}
@@ -280,4 +293,5 @@ const styles = StyleSheet.create({
     color: colors.ink,
     textAlign: "center",
   },
+  invalid: { borderColor: colors.danger },
 });

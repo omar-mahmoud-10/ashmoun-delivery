@@ -4,6 +4,13 @@ import type { cartSelection, optionGroup } from "../schema";
 type OptionGroup = Infer<typeof optionGroup>;
 type Selection = Infer<typeof cartSelection>;
 
+const MIN_PRICE = 1;
+const MAX_PRICE = 100_000;
+
+export function productPriceProblem(price: number) {
+  return price >= MIN_PRICE && price <= MAX_PRICE ? null : `السعر لازم يكون من ${MIN_PRICE} لـ ${MAX_PRICE} ج.م`;
+}
+
 export const MAX_QUANTITY = 20;
 export const MAX_DISH_NOTE = 100;
 

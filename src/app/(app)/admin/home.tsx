@@ -1,15 +1,16 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { MAX_SECTION_TITLE } from "@/convex/lib/home";
 import { BannerEditor } from "@/components/admin-home/banner-editor";
 import { save } from "@/components/admin-home/row-actions";
 import { SectionEditor } from "@/components/admin-home/section-editor";
-import { adminPage } from "@/components/admin-grid";
+import { settingsPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
+import { FormScreen } from "@/components/form-screen";
 import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { TextField } from "@/components/text-field";
 import { errorMessage } from "@/lib/errors";
@@ -69,7 +70,7 @@ export default function AdminHome() {
 
   return (
     <FadeInView when={waited}>
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, adminPage, styles.narrow]}>
+      <FormScreen keyboardDismissMode="on-drag" contentStyle={settingsPage}>
         <View>
           <AppText variant="title">البانرات</AppText>
           <AppText variant="caption" tone="muted">
@@ -98,48 +99,49 @@ export default function AdminHome() {
           />
         ))}
         <NewSection />
-      </ScrollView>
+      </FormScreen>
     </FadeInView>
   );
 }
 
 function HomeSkeleton() {
   return (
-    <Placeholder style={[styles.content, adminPage, styles.narrow]}>
-      <View>
-        <SkeletonLine variant="title" width={110} />
-        <SkeletonLine variant="caption" width="75%" />
-      </View>
-      <SkeletonCard style={styles.card}>
-        <Skeleton radius={radius.md} style={styles.banner} />
-        <SkeletonLine variant="caption" width="45%" />
-        {[0, 1].map((i) => (
-          <View key={i} style={styles.chips}>
-            <Skeleton width={96} height={44} radius={radius.pill} />
-            <Skeleton width={140} height={44} radius={radius.pill} />
-          </View>
-        ))}
-        <SkeletonPair end={96} endHeight={44} />
-      </SkeletonCard>
-      <Skeleton height={50} radius={radius.md} />
-      <View style={styles.heading}>
-        <SkeletonLine variant="title" width={110} />
-        <SkeletonLine variant="caption" width="75%" />
-      </View>
-      {[0, 1].map((i) => (
-        <SkeletonCard key={i} style={styles.card}>
+    <FormScreen contentStyle={settingsPage}>
+      <Placeholder style={styles.page}>
+        <View>
+          <SkeletonLine variant="title" width={110} />
+          <SkeletonLine variant="caption" width="75%" />
+        </View>
+        <SkeletonCard style={styles.card}>
+          <Skeleton radius={radius.md} style={styles.banner} />
+          <SkeletonLine variant="caption" width="45%" />
+          {[0, 1].map((i) => (
+            <View key={i} style={styles.chips}>
+              <Skeleton width={96} height={44} radius={radius.pill} />
+              <Skeleton width={140} height={44} radius={radius.pill} />
+            </View>
+          ))}
           <SkeletonPair end={96} endHeight={44} />
-          <SkeletonRow />
-          <SkeletonRow />
         </SkeletonCard>
-      ))}
-    </Placeholder>
+        <Skeleton height={50} radius={radius.md} />
+        <View style={styles.heading}>
+          <SkeletonLine variant="title" width={110} />
+          <SkeletonLine variant="caption" width="75%" />
+        </View>
+        {[0, 1].map((i) => (
+          <SkeletonCard key={i} style={styles.card}>
+            <SkeletonPair end={96} endHeight={44} />
+            <SkeletonRow />
+            <SkeletonRow />
+          </SkeletonCard>
+        ))}
+      </Placeholder>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.lg, gap: space.md },
-  narrow: { maxWidth: 720 },
+  page: { gap: space.md },
   heading: { marginTop: space.lg },
   card: { gap: space.sm, padding: space.md, ...card },
   banner: { aspectRatio: 2 },

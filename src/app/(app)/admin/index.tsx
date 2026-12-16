@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { OrderStatus } from "@/convex/lib/orderStatus";
 import { shopNames } from "@/convex/lib/orders";
@@ -12,6 +12,7 @@ import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { PrepaidPill } from "@/components/admin-payment";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { FormScreen } from "@/components/form-screen";
 import { StatusPill } from "@/components/order-status";
 import { FadeInView, Placeholder, SkeletonLine, SkeletonCard, SkeletonPair, useWaited } from "@/components/skeleton";
 import { StaffStatusPill } from "@/components/special/special-status";
@@ -60,7 +61,7 @@ export default function AdminOrders() {
   const waited = useWaited(cards === undefined);
 
   return (
-    <ScrollView contentContainerStyle={[styles.list, adminPage]}>
+    <FormScreen contentStyle={[styles.list, adminPage]}>
       <View style={styles.header}>
         <View style={styles.segments}>
           <Segment label={withNewCount("شغالة", active)} selected={view === "active"} onPress={() => setView("active")} />
@@ -110,7 +111,7 @@ export default function AdminOrders() {
           )}
         </FadeInView>
       )}
-    </ScrollView>
+    </FormScreen>
   );
 }
 

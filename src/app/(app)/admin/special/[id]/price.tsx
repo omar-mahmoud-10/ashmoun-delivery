@@ -47,8 +47,8 @@ export default function SpecialOrderPrice() {
     try {
       const photoId = await pickReceipt();
       if (photoId !== null) setReceiptId(photoId);
-    } catch {
-      setError("الصورة ماترفعتش، حاول تاني");
+    } catch (e) {
+      setError(errorMessage(e, "الصورة ماترفعتش، حاول تاني"));
     } finally {
       setBusy(null);
     }

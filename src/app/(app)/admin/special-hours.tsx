@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { formatMinute, type WeeklyHours } from "@/convex/lib/hours";
+import { settingsPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Chip } from "@/components/chip";
@@ -12,6 +13,7 @@ import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, useWaite
 import { ToggleRow } from "@/components/toggle-row";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
+import { useLeaveQuestion } from "@/lib/unsaved";
 import { card, colors, fonts, radius, space } from "@/theme";
 
 type DayHours = WeeklyHours[number];
@@ -24,6 +26,7 @@ export default function SpecialOrderHours() {
   const update = useMutation(api.adminSpecialOrders.updateSettings);
   const [edited, setEdited] = useState<WeeklyHours | null>(null);
   const [saving, setSaving] = useState(false);
+  useLeaveQuestion(edited !== null, () => setEdited(null));
 
   const waited = useWaited(settings === undefined);
 
@@ -54,8 +57,13 @@ export default function SpecialOrderHours() {
 
   return (
     <FormScreen
+      contentStyle={settingsPage}
       footer={
-        edited !== null || settings === null ? <Button label="حفظ المواعيد" busy={saving && "بنحفظ"} onPress={() => void save()} /> : undefined
+        edited !== null || settings === null ? (
+          <View style={styles.footer}>
+            <Button label="حفظ المواعيد" busy={saving && "بنحفظ"} onPress={() => void save()} />
+          </View>
+        ) : undefined
       }>
       <FadeInView when={waited} style={styles.page}>
         {settings === null ? (
@@ -91,7 +99,7 @@ export default function SpecialOrderHours() {
 
 function HoursSkeleton() {
   return (
-    <FormScreen>
+    <FormScreen contentStyle={settingsPage}>
       <Placeholder style={styles.page}>
         <SkeletonCard style={styles.card}>
           <SkeletonPair end={52} endHeight={44} />
@@ -216,10 +224,11 @@ function TimePicker({ minute, onChange }: { minute: number; onChange: (minute: n
 }
 
 const styles = StyleSheet.create({
-  page: { gap: space.lg },
+  footer: { ...settingsPage, maxWidth: settingsPage.maxWidth - space.xl * 2 },
+  page: { gap: space.md },
   grow: { flex: 1 },
-  card: { ...card, width: "100%", maxWidth: 560, gap: space.md, padding: space.lg },
-  warning: { maxWidth: 560, padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
+  card: { ...card, gap: space.md, padding: space.lg },
+  warning: { padding: space.lg, borderRadius: radius.md, backgroundColor: colors.warningSoft },
   day: { gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   time: {

@@ -2,16 +2,17 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { AdminGrid, adminPage } from "@/components/admin-grid";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
+import { FormScreen } from "@/components/form-screen";
 import { PhotoBox } from "@/components/photo-box";
+import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { ToggleRow } from "@/components/toggle-row";
 import { ShopStatusBadge, shopState, todayHoursLabel } from "@/components/shop-status";
-import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonPair, SkeletonRow, useWaited } from "@/components/skeleton";
 import { errorMessage } from "@/lib/errors";
 import { showToast } from "@/lib/toast";
 import { usePhotoUpload } from "@/lib/upload";
@@ -26,7 +27,6 @@ export default function AdminShops() {
   const uploadPhoto = usePhotoUpload();
   const [uploadingId, setUploadingId] = useState<Id<"shops"> | null>(null);
   const now = useNow();
-  const waited = useWaited(shops === undefined);
 
   async function changePhoto(shopId: Id<"shops">) {
     setUploadingId(shopId);
@@ -34,6 +34,7 @@ export default function AdminShops() {
       const storageId = await uploadPhoto();
       const rejected = storageId === null ? null : await setShopPhoto({ shopId, storageId });
       if (rejected) showToast({ message: rejected, tone: "error" });
+      else if (storageId !== null) showToast({ message: "التعديل اتحفظ", icon: "checkmark-circle" });
     } catch (e) {
       showToast({ message: errorMessage(e, "الصورة ماترفعتش، جرب تاني"), tone: "error" });
     } finally {
@@ -41,11 +42,13 @@ export default function AdminShops() {
     }
   }
 
+  const waited = useWaited(shops === undefined);
+
   if (shops === undefined) return <ShopsSkeleton />;
 
   return (
     <FadeInView when={waited}>
-      <ScrollView contentContainerStyle={[styles.content, adminPage]}>
+      <FormScreen contentStyle={[styles.content, adminPage]}>
         {error ? <AppText tone="danger">{error}</AppText> : null}
         <AdminGrid>
           {shops.map((shop) => (
@@ -83,7 +86,7 @@ export default function AdminShops() {
             </View>
           ))}
         </AdminGrid>
-      </ScrollView>
+      </FormScreen>
     </FadeInView>
   );
 }

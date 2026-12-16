@@ -20,6 +20,7 @@ import type * as home from "../home.js";
 import type * as http from "../http.js";
 import type * as lib_delivery from "../lib/delivery.js";
 import type * as lib_deliveryArea from "../lib/deliveryArea.js";
+import type * as lib_drivers from "../lib/drivers.js";
 import type * as lib_files from "../lib/files.js";
 import type * as lib_home from "../lib/home.js";
 import type * as lib_hours from "../lib/hours.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/delivery": typeof lib_delivery;
   "lib/deliveryArea": typeof lib_deliveryArea;
+  "lib/drivers": typeof lib_drivers;
   "lib/files": typeof lib_files;
   "lib/home": typeof lib_home;
   "lib/hours": typeof lib_hours;
