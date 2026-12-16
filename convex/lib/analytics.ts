@@ -12,11 +12,12 @@ async function captureStatus(
   { _id, userId, status }: Pick<Order | Doc<"specialOrders">, "_id" | "userId" | "status">,
   details: { order_type: "cart" | "special"; total?: number; [property: string]: unknown },
 ) {
+  if (!env.POSTHOG_PROJECT_TOKEN) return;
   await posthog.capture(ctx, {
     distinctId: userId,
     event: status === "created" ? "order placed" : "order status changed",
     disableGeoip: true,
-    properties: { environment: env.POSTHOG_ENVIRONMENT, order_id: _id, status, ...details },
+    properties: { environment: env.POSTHOG_ENVIRONMENT ?? "unset", order_id: _id, status, ...details },
   });
 }
 

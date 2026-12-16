@@ -107,7 +107,6 @@ export const useCart = create<CartState>()(
           dish_id: line.productId,
           dish_name: line.name,
           unit_price: line.unitPrice,
-          quantity: line.quantity,
         });
       },
       setQuantity: (key, quantity) => {

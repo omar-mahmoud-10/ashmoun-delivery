@@ -8,14 +8,14 @@ const token = process.env.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
 export const posthog = token
   ? new PostHog(token, {
-      host: process.env.EXPO_PUBLIC_POSTHOG_HOST,
+      host: "https://eu.i.posthog.com",
       disableGeoip: true,
       disableSurveys: true,
       disableRemoteFeatureFlags: true,
       before_send: (event) => {
         if (event === null) return null;
         const { url: _openedFrom, ...properties } = event.properties ?? {};
-        return { ...event, properties: { ...properties, environment: process.env.EXPO_PUBLIC_POSTHOG_ENVIRONMENT ?? null } };
+        return { ...event, properties: { ...properties, environment: process.env.EXPO_PUBLIC_POSTHOG_ENVIRONMENT ?? "unset" } };
       },
     })
   : undefined;

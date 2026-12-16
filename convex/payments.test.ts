@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { refundDue, refundTargets, type PaymentChoice } from "./lib/payment";
@@ -181,6 +181,8 @@ test("an order that chose a transfer at the door can't be delivered without sayi
 });
 
 test("analytics hears of each status once, under the customer, with nothing that says who or where they are", async () => {
+  vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
+  onTestFinished(() => void vi.unstubAllEnvs());
   const { t, asAdmin, asCustomer, customerId, addressId, report, milk, rings, burger } = await setup();
   await asAdmin.mutation(api.payments.update, { limit: 60, wallet: { on: true, account: WALLET } });
   const send = () =>

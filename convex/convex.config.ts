@@ -5,14 +5,13 @@ import { v } from "convex/values";
 const app = defineApp({
   env: {
     POSTHOG_PROJECT_TOKEN: v.optional(v.string()),
-    POSTHOG_HOST: v.optional(v.string()),
     POSTHOG_ENVIRONMENT: v.optional(v.string()),
   },
 });
 app.use(posthog, {
   env: {
     POSTHOG_PROJECT_TOKEN: app.env.POSTHOG_PROJECT_TOKEN,
-    POSTHOG_HOST: app.env.POSTHOG_HOST,
+    POSTHOG_HOST: "https://eu.i.posthog.com",
   },
 });
 
