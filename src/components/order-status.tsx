@@ -95,7 +95,7 @@ export function OrderSteps({ status, steps }: { status?: ActiveStatus | "deliver
             <View style={[styles.stepIcon, done && styles.stepIconDone]}>
               <Ionicons name={step.icon} size={16} color={done ? colors.onPrimary : colors.muted} />
             </View>
-            <AppText variant="caption" tone={done ? "ink" : "muted"} style={done && styles.stepLabelDone}>
+            <AppText variant="caption" tone={done ? "ink" : "muted"} style={[styles.stepLabel, done && styles.stepLabelDone]}>
               {step.label}
             </AppText>
           </View>
@@ -193,6 +193,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
   },
   stepIconDone: { backgroundColor: colors.primary },
+  stepLabel: { textAlign: "center" },
   stepLabelDone: { fontFamily: fonts.bold },
   faded: { opacity: 0.5 },
   bar: { height: 6, borderRadius: radius.pill, overflow: "hidden" },

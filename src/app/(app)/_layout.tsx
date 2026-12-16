@@ -13,7 +13,7 @@ export const unstable_settings = { anchor: "(tabs)" };
 export default function AppLayout() {
   const { isAuthenticated } = useConvexAuth();
   const me = useQuery(api.users.me, isAuthenticated ? {} : "skip");
-  usePushNotifications(isAuthenticated && me != null);
+  usePushNotifications(me?._id, me?.isAdmin === true);
   return (
     <>
       <OrderCheck />

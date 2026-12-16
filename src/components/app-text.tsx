@@ -1,4 +1,4 @@
-import { StyleSheet, Text, type TextProps } from "react-native";
+import { PixelRatio, Platform, StyleSheet, Text, type TextProps } from "react-native";
 import { colors, fonts } from "@/theme";
 
 // Strings with only digits or emoji would otherwise resolve to LTR on web (dir="auto").
@@ -29,11 +29,16 @@ type Props = TextProps & {
     | "mutedInk";
 };
 
+// Android 14 scales large sizes less than small ones, so a line height set for 1.0 grows slower than its text and cuts
+// Cairo's dots. Without one, the line takes the font's own height.
+const naturalLine = { lineHeight: undefined };
+
 export function AppText({ variant = "body", tone = "ink", style, ...props }: Props) {
+  const enlarged = Platform.OS === "android" && PixelRatio.getFontScale() > 1;
   return (
     <Text
       {...props}
-      style={[styles.base, textVariants[variant], { color: colors[tone] }, style]}
+      style={[styles.base, textVariants[variant], { color: colors[tone] }, style, enlarged && naturalLine]}
     />
   );
 }

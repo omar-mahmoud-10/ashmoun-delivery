@@ -4,9 +4,11 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { router } from "expo-router";
-import { useCallback, useEffect } from "react";
-import { Platform } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Platform } from "react-native";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { offerSettings } from "@/lib/permissions";
 
 let deviceToken: string | null = null;
 
@@ -20,37 +22,42 @@ async function currentPushToken() {
   return projectId ? (await Notifications.getExpoPushTokenAsync({ projectId })).data : null;
 }
 
-async function getPushToken() {
-  if (Platform.OS === "web") return null;
-  if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("orders", {
-      name: "حالة الطلبات",
-      importance: AndroidImportance.HIGH,
-    });
-  }
-  if (!(await Notifications.getPermissionsAsync()).granted) await Notifications.requestPermissionsAsync();
-  return currentPushToken();
+function useRegisterDevice() {
+  const savePushToken = useMutation(api.users.savePushToken);
+  return useCallback(
+    async ({ ask }: { ask: boolean }) => {
+      if (Platform.OS === "web") return;
+      if (Platform.OS === "android") {
+        // Android 13 shows the permission question only once a channel exists.
+        await Notifications.setNotificationChannelAsync("orders", {
+          name: "حالة الطلبات",
+          importance: AndroidImportance.HIGH,
+        });
+      }
+      if (ask) await Notifications.requestPermissionsAsync();
+      const token = await currentPushToken();
+      if (!token) return;
+      deviceToken = token;
+      await savePushToken({ token });
+    },
+    [savePushToken],
+  );
 }
 
-// Registers this device for order-status pushes and opens the order when a push is tapped,
-// including the tap that launched a closed app.
-export function usePushNotifications(enabled: boolean) {
-  const savePushToken = useMutation(api.users.savePushToken);
+/**
+ * Registers a device that already allows notifications for order-status pushes, and opens the order when a push is tapped,
+ * including the tap that launched a closed app. Only admins are asked to allow them here; see {@link useNotificationAsk}.
+ */
+export function usePushNotifications(userId: Id<"users"> | undefined, isAdmin: boolean) {
+  const register = useRegisterDevice();
   const lastResponse = useLastNotificationResponse();
 
   useEffect(() => {
-    if (!enabled) return;
-    getPushToken()
-      .then(async (token) => {
-        if (!token) return;
-        deviceToken = token;
-        await savePushToken({ token });
-      })
-      .catch(() => {});
-  }, [enabled, savePushToken]);
+    if (userId) register({ ask: isAdmin }).catch(() => {});
+  }, [userId, isAdmin, register]);
 
   useEffect(() => {
-    if (!enabled || !lastResponse) return;
+    if (!userId || !lastResponse) return;
     const data = lastResponse.notification.request.content.data ?? {};
     const { orderId, adminOrderId, specialOrderId, adminSpecialOrderId } = data;
     if (typeof orderId === "string") router.push({ pathname: "/order/[id]", params: { id: orderId } });
@@ -58,7 +65,36 @@ export function usePushNotifications(enabled: boolean) {
     else if (typeof specialOrderId === "string") router.push({ pathname: "/special/[id]", params: { id: specialOrderId } });
     else if (typeof adminSpecialOrderId === "string") router.push({ pathname: "/admin/special/[id]", params: { id: adminSpecialOrderId } });
     Notifications.clearLastNotificationResponse();
-  }, [enabled, lastResponse]);
+  }, [userId, lastResponse]);
+}
+
+export function useNotificationAsk() {
+  const register = useRegisterDevice();
+  const [needed, setNeeded] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    Notifications.getPermissionsAsync()
+      .then(({ granted }) => setNeeded(!granted))
+      .catch(() => {});
+  }, []);
+
+  async function ask() {
+    setNeeded(false);
+    const before = await Notifications.getPermissionsAsync();
+    await register({ ask: true });
+    const after = await Notifications.getPermissionsAsync();
+    // Android also reports "can't ask again" after Back on its question, so only a second such answer means it is blocked.
+    if (after.granted || after.canAskAgain || before.canAskAgain) return;
+    offerSettings({ title: "الإشعارات مقفولة", message: "افتحها للتطبيق من إعدادات الموبايل عشان نعرّفك بكل جديد في طلبك." });
+    const returning = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      returning.remove();
+      register({ ask: false }).catch(() => {});
+    });
+  }
+
+  return { needed, ask: () => void ask().catch(() => {}) };
 }
 
 export function useSignOut() {

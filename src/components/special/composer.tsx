@@ -6,6 +6,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "reac
 import { MAX_PHOTOS, MAX_TEXT } from "@/convex/lib/specialOrders";
 import { Dots } from "@/components/dots";
 import { webNoOutline } from "@/components/text-field";
+import { offerSettings } from "@/lib/permissions";
 import { addPhotos, isEmptyDraft, pickPhotos, takePhoto, type Draft } from "@/lib/special-draft";
 import { showToast } from "@/lib/toast";
 import type { LocalFile } from "@/lib/upload";
@@ -60,8 +61,11 @@ export function Composer({ draft, onChange, onSend, sending, locked = false, loa
     starting.current = true;
     Keyboard.dismiss();
     try {
-      if (!(await requestRecordingPermissionsAsync()).granted) {
-        return showToast({ message: "اسمح للتطبيق بالميكروفون من الإعدادات", tone: "error" });
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        return permission.canAskAgain
+          ? showToast({ message: "اسمح بالميكروفون عشان نسجل صوتك", tone: "error" })
+          : offerSettings({ title: "الميكروفون مقفول", message: "افتحه للتطبيق من إعدادات الموبايل عشان تسجل طلبك بصوتك." });
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();

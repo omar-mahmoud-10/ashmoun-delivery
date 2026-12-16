@@ -61,7 +61,7 @@ export default function Profile() {
       <View style={[styles.card, styles.header]}>
         <View style={styles.avatar}>
           {me?.name ? (
-            <AppText variant="title" tone="primaryInk">
+            <AppText variant="title" tone="primaryInk" allowFontScaling={false}>
               {me.name.slice(0, 1)}
             </AppText>
           ) : (

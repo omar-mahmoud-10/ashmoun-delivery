@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { extraShopsCharge } from "@/convex/lib/delivery";
@@ -25,6 +25,7 @@ import { Button } from "@/components/button";
 import { DishNote } from "@/components/dish-note";
 import { isActive, orderLook, OrderSteps, orderSteps } from "@/components/order-status";
 import { KeyboardFrame } from "@/components/keyboard-frame";
+import { NotificationAsk } from "@/components/notification-ask";
 import { ReceivingAccount } from "@/components/receiving-account";
 import { SignedOut } from "@/components/signed-out";
 import { FadeInView, Placeholder, Skeleton, SkeletonLine, SkeletonCard, SkeletonRow, useWaited } from "@/components/skeleton";
@@ -189,6 +190,18 @@ export default function OrderTracking() {
   const focused = useIsFocused();
   const now = useNow();
   const waited = useWaited(order === undefined);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const transferForm = useRef<ComponentRef<typeof View>>(null);
+  const viewportHeight = useRef(0);
+
+  // The system scrolls only the focused field into view, which leaves the form's button behind the keyboard.
+  function showWholeForm() {
+    const content = scroll.current?.getInnerViewRef();
+    if (!content || !Keyboard.isVisible()) return;
+    transferForm.current?.measureLayout(content, (_x, y, _width, height) => {
+      scroll.current?.scrollTo({ y: y + height + space.md - viewportHeight.current });
+    });
+  }
 
   if (!isLoading && !isAuthenticated) {
     return <SignedOut icon="receipt" title="سجل الدخول عشان تشوف طلبك" message="الطلب محفوظ في حسابك، سجل بنفس الرقم." />;
@@ -235,7 +248,15 @@ export default function OrderTracking() {
 
   return (
     <KeyboardFrame>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroll}
+        onLayout={({ nativeEvent: { layout } }) => {
+          viewportHeight.current = layout.height;
+          showWholeForm();
+        }}
+        onContentSizeChange={showWholeForm}
+        contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
+        keyboardShouldPersistTaps="handled">
         <Stack.Screen
           options={{
             title: `طلب ${orderCode(order._id)}`,
@@ -263,8 +284,10 @@ export default function OrderTracking() {
           {isActive(order.status) ? <OrderSteps status={order.status} steps={orderSteps} /> : null}
 
           {order.payment.timing === "prepaid" ? (
-            <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} />
+            <TransferCard order={order} payment={order.payment} switchTo={order.switchableMethods} formRef={transferForm} />
           ) : null}
+
+          {isActive(order.status) ? <NotificationAsk /> : null}
 
           {order.status === "delivered" ? (
             <>
