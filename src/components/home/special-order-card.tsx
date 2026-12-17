@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
   },
-  write: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm, paddingStart: space.lg },
+  write: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg },
   hint: { flexShrink: 1 },
   cameraTarget: { width: 44, alignItems: "center", justifyContent: "center" },
   camera: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
