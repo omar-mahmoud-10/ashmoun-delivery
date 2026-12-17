@@ -136,16 +136,16 @@ function Wave() {
     <Svg width="100%" height={5} viewBox="0 0 100 5" preserveAspectRatio="none" style={styles.wave}>
       <Path
         d="M0 0 H100 C96 0 95 2.6 92 2.6 C88 2.6 82 0 78 0 C73 0 70 3.5 65 3.5 C59 3.5 55 0.9 50 0.9 C44 0.9 42 4.4 36 4.4 C29 4.4 23 0.5 18 0.5 C14 0.5 13 3.1 10 3.1 C6 3.1 3 0 0 0 Z"
-        fill={colors.primary}
+        fill="#F59E0B"
       />
     </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  statusBar: { backgroundColor: colors.primary },
-  overscroll: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 1000, backgroundColor: colors.primary },
-  header: { backgroundColor: colors.primary, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, gap: space.sm },
+  statusBar: { backgroundColor: "#F59E0B" },
+  overscroll: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 1000, backgroundColor: "#F59E0B" },
+  header: { backgroundColor: "#F59E0B", paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, gap: space.sm },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
   address: { minHeight: 44, justifyContent: "center", flexShrink: 1 },
   help: {
