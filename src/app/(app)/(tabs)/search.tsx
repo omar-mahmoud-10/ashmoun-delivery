@@ -10,7 +10,7 @@ import { isShopOpen } from "@/convex/lib/hours";
 import { matchRanges } from "@/convex/lib/search";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
-import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
+import { CART_BAR_SPACE, CartBar, useCartBarSpace } from "@/components/cart-bar";
 import { DishAction, priceLabel } from "@/components/dish-card";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
@@ -250,6 +250,7 @@ function Highlighted({ text, term, ...props }: HighlightedProps) {
 function CategoryGrid() {
   const categories = useQuery(api.catalog.categories);
   const waited = useWaited(categories === undefined);
+  const paddingBottom = useCartBarSpace();
 
   if (categories === undefined) {
     return (
@@ -278,7 +279,7 @@ function CategoryGrid() {
         numColumns={2}
         keyExtractor={(c) => c._id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom }]}
         columnWrapperStyle={styles.row}
         ListHeaderComponent={<AppText variant="title">الأقسام</AppText>}
         renderItem={({ item }) => (

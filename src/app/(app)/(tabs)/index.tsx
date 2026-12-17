@@ -3,7 +3,7 @@ import { use } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { css, cubicBezier, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
-import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
+import { CartBar, useCartBarSpace } from "@/components/cart-bar";
 import { DishCardSkeleton } from "@/components/dish-card";
 import { BannerCarousel, BannerCarouselSkeleton } from "@/components/home/banner-carousel";
 import { CategoryRow, CategoryRowSkeleton } from "@/components/home/category-row";
@@ -25,6 +25,7 @@ export default function Home() {
   const loading = home === undefined || categories === undefined;
   const waited = useWaited(loading);
   const arriving = use(ArrivingContext);
+  const paddingBottom = useCartBarSpace();
   const entrance = useReducedMotion() || !arriving ? undefined : arrival;
 
   return (
@@ -32,7 +33,7 @@ export default function Home() {
       <Animated.View style={entrance?.strip}>
         <HomeStatusBar />
       </Animated.View>
-      <ScrollView scrollEnabled={!loading} contentContainerStyle={styles.list}>
+      <ScrollView scrollEnabled={!loading} contentContainerStyle={[styles.list, { paddingBottom }]}>
         <Animated.View style={[styles.top, entrance?.header]}>
           <HomeHeader />
         </Animated.View>
@@ -87,7 +88,7 @@ function HomeSkeleton() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.lg },
+  list: { padding: space.lg, gap: space.lg },
   top: { marginHorizontal: -space.lg, marginTop: -space.lg },
   rowSkeleton: { flexDirection: "row", gap: space.md },
   content: { gap: space.lg },
