@@ -1,6 +1,7 @@
-import { router } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeInDown, LayoutAnimationConfig } from "react-native-reanimated";
+import { router, usePathname } from "expo-router";
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from "react-native";
+import Animated, { Easing, FadeIn, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cartCount, cartShops, cartSubtotal, pricedLines, useCart, useCartQuote } from "@/lib/cart";
 import { useToastClearance } from "@/lib/toast";
@@ -8,25 +9,74 @@ import { colors, formatPrice, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { shopCount } from "./price-summary";
 
-export const CART_BAR_SPACE = 96;
+const DISH_BELOW_TAP = 128;
 
-export function useCartBarSpace() {
-  return useCart((s) => (s.lines.length > 0 ? CART_BAR_SPACE : space.lg));
+type ListAboveCartBarProps = Omit<ScrollViewProps, "onLayout"> & {
+  ref?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  overSafeArea?: boolean;
+};
+
+export function ListAboveCartBar({ ref, overSafeArea = false, contentContainerStyle, onScroll, ...props }: ListAboveCartBarProps) {
+  const insets = useSafeAreaInsets();
+  const barShown = useCart((s) => s.lines.length > 0);
+  const reducedMotion = useReducedMotion();
+  const pathname = usePathname();
+  const ownRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const list = ref ?? ownRef;
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const last = useRef({ top: 0, tapY: 0, tapPath: pathname, barShown });
+
+  useEffect(() => {
+    if (pathname !== last.current.tapPath && !pathname.startsWith("/product/")) last.current.tapY = 0;
+  }, [pathname]);
+
+  return (
+    <View
+      ref={frame}
+      style={styles.list}
+      onStartShouldSetResponderCapture={(event) => {
+        if (frame.current) last.current.tapY = event.nativeEvent.pageY - frame.current.getBoundingClientRect().top;
+        last.current.tapPath = pathname;
+        return false;
+      }}>
+      <ScrollView
+        scrollEventThrottle={16}
+        {...props}
+        ref={list}
+        contentContainerStyle={[contentContainerStyle, { paddingBottom: space.lg + (overSafeArea && !barShown ? insets.bottom : 0) }]}
+        onScroll={(event) => {
+          last.current.top = event.nativeEvent.contentOffset.y;
+          onScroll?.(event);
+        }}
+        onLayout={(event) => {
+          const { top, tapY, barShown: barWasShown } = last.current;
+          last.current.barShown = barShown;
+          const hidden = tapY + DISH_BELOW_TAP - event.nativeEvent.layout.height;
+          if (barShown && !barWasShown && hidden > 0) {
+            requestAnimationFrame(() => list.current?.scrollTo({ y: top + hidden, animated: !reducedMotion }));
+          }
+        }}
+      />
+    </View>
+  );
 }
 
 export function CartBar({ overSafeArea = false }: { overSafeArea?: boolean }) {
   const insets = useSafeAreaInsets();
+  const bottomInset = overSafeArea ? insets.bottom : 0;
+  const [height, setHeight] = useState(0);
   const lines = useCart((s) => s.lines);
   const priced = pricedLines(useCartQuote());
   const shops = cartShops(lines);
-  useToastClearance(lines.length > 0 ? CART_BAR_SPACE : 0);
+  useToastClearance(lines.length > 0 ? height - bottomInset + space.sm : 0);
 
   return (
     <LayoutAnimationConfig skipEntering>
       {lines.length > 0 ? (
         <Animated.View
-          entering={FadeInDown.duration(200)}
-          style={[styles.place, overSafeArea && { bottom: space.lg + insets.bottom }]}>
+          entering={FadeIn.duration(150).easing(Easing.bezier(0.23, 1, 0.32, 1))}
+          onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+          style={[styles.dock, { paddingBottom: space.sm + bottomInset }]}>
           <Pressable
             style={({ pressed }) => [styles.bar, pressed && styles.pressed]}
             accessibilityRole="button"
@@ -57,20 +107,23 @@ export function CartBar({ overSafeArea = false }: { overSafeArea?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  place: { position: "absolute", left: space.lg, right: space.lg, bottom: space.lg },
+  list: { flex: 1 },
+  dock: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
   pressed: { transform: [{ scale: 0.98 }] },
   bar: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    padding: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
     borderRadius: radius.lg,
     backgroundColor: colors.primary,
-    shadowColor: colors.ink,
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
   count: {
     width: 36,
