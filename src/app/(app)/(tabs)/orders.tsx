@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useNavigation } from "expo-router";
+import { useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
@@ -16,7 +16,7 @@ import { FadeInView, Placeholder, Skeleton, SkeletonCard, SkeletonRow, useWaited
 import { specialLook } from "@/components/special/special-status";
 import { StarRating } from "@/components/star-rating";
 import { expectedArrival } from "@/convex/lib/orderStatus";
-import { arrivalLabel } from "@/lib/eta";
+import { arrivalLabel, isLate } from "@/lib/eta";
 import { useOrderAgain } from "@/lib/order-again";
 import { useNow } from "@/lib/use-now";
 import { card, colors, fonts, formatPrice, radius, space } from "@/theme";
@@ -50,6 +50,16 @@ export default function Orders() {
   const [segment, setSegment] = useState<Segment | null>(null);
   const { orderAgain, pendingId } = useOrderAgain();
   const waited = useWaited(orders === undefined || specialOrders === undefined);
+  const navigation = useNavigation();
+
+  useEffect(
+    () =>
+      navigation.addListener("blur", () => {
+        const tabs = navigation.getState();
+        if (tabs && tabs.routes[tabs.index]?.name !== "orders") setSegment(null);
+      }),
+    [navigation],
+  );
 
   if (!isLoading && !isAuthenticated) {
     return (
@@ -147,7 +157,7 @@ function ActiveCard({ order, status }: { order: Order; status: ActiveStatus }) {
           <AppText variant="subtitle" numberOfLines={1}>
             {shopNames(order.shops)}
           </AppText>
-          <AppText variant="caption" style={{ color: look.color }}>
+          <AppText variant="caption" style={[{ color: look.color }, arrival !== null && isLate(arrival, now) && styles.late]}>
             {arrival === null ? look.short : `${look.short} · ${arrivalLabel(arrival, now)}`}
           </AppText>
         </View>
@@ -180,7 +190,7 @@ function SpecialCard({ order }: { order: SpecialOrderSummary }) {
           <AppText variant="subtitle" tone={ended ? "muted" : "ink"} numberOfLines={1}>
             {order.snippet}
           </AppText>
-          <AppText variant="caption" tone="muted" style={active && { color: look.color }}>
+          <AppText variant="caption" tone="muted" style={active && [{ color: look.color }, arrival !== null && isLate(arrival, now) && styles.late]}>
             {active ? (arrival === null ? look.short : `${look.short} · ${arrivalLabel(arrival, now)}`) : `طلب خاص · ${dateFormat(order._creationTime)}`}
           </AppText>
         </View>
@@ -309,6 +319,7 @@ const styles = StyleSheet.create({
   },
   faded: { opacity: 0.5 },
   grow: { flex: 1 },
+  late: { fontFamily: fonts.bold },
   rating: { alignItems: "center" },
   rateRow: { alignItems: "center", paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
   metaRow: { flexDirection: "row", gap: space.xs },
