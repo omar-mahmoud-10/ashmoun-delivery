@@ -60,6 +60,7 @@ export default function TabsLayout() {
           title: "طلباتي",
           tabBarIcon: icon("receipt", "receipt-outline"),
           tabBarBadge: runningOrders > 0 ? runningOrders : undefined,
+          tabBarAccessibilityLabel: runningOrders > 0 ? `طلباتي، الطلبات الحالية: ${runningOrders}` : undefined,
         }}
       />
       <Tabs.Screen name="profile" options={{ title: "حسابي", tabBarIcon: icon("person", "person-outline") }} />
