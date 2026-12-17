@@ -1,7 +1,7 @@
 export const DELIVERY_CITY = "مدينة بركة السبع";
 export const DELIVERY_AREA = `بنوصل داخل ${DELIVERY_CITY}`;
 
-const PUBLIC_PAGES = "https://ashmoun-delivery.github.io/ashmoun-delivery";
+const PUBLIC_PAGES = "https://ashmoun-delivery--legal.expo.app";
 export const PRIVACY_URL = `${PUBLIC_PAGES}/privacy/`;
 export const DELETE_ACCOUNT_URL = `${PUBLIC_PAGES}/delete-account/`;
 
