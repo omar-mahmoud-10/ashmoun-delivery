@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useNavigation } from "expo-router";
+import { useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import { shopNames, type Order } from "@/convex/lib/orders";
@@ -50,6 +50,16 @@ export default function Orders() {
   const [segment, setSegment] = useState<Segment | null>(null);
   const { orderAgain, pendingId } = useOrderAgain();
   const waited = useWaited(orders === undefined || specialOrders === undefined);
+  const navigation = useNavigation();
+
+  useEffect(
+    () =>
+      navigation.addListener("blur", () => {
+        const tabs = navigation.getState();
+        if (tabs && tabs.routes[tabs.index]?.name !== "orders") setSegment(null);
+      }),
+    [navigation],
+  );
 
   if (!isLoading && !isAuthenticated) {
     return (
