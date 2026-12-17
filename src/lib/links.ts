@@ -42,7 +42,15 @@ export async function sendToDriver(driverPhone: string | undefined, message: str
   }
 }
 
+function openInBrowser(url: string, failure: string) {
+  WebBrowser.openBrowserAsync(url).catch(() => showToast({ message: failure, tone: "error" }));
+}
+
 /** Opens a photo full size in the browser, where it can be zoomed. */
 export function openPhoto(url: string) {
-  WebBrowser.openBrowserAsync(url).catch(() => showToast({ message: "مقدرناش نفتح الصورة", tone: "error" }));
+  openInBrowser(url, "مقدرناش نفتح الصورة");
+}
+
+export function openPage(url: string) {
+  openInBrowser(url, "مقدرناش نفتح الصفحة");
 }

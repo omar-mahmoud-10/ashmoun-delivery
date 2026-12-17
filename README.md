@@ -122,6 +122,9 @@ Usage goes to PostHog EU Cloud, project [403772](https://eu.posthog.com/project/
 
 The environment is `development`, `preview` or `production`.
 
+## Privacy pages
+GitHub Pages serves `docs/` from `main`: the [privacy policy](https://ashmoun-delivery.github.io/ashmoun-delivery/privacy/) and the [delete-account page](https://ashmoun-delivery.github.io/ashmoun-delivery/delete-account/). Google Play links to both. When the app collects or shares something new, update the policy and its date in the same PR.
+
 ## Push notifications
 Every admin status change sends an Expo push to the customer's devices, and so does a staff reply in a special order. New orders of both kinds and customer messages push to admins. Fifteen minutes after a send, the backend reads Expo's delivery receipts: it forgets devices that are gone, and any other failure shows as a failed `push:checkReceipts` in the Convex logs.
 
