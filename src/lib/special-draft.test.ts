@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { clearDrafts, isEmptyDraft, updateReplyDraft, useReplyDrafts, useSpecialDraft } from "./special-draft";
 
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+vi.mock("expo-image-manipulator", () => ({}));
 vi.mock("expo-image-picker", () => ({}));
 vi.mock("@/lib/toast", () => ({}));
 vi.mock("@react-native-async-storage/async-storage", () => ({
