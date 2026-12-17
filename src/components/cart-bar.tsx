@@ -8,7 +8,7 @@ import { colors, formatPrice, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { shopCount } from "./price-summary";
 
-const CART_BAR_SPACE = 96;
+export const CART_BAR_SPACE = 96;
 
 export function useCartBarSpace() {
   return useCart((s) => (s.lines.length > 0 ? CART_BAR_SPACE : space.lg));

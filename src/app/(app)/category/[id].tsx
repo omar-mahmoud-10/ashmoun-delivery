@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   chips: { paddingHorizontal: space.lg, paddingVertical: space.sm, gap: space.sm, alignItems: "center" },
   chipsGap: { width: 1, height: 24, marginHorizontal: space.xs, backgroundColor: colors.border },
   chipsDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  list: { padding: space.lg, paddingTop: space.xs },
+  list: { paddingHorizontal: space.lg, paddingTop: space.xs },
   cards: { gap: space.md },
   note: { textAlign: "center", paddingVertical: space.xl },
   empty: { alignItems: "center", gap: space.md, paddingVertical: space.xl },
