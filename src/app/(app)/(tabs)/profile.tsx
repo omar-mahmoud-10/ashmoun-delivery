@@ -96,7 +96,7 @@ export default function Profile() {
       ) : null}
       <View style={styles.group}>
         <LinkRow icon="log-out" title="تسجيل الخروج" danger onPress={() => void onSignOut()} />
-        <LinkRow icon="trash" title="حذف الحساب" danger onPress={() => openPage(DELETE_ACCOUNT_URL)} />
+        <LinkRow icon="trash" title="حذف الحساب" subtitle="هنوريك تطلب الحذف إزاي" danger onPress={() => openPage(DELETE_ACCOUNT_URL)} />
       </View>
     </ScrollView>
   );

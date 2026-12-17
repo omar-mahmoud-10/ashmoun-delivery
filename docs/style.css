@@ -1,4 +1,4 @@
-:root { --ink: #1f1a17; --muted: #5f564f; --border: #efe6dc; --primary: #b23a0a; --soft: #ffe8dc; }
+:root { --ink: #1f1a17; --muted: #5f564f; --border: #efe6dc; --primary: #b23a0a; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #fbf7f2; color: var(--ink); font: 17px/1.8 Cairo, "Segoe UI", Tahoma, "Geeza Pro", sans-serif; }
 main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
