@@ -26,7 +26,7 @@ pnpm install
 pnpm exec convex deployment create erensafty:ashmoun-delivery:local --select   # writes .env.local
 pnpm exec convex dev            # leave it running, and use a second terminal for the rest
 pnpm exec convex env list --deployment dev --include-values | pnpm exec convex env set   # copies the auth keys from the shared dev backend
-pnpm exec convex run seed:run   # delivery settings, drivers, the demo catalog and Home banners and sections (skips what exists)
+pnpm seed                       # delivery settings, drivers, the demo catalog and Home banners and sections (skips what exists)
 pnpm start                      # press w for web, or open a dev build
 ```
 
@@ -40,21 +40,17 @@ The shared dev backend serves the `preview` builds and the hosted web preview.
 
 Convex Auth needs these deployment env vars: `JWT_PRIVATE_KEY`, `JWKS` and `SITE_URL`. See https://labs.convex.dev/auth/setup.
 
-The demo catalog and Home content live in `convex/seed.ts`, and their photos and promo banners in `seed/images/`. The seed downloads the photos from this repo on GitHub, so they must be pushed first. A deployment that has a catalog but an empty Home gets only the Home banners and sections. To replace an existing catalog, which deletes its shops, menus, Home banners and sections, and their photos:
+The demo catalog and Home content live in `convex/seed.ts`, and their photos and promo banners in `seed/images/`. `pnpm seed` uploads the photos from your checkout; add `--deployment <name>` to seed another deployment. A deployment that has a catalog but an empty Home gets only the Home banners and sections. To replace an existing catalog, which deletes its shops, menus, Home banners and sections, and their photos:
 ```sh
-pnpm exec convex run seed:run '{"replace": true}'            # photos from main
-pnpm exec convex run seed:run '{"replace": true, "ref": "my-branch"}'
+pnpm seed --replace
 ```
 
 Home shows a category's cut-out picture, or its photo when it has none. To add the demo cut-outs to a catalog seeded before they existed, without changing anything else:
 ```sh
-pnpm exec convex run seed:addCutouts
+pnpm seed --cutouts
 ```
 
-Demo photos are WebP, at most 1000 px wide for banners, 800 px for shops and categories and 640 px for products, because Convex's free plan allows 1 GB of downloads a month across every deployment. To swap the larger JPEGs on a deployment seeded before that, without touching anything else:
-```sh
-pnpm exec convex run migrations:shrinkDemoPhotos
-```
+Demo photos are WebP, at most 1000 px wide for banners, 800 px for shops and categories and 640 px for products, because Convex's free plan allows 1 GB of downloads a month across every deployment.
 
 ### Make an admin
 Sign up in the app, then run:
@@ -123,7 +119,7 @@ Usage goes to PostHog EU Cloud, project [403772](https://eu.posthog.com/project/
 The environment is `development`, `preview` or `production`.
 
 ## Privacy pages
-GitHub Pages serves `docs/` from `main`: the [privacy policy](https://ashmoun-delivery.github.io/ashmoun-delivery/privacy/) and the [delete-account page](https://ashmoun-delivery.github.io/ashmoun-delivery/delete-account/). Google Play links to both. When the app collects or shares something new, update the policy and its date in the same PR.
+EAS Hosting serves `docs/` under the `legal` alias, deployed on every push to `main`: the [privacy policy](https://ashmoun-delivery--legal.expo.app/privacy/) and the [delete-account page](https://ashmoun-delivery--legal.expo.app/delete-account/). Google Play links to both. When the app collects or shares something new, update the policy and its date in the same PR.
 
 ## Push notifications
 Every admin status change sends an Expo push to the customer's devices, and so does a staff reply in a special order. New orders of both kinds and customer messages push to admins. Fifteen minutes after a send, the backend reads Expo's delivery receipts: it forgets devices that are gone, and any other failure shows as a failed `push:checkReceipts` in the Convex logs.

@@ -1,7 +1,6 @@
 import { type Infer, v } from "convex/values";
-import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { type ActionCtx, internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { WeeklyHours } from "./lib/hours";
 import { searchText } from "./lib/search";
 import type { bannerLink, optionGroup, sectionContent } from "./schema";
@@ -391,15 +390,30 @@ async function hasHome(ctx: QueryCtx) {
   return (await ctx.db.query("homeBanners").first()) !== null || (await ctx.db.query("homeSections").first()) !== null;
 }
 
-export const missing = internalQuery({
-  args: {},
-  handler: async (ctx) => ({ catalog: !(await hasCatalog(ctx)), home: !(await hasHome(ctx)) }),
+const bannerImages = home.banners.map((b) => b.image);
+const cutoutImages = catalog.categories.map((c) => c.cutout).filter((cutout) => cutout !== undefined);
+
+export const missingPictures = internalQuery({
+  args: { replace: v.boolean(), cutoutsOnly: v.boolean() },
+  handler: async (ctx, { replace, cutoutsOnly }) => {
+    if (cutoutsOnly) return cutoutImages;
+    const withCatalog = replace || !(await hasCatalog(ctx));
+    const withHome = replace || !(await hasHome(ctx));
+    return [...new Set([...(withCatalog ? [...imageNames(catalog), ...cutoutImages] : []), ...(withHome ? bannerImages : [])])];
+  },
 });
+
+export const uploadUrls = internalMutation({
+  args: { count: v.number() },
+  handler: async (ctx, { count }) => await Promise.all(Array.from({ length: count }, () => ctx.storage.generateUploadUrl())),
+});
+
+const storedImages = v.array(v.object({ name: v.string(), storageId: v.id("_storage") }));
 
 export const replaceSeed = internalMutation({
   args: {
     replace: v.boolean(),
-    images: v.array(v.object({ name: v.string(), storageId: v.id("_storage") })),
+    images: storedImages,
   },
   handler: async (ctx, { replace, images }) => {
     const withCatalog = replace || !(await hasCatalog(ctx));
@@ -416,76 +430,32 @@ export const replaceSeed = internalMutation({
     const imageIds = new Map(images.map((i) => [i.name, i.storageId]));
     if (withCatalog) await insertCatalog(ctx, catalog, imageIds);
     if (withHome) await insertHome(ctx, home, imageIds);
-    const used = new Set([...(withCatalog ? imageNames(catalog) : []), ...(withHome ? home.banners.map((b) => b.image) : [])]);
+    if (withCatalog) await fillCutouts(ctx, imageIds);
+    const used = new Set([...(withCatalog ? [...imageNames(catalog), ...cutoutImages] : []), ...(withHome ? bannerImages : [])]);
     for (const { name, storageId } of images) if (!used.has(name)) await ctx.storage.delete(storageId);
     return withCatalog ? "seeded" : withHome ? "seeded home" : "already seeded";
   },
 });
 
-export const demoPhotos = () => [...new Set([...imageNames(catalog), ...home.banners.map((b) => b.image)])];
+async function fillCutouts(ctx: MutationCtx, images: Images) {
+  const categories = await ctx.db.query("categories").collect();
+  const filled: string[] = [];
+  for (const { name, cutout } of catalog.categories) {
+    const cutoutId = cutout && images.get(cutout);
+    if (!cutoutId) continue;
+    const category = categories.find((c) => c.name === name && c.cutoutUrl === undefined);
+    const cutoutUrl = category && (await ctx.storage.getUrl(cutoutId));
+    if (!category || !cutoutUrl) {
+      await ctx.storage.delete(cutoutId);
+      continue;
+    }
+    await ctx.db.patch(category._id, { cutoutId, cutoutUrl });
+    filled.push(name);
+  }
+  return filled;
+}
 
 export const insertCutouts = internalMutation({
-  args: { uploads: v.array(v.object({ category: v.string(), storageId: v.id("_storage") })) },
-  handler: async (ctx, { uploads }) => {
-    const categories = await ctx.db.query("categories").collect();
-    const filled: string[] = [];
-    for (const { category: name, storageId } of uploads) {
-      const category = categories.find((c) => c.name === name && c.cutoutUrl === undefined);
-      const cutoutUrl = category && (await ctx.storage.getUrl(storageId));
-      if (!category || !cutoutUrl) {
-        await ctx.storage.delete(storageId);
-        continue;
-      }
-      await ctx.db.patch(category._id, { cutoutId: storageId, cutoutUrl });
-      filled.push(name);
-    }
-    return filled;
-  },
-});
-
-export async function download(ref: string, file: string) {
-  const response = await fetch(`https://raw.githubusercontent.com/me-safty/ashmoun-delivery/${ref}/seed/images/${file}`);
-  if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
-  return await response.blob();
-}
-
-async function downloadCutouts(ref: string) {
-  return await Promise.all(
-    catalog.categories.flatMap(({ name, cutout }) =>
-      cutout === undefined ? [] : [download(ref, `${cutout}.webp`).then((picture) => ({ category: name, picture }))],
-    ),
-  );
-}
-
-async function storeCutouts(ctx: ActionCtx, cutouts: Awaited<ReturnType<typeof downloadCutouts>>): Promise<string[]> {
-  const uploads = await Promise.all(
-    cutouts.map(async ({ category, picture }) => ({ category, storageId: await ctx.storage.store(picture) })),
-  );
-  return await ctx.runMutation(internal.seed.insertCutouts, { uploads });
-}
-
-/** Gives the demo categories that have no cut-out picture one, and changes nothing else. */
-export const addCutouts = internalAction({
-  args: { ref: v.optional(v.string()) },
-  handler: async (ctx, { ref = "main" }): Promise<string[]> => await storeCutouts(ctx, await downloadCutouts(ref)),
-});
-
-// The photos are read from the public GitHub repo, so `ref` must be a pushed branch, tag or commit.
-export const run = internalAction({
-  args: { ref: v.optional(v.string()), replace: v.optional(v.boolean()) },
-  handler: async (ctx, { ref = "main", replace = false }): Promise<string> => {
-    const missing = replace ? { catalog: true, home: true } : await ctx.runQuery(internal.seed.missing, {});
-    if (!missing.catalog && !missing.home) return "already seeded";
-    const names = [...(missing.catalog ? imageNames(catalog) : []), ...(missing.home ? home.banners.map((b) => b.image) : [])];
-    const photos = await Promise.all(
-      [...new Set(names)].map(async (name) => ({ name, picture: await download(ref, `${name}.webp`) })),
-    );
-    const cutouts = missing.catalog ? await downloadCutouts(ref) : [];
-    const images = await Promise.all(
-      photos.map(async ({ name, picture }) => ({ name, storageId: await ctx.storage.store(picture) })),
-    );
-    const result = await ctx.runMutation(internal.seed.replaceSeed, { replace, images });
-    await storeCutouts(ctx, cutouts);
-    return result;
-  },
+  args: { images: storedImages },
+  handler: async (ctx, { images }) => await fillCutouts(ctx, new Map(images.map((i) => [i.name, i.storageId]))),
 });

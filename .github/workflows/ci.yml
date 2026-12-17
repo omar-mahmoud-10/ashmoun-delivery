@@ -112,3 +112,7 @@ jobs:
         run: |
           url=$(eas deploy --alias preview --json | jq -er '.aliases[0].url')
           echo "Web preview: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Deploy the privacy and delete-account pages to alias legal
+        run: |
+          url=$(eas deploy --export-dir docs --alias legal --json | jq -er '.aliases[0].url')
+          echo "Legal pages: $url" | tee -a "$GITHUB_STEP_SUMMARY"
