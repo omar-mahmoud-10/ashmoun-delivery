@@ -10,7 +10,7 @@ import { isShopOpen } from "@/convex/lib/hours";
 import { matchRanges } from "@/convex/lib/search";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
-import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
+import { CartBar, useCartBarSpace } from "@/components/cart-bar";
 import { DishAction, priceLabel } from "@/components/dish-card";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
@@ -108,6 +108,7 @@ function requestTerm(term: string) {
 function Results({ term, groups, onClear }: { term: string; groups: Group[]; onClear: () => void }) {
   const now = useNow();
   const closed = useSpecialClosed();
+  const paddingBottom = useCartBarSpace();
 
   if (groups.length === 0) {
     return (
@@ -126,7 +127,7 @@ function Results({ term, groups, onClear }: { term: string; groups: Group[]; onC
 
   const openFirst = [...groups].sort((a, b) => Number(isShopOpen(b.shop, now)) - Number(isShopOpen(a.shop, now)));
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.list}>
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.list, { paddingBottom }]}>
       {openFirst.map((group) => (
         <ShopResult key={group.shop._id} group={group} term={term} now={now} />
       ))}
@@ -250,6 +251,7 @@ function Highlighted({ text, term, ...props }: HighlightedProps) {
 function CategoryGrid() {
   const categories = useQuery(api.catalog.categories);
   const waited = useWaited(categories === undefined);
+  const paddingBottom = useCartBarSpace();
 
   if (categories === undefined) {
     return (
@@ -278,7 +280,7 @@ function CategoryGrid() {
         numColumns={2}
         keyExtractor={(c) => c._id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom }]}
         columnWrapperStyle={styles.row}
         ListHeaderComponent={<AppText variant="title">الأقسام</AppText>}
         renderItem={({ item }) => (
@@ -300,7 +302,7 @@ function CategoryGrid() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   searchRow: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs },
-  list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.md },
+  list: { padding: space.lg, gap: space.md },
   row: { flexDirection: "row", gap: space.md },
   tiles: { gap: space.md },
   skeletonRow: { padding: space.md },

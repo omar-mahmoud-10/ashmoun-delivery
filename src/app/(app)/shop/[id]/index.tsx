@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
-import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
+import { CartBar, useCartBarSpace } from "@/components/cart-bar";
 import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import { matchesAllTerms, searchTerms, searchText } from "@/convex/lib/search";
 import { PhotoBox } from "@/components/photo-box";
@@ -58,6 +58,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   const now = useNow();
   const etaMinutes = useEtaMinutes(shop.prepMinutes);
   const insets = useSafeAreaInsets();
+  const cartBarSpace = useCartBarSpace();
   const screenFocused = useIsFocused();
   const [pastCover, setPastCover] = useState(false);
   const [barPinned, setBarPinned] = useState(false);
@@ -116,7 +117,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
       {screenFocused ? <StatusBar style={statusBarOverlay === "scrim" ? "light" : "dark"} animated /> : null}
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingBottom: CART_BAR_SPACE + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: cartBarSpace + insets.bottom }}
         stickyHeaderIndices={[1]}
         scrollEventThrottle={32}
         onScroll={(event) => {
