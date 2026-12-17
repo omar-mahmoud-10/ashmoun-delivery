@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   dotDone: { backgroundColor: colors.primary, opacity: 0.45 },
   dotCurrent: { width: 20, backgroundColor: colors.primary },
   phoneField: {
-    direction: "ltr",
+    writingDirection: "ltr",
     flexDirection: "row",
     alignItems: "stretch",
     minHeight: 54,
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
   },
-  boxes: { direction: "ltr", flexDirection: "row", justifyContent: "space-between", gap: space.sm },
+  boxes: { writingDirection: "ltr", flexDirection: "row", justifyContent: "space-between", gap: space.sm },
   box: {
     flex: 1,
     maxWidth: BOX_SIZE,
