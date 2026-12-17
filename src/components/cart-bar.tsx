@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from "react-native";
-import Animated, { FadeInDown, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cartCount, cartShops, cartSubtotal, pricedLines, useCart, useCartQuote } from "@/lib/cart";
 import { useToastClearance } from "@/lib/toast";
@@ -9,7 +9,9 @@ import { colors, formatPrice, radius, space } from "@/theme";
 import { AppText } from "./app-text";
 import { shopCount } from "./price-summary";
 
-type ListAboveCartBarProps = Omit<ScrollViewProps, "onLayout" | "onContentSizeChange"> & {
+const DISH_BELOW_TAP = 128;
+
+type ListAboveCartBarProps = Omit<ScrollViewProps, "onLayout"> & {
   ref?: RefObject<ComponentRef<typeof ScrollView> | null>;
   overSafeArea?: boolean;
 };
@@ -20,28 +22,33 @@ export function ListAboveCartBar({ ref, overSafeArea = false, contentContainerSt
   const reducedMotion = useReducedMotion();
   const ownRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const list = ref ?? ownRef;
-  const last = useRef({ top: 0, height: 0, contentHeight: 0, barShown });
+  const frame = useRef<ComponentRef<typeof View>>(null);
+  const last = useRef({ top: 0, tapY: 0, barShown });
 
   return (
-    <ScrollView
-      {...props}
-      ref={list}
-      contentContainerStyle={[contentContainerStyle, { paddingBottom: space.lg + (overSafeArea && !barShown ? insets.bottom : 0) }]}
-      onScroll={(event) => {
-        last.current.top = event.nativeEvent.contentOffset.y;
-        onScroll?.(event);
-      }}
-      onContentSizeChange={(_, contentHeight) => {
-        last.current.contentHeight = contentHeight;
-      }}
-      onLayout={(event) => {
-        const { top, height, contentHeight, barShown: barWasShown } = last.current;
-        last.current.height = event.nativeEvent.layout.height;
-        last.current.barShown = barShown;
-        const wasAtEnd = height > 0 && top + height >= contentHeight - space.lg;
-        if (barShown && !barWasShown && wasAtEnd) list.current?.scrollToEnd({ animated: !reducedMotion });
-      }}
-    />
+    <View
+      ref={frame}
+      style={styles.list}
+      onStartShouldSetResponderCapture={(event) => {
+        if (frame.current) last.current.tapY = event.nativeEvent.pageY - frame.current.getBoundingClientRect().top;
+        return false;
+      }}>
+      <ScrollView
+        {...props}
+        ref={list}
+        contentContainerStyle={[contentContainerStyle, { paddingBottom: space.lg + (overSafeArea && !barShown ? insets.bottom : 0) }]}
+        onScroll={(event) => {
+          last.current.top = event.nativeEvent.contentOffset.y;
+          onScroll?.(event);
+        }}
+        onLayout={(event) => {
+          const { top, tapY, barShown: barWasShown } = last.current;
+          last.current.barShown = barShown;
+          const hidden = tapY + DISH_BELOW_TAP - event.nativeEvent.layout.height;
+          if (barShown && !barWasShown && hidden > 0) list.current?.scrollTo({ y: top + hidden, animated: !reducedMotion });
+        }}
+      />
+    </View>
   );
 }
 
@@ -58,7 +65,7 @@ export function CartBar({ overSafeArea = false }: { overSafeArea?: boolean }) {
     <LayoutAnimationConfig skipEntering>
       {lines.length > 0 ? (
         <Animated.View
-          entering={FadeInDown.duration(200)}
+          entering={FadeIn.duration(150).easing(Easing.bezier(0.23, 1, 0.32, 1))}
           onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
           style={[styles.dock, { paddingBottom: space.sm + bottomInset }]}>
           <Pressable
@@ -91,6 +98,7 @@ export function CartBar({ overSafeArea = false }: { overSafeArea?: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  list: { flex: 1 },
   dock: {
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
