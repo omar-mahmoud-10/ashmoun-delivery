@@ -4,7 +4,7 @@ import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { isActive } from "@/components/order-status";
-import { colors, fonts, TAB_BAR_HEIGHT, type IconName } from "@/theme";
+import { colors, fonts, space, TAB_BAR_HEIGHT, type IconName } from "@/theme";
 
 function icon(name: IconName, outline: IconName) {
   return function TabIcon({ focused, size }: { focused: boolean; size: number }) {
@@ -33,6 +33,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         tabBarAllowFontScaling: false,
         tabBarBadgeStyle: {
+          end: -space.sm,
           backgroundColor: colors.primary,
           color: colors.onPrimary,
           fontFamily: fonts.bold,
