@@ -34,6 +34,7 @@ export function ListAboveCartBar({ ref, overSafeArea = false, contentContainerSt
         return false;
       }}>
       <ScrollView
+        scrollEventThrottle={16}
         {...props}
         ref={list}
         contentContainerStyle={[contentContainerStyle, { paddingBottom: space.lg + (overSafeArea && !barShown ? insets.bottom : 0) }]}
