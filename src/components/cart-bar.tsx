@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useRef, useState, type ComponentRef, type RefObject } from "react";
+import { router, usePathname } from "expo-router";
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from "react-native";
 import Animated, { Easing, FadeIn, LayoutAnimationConfig, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,10 +20,15 @@ export function ListAboveCartBar({ ref, overSafeArea = false, contentContainerSt
   const insets = useSafeAreaInsets();
   const barShown = useCart((s) => s.lines.length > 0);
   const reducedMotion = useReducedMotion();
+  const pathname = usePathname();
   const ownRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const list = ref ?? ownRef;
   const frame = useRef<ComponentRef<typeof View>>(null);
-  const last = useRef({ top: 0, tapY: 0, barShown });
+  const last = useRef({ top: 0, tapY: 0, tapPath: pathname, barShown });
+
+  useEffect(() => {
+    if (pathname !== last.current.tapPath && !pathname.startsWith("/product/")) last.current.tapY = 0;
+  }, [pathname]);
 
   return (
     <View
@@ -31,6 +36,7 @@ export function ListAboveCartBar({ ref, overSafeArea = false, contentContainerSt
       style={styles.list}
       onStartShouldSetResponderCapture={(event) => {
         if (frame.current) last.current.tapY = event.nativeEvent.pageY - frame.current.getBoundingClientRect().top;
+        last.current.tapPath = pathname;
         return false;
       }}>
       <ScrollView
@@ -46,7 +52,9 @@ export function ListAboveCartBar({ ref, overSafeArea = false, contentContainerSt
           const { top, tapY, barShown: barWasShown } = last.current;
           last.current.barShown = barShown;
           const hidden = tapY + DISH_BELOW_TAP - event.nativeEvent.layout.height;
-          if (barShown && !barWasShown && hidden > 0) list.current?.scrollTo({ y: top + hidden, animated: !reducedMotion });
+          if (barShown && !barWasShown && hidden > 0) {
+            requestAnimationFrame(() => list.current?.scrollTo({ y: top + hidden, animated: !reducedMotion }));
+          }
         }}
       />
     </View>
