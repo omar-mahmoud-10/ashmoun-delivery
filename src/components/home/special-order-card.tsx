@@ -30,14 +30,16 @@ export function SpecialOrderCard() {
         مش لاقي طلبك؟ إحنا نجيبه لك
       </AppText>
       {closed ? (
-        <AppText variant="caption" tone="dangerInk">
-          {closed}
-        </AppText>
+        <View style={[styles.input, styles.closed]}>
+          <AppText variant="caption" tone="dangerInk" style={styles.shrink}>
+            {closed}
+          </AppText>
+        </View>
       ) : (
         <View style={styles.input}>
-          <Pressable accessibilityRole="link" onPress={openRequest} style={({ pressed }) => [styles.write, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="link" onPress={openRequest} style={({ pressed }) => [styles.write, pressed && styles.writePressed]}>
             <Ionicons name="chatbubble-ellipses" size={20} color={colors.primary} />
-            <AppText tone="mutedInk" numberOfLines={1} style={styles.hint}>
+            <AppText tone="mutedInk" numberOfLines={1} style={styles.shrink}>
               اكتب أو صوّر اللي محتاجه
             </AppText>
           </Pressable>
@@ -66,9 +68,25 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
   },
-  write: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg },
-  hint: { flexShrink: 1 },
-  cameraTarget: { width: 44, alignItems: "center", justifyContent: "center" },
+  closed: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: radius.lg,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  write: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+  },
+  writePressed: { opacity: 0.6 },
+  shrink: { flexShrink: 1 },
+  cameraTarget: { width: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   camera: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
   pressed: { opacity: 0.8 },
 });
