@@ -8,7 +8,7 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/convex/_generated/api";
 import { AppText } from "@/components/app-text";
-import { CART_BAR_SPACE, CartBar } from "@/components/cart-bar";
+import { CartBar, ListAboveCartBar } from "@/components/cart-bar";
 import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import { matchesAllTerms, searchTerms, searchText } from "@/convex/lib/search";
 import { PhotoBox } from "@/components/photo-box";
@@ -114,9 +114,9 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
   return (
     <View style={styles.screen}>
       {screenFocused ? <StatusBar style={statusBarOverlay === "scrim" ? "light" : "dark"} animated /> : null}
-      <ScrollView
+      <ListAboveCartBar
         ref={scroll}
-        contentContainerStyle={{ paddingBottom: CART_BAR_SPACE + insets.bottom }}
+        overSafeArea
         stickyHeaderIndices={[1]}
         scrollEventThrottle={32}
         onScroll={(event) => {
@@ -228,7 +228,7 @@ function ShopMenu({ menu: { shop, sections }, focusDish, query = "" }: { menu: M
             ))}
           </View>
         ))}
-      </ScrollView>
+      </ListAboveCartBar>
       {insets.top > 0 && statusBarOverlay ? (
         <View
           style={[

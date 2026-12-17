@@ -1,9 +1,8 @@
 import { useQuery } from "convex/react";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { api } from "@/convex/_generated/api";
-import { CartBar, useCartBarSpace } from "@/components/cart-bar";
+import { CartBar, ListAboveCartBar } from "@/components/cart-bar";
 import { DishCard, DishCardSkeleton, pairs } from "@/components/dish-card";
 import type { HomeSection } from "@/components/home/section-rail";
 import { ShopCard } from "@/components/shop-card";
@@ -35,8 +34,6 @@ function Entries({ section, now }: { section: HomeSection; now: number }) {
 export default function HomeSectionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow();
-  const insets = useSafeAreaInsets();
-  const cartBarSpace = useCartBarSpace();
   const home = useQuery(api.home.home);
   const waited = useWaited(home === undefined);
   const section = home?.sections.find((s) => s._id === id);
@@ -46,7 +43,7 @@ export default function HomeSectionScreen() {
   return (
     <>
       <Stack.Screen options={{ title: section?.title ?? "" }} />
-      <ScrollView contentContainerStyle={[styles.list, { paddingBottom: cartBarSpace + insets.bottom }]}>
+      <ListAboveCartBar overSafeArea contentContainerStyle={styles.list}>
         {section === undefined ? (
           <Placeholder style={styles.entries}>
             {[0, 1, 2].map((i) => (
@@ -61,7 +58,7 @@ export default function HomeSectionScreen() {
             <Entries section={section} now={now} />
           </FadeInView>
         )}
-      </ScrollView>
+      </ListAboveCartBar>
       <CartBar overSafeArea />
     </>
   );

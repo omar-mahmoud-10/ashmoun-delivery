@@ -1,9 +1,9 @@
 import { useQuery } from "convex/react";
 import { use } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { css, cubicBezier, useReducedMotion } from "react-native-reanimated";
 import { api } from "@/convex/_generated/api";
-import { CartBar, useCartBarSpace } from "@/components/cart-bar";
+import { CartBar, ListAboveCartBar } from "@/components/cart-bar";
 import { DishCardSkeleton } from "@/components/dish-card";
 import { BannerCarousel, BannerCarouselSkeleton } from "@/components/home/banner-carousel";
 import { CategoryRow, CategoryRowSkeleton } from "@/components/home/category-row";
@@ -25,7 +25,6 @@ export default function Home() {
   const loading = home === undefined || categories === undefined;
   const waited = useWaited(loading);
   const arriving = use(ArrivingContext);
-  const paddingBottom = useCartBarSpace();
   const entrance = useReducedMotion() || !arriving ? undefined : arrival;
 
   return (
@@ -33,7 +32,7 @@ export default function Home() {
       <Animated.View style={entrance?.strip}>
         <HomeStatusBar />
       </Animated.View>
-      <ScrollView scrollEnabled={!loading} contentContainerStyle={[styles.list, { paddingBottom }]}>
+      <ListAboveCartBar scrollEnabled={!loading} contentContainerStyle={styles.list}>
         <Animated.View style={[styles.top, entrance?.header]}>
           <HomeHeader />
         </Animated.View>
@@ -53,7 +52,7 @@ export default function Home() {
             </FadeInView>
           )}
         </Animated.View>
-      </ScrollView>
+      </ListAboveCartBar>
       <CartBar />
     </View>
   );

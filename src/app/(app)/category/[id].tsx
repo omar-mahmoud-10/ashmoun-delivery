@@ -9,7 +9,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
-import { CartBar, useCartBarSpace } from "@/components/cart-bar";
+import { CartBar, ListAboveCartBar } from "@/components/cart-bar";
 import { Chip } from "@/components/chip";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
@@ -49,7 +49,6 @@ export default function CategoryShops() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow();
   const insets = useSafeAreaInsets();
-  const cartBarSpace = useCartBarSpace();
   const { height } = useWindowDimensions();
   const screenFocused = useIsFocused();
   const listed = useQuery(api.catalog.categories)?.find((c) => c._id === id);
@@ -90,14 +89,15 @@ export default function CategoryShops() {
     <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       {screenFocused ? <StatusBar style={pastHero ? "dark" : "light"} animated /> : null}
-      <ScrollView
+      <ListAboveCartBar
         ref={scroll}
+        overSafeArea
         stickyHeaderIndices={[1]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         scrollEventThrottle={32}
         onScroll={(e) => setPastHero(e.nativeEvent.contentOffset.y >= PINS_AT)}
-        contentContainerStyle={{ minHeight: height + PINS_AT, paddingBottom: cartBarSpace + insets.bottom }}>
+        contentContainerStyle={{ minHeight: height + PINS_AT }}>
         <View style={styles.heroSlot}>
           <View style={[styles.hero, { height: HERO_HEIGHT + insets.top }]}>
             {category?.imageUrl ? <PhotoBox imageUrl={category.imageUrl} style={styles.heroPhoto} /> : null}
@@ -198,7 +198,7 @@ export default function CategoryShops() {
             </FadeInView>
           )}
         </View>
-      </ScrollView>
+      </ListAboveCartBar>
       <View style={[styles.topBar, { top: insets.top + (BAR_HEIGHT - 44) / 2 }]}>
         <Pressable
           accessibilityRole="button"

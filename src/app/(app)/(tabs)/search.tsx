@@ -3,14 +3,14 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { isShopOpen } from "@/convex/lib/hours";
 import { matchRanges } from "@/convex/lib/search";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
-import { CART_BAR_SPACE, CartBar, useCartBarSpace } from "@/components/cart-bar";
+import { CartBar, ListAboveCartBar } from "@/components/cart-bar";
 import { DishAction, priceLabel } from "@/components/dish-card";
 import { PhotoBox } from "@/components/photo-box";
 import { SearchBox } from "@/components/search-box";
@@ -67,15 +67,17 @@ export default function Search() {
       <View style={styles.searchRow}>
         <SearchBox ref={input} value={query} onChangeText={changeQuery} placeholder="دور على أكلة أو محل" />
       </View>
-      {!typing ? (
-        <CategoryGrid />
-      ) : shown === undefined ? (
-        <ResultsSkeleton />
-      ) : (
-        <FadeInView when style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
-          <Results term={shown.term} groups={shown.groups} onClear={() => changeQuery("")} />
-        </FadeInView>
-      )}
+      <View style={styles.grow}>
+        {!typing ? (
+          <CategoryGrid />
+        ) : shown === undefined ? (
+          <ResultsSkeleton />
+        ) : (
+          <FadeInView when style={[styles.grow, query.trim() !== shown.term && styles.stale]}>
+            <Results term={shown.term} groups={shown.groups} onClear={() => changeQuery("")} />
+          </FadeInView>
+        )}
+      </View>
       <CartBar />
     </View>
   );
@@ -126,11 +128,11 @@ function Results({ term, groups, onClear }: { term: string; groups: Group[]; onC
 
   const openFirst = [...groups].sort((a, b) => Number(isShopOpen(b.shop, now)) - Number(isShopOpen(a.shop, now)));
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.list}>
+    <ListAboveCartBar keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.list}>
       {openFirst.map((group) => (
         <ShopResult key={group.shop._id} group={group} term={term} now={now} />
       ))}
-    </ScrollView>
+    </ListAboveCartBar>
   );
 }
 
@@ -250,7 +252,6 @@ function Highlighted({ text, term, ...props }: HighlightedProps) {
 function CategoryGrid() {
   const categories = useQuery(api.catalog.categories);
   const waited = useWaited(categories === undefined);
-  const paddingBottom = useCartBarSpace();
 
   if (categories === undefined) {
     return (
@@ -279,7 +280,7 @@ function CategoryGrid() {
         numColumns={2}
         keyExtractor={(c) => c._id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.list, { paddingBottom }]}
+        contentContainerStyle={styles.list}
         columnWrapperStyle={styles.row}
         ListHeaderComponent={<AppText variant="title">الأقسام</AppText>}
         renderItem={({ item }) => (
@@ -301,7 +302,7 @@ function CategoryGrid() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   searchRow: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xs },
-  list: { padding: space.lg, paddingBottom: CART_BAR_SPACE, gap: space.md },
+  list: { padding: space.lg, gap: space.md },
   row: { flexDirection: "row", gap: space.md },
   tiles: { gap: space.md },
   skeletonRow: { padding: space.md },
