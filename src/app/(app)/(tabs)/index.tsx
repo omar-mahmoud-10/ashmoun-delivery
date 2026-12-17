@@ -9,9 +9,9 @@ import { BannerCarousel, BannerCarouselSkeleton } from "@/components/home/banner
 import { CategoryRow, CategoryRowSkeleton } from "@/components/home/category-row";
 import { DeliveryPausedBanner } from "@/components/home/delivery-paused-banner";
 import { HomeHeader, HomeStatusBar } from "@/components/home/home-header";
-import { LiveOrderBanner, LiveSpecialOrderBanner } from "@/components/home/live-order-banner";
 import { SectionRail } from "@/components/home/section-rail";
 import { SpecialOrderCard } from "@/components/home/special-order-card";
+import { TransferBanner } from "@/components/home/transfer-banner";
 import { ShopCardSkeleton } from "@/components/shop-card";
 import { FadeInView, Placeholder, SkeletonLine, useWaited } from "@/components/skeleton";
 import { ArrivingContext } from "@/lib/start";
@@ -39,8 +39,7 @@ export default function Home() {
         </Animated.View>
         <Animated.View style={[styles.content, entrance?.body]}>
           <DeliveryPausedBanner />
-          <LiveOrderBanner />
-          <LiveSpecialOrderBanner />
+          <TransferBanner />
           <SpecialOrderCard />
           {loading ? (
             <HomeSkeleton />
