@@ -33,7 +33,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.muted,
         tabBarAllowFontScaling: false,
         tabBarBadgeStyle: {
-          end: -space.sm,
+          end: -space.md,
           backgroundColor: colors.primary,
           color: colors.onPrimary,
           fontFamily: fonts.bold,
